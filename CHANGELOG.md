@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+Fases 2 y 3: núcleo probado sin red (PKI de prueba, firma LTA de punta a punta, PKCS#11 con SoftHSM, modelo de amenazas) y sello visible personalizable dentro de la firma, validado con la tarjeta real en GAUDI.
+
 ### Added
 
 - Sello visible personalizable (fase 3): plantillas con textos, imágenes y líneas; variables `{nombre}`, `{cedula}`, `{fecha}`, `{cargo}`, `{motivo}` y `{lugar}` completadas con los datos del certificado.
@@ -64,6 +68,7 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.2.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...dev
+[0.3.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KeynerCM/Firmador-Digital/releases/tag/v0.1.0
