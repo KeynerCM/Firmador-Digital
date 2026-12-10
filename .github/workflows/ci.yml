@@ -56,6 +56,43 @@ jobs:
             **/build/test-results/
           retention-days: 14
 
+  pkcs11:
+    name: PKCS#11 (SoftHSM)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Token SoftHSM desechable creado en este job; el PIN solo sirve para la prueba.
+      FIRMADOR_PKCS11_LIBRARY: /usr/lib/softhsm/libsofthsm2.so
+      FIRMADOR_PKCS11_PIN: "4826-solo-ci"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Install SoftHSM and OpenSC
+        run: sudo apt-get update -q && sudo apt-get install -y -q softhsm2 opensc
+
+      - name: Create test token
+        run: .github/scripts/setup-softhsm.sh
+
+      - name: Run PKCS#11 integration test
+        run: ./gradlew :firmador-adapter-token:test --tests '*Pkcs11SoftHsmIntegrationTest' --console=plain
+
+      - name: Check that the test actually ran
+        run: |
+          report=firmador-adapter-token/build/test-results/test/TEST-io.github.keynercm.firmador.adapter.token.Pkcs11SoftHsmIntegrationTest.xml
+          grep -q 'tests="1" skipped="0" failures="0" errors="0"' "$report"
+
   spotbugs-sarif:
     name: SpotBugs results to code scanning
     needs: build
