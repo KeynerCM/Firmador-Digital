@@ -39,6 +39,12 @@ class FirmadorCliTest {
   }
 
   @Test
+  void slotRequiresPkcs11() {
+    assertThat(run("certificados", "--slot", "3")).isEqualTo(1);
+    assertThat(err.toString()).contains("--slot solo aplica junto con --pkcs11");
+  }
+
+  @Test
   void errorsAreShownWithoutStackTraces() {
     int code = run("validar", dir.resolve("no-existe.pdf").toString());
 

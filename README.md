@@ -7,7 +7,7 @@
 
 Aplicación de escritorio para **firmar documentos PDF con la firma digital de Costa Rica** (tarjeta y lector), con un sello visual personalizable, sin suscripción y sin enviar documentos a ningún servidor.
 
-> **Estado:** en desarrollo, fase 1 (motor de firma por línea de comandos). Ver la [hoja de ruta](#hoja-de-ruta).
+> **Estado:** en desarrollo, fase 2 (núcleo con PKI de prueba). La firma por línea de comandos ya funciona y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
 
 ## Objetivos
 
@@ -81,7 +81,9 @@ Cada build ejecuta:
 - **Pruebas:** JUnit, con cobertura mínima del 80 % en el núcleo (JaCoCo) y reglas de arquitectura (ArchUnit).
 - **Dependencias:** versiones bloqueadas y verificación de sumas SHA-256 de cada artefacto.
 
-En GitHub además corren CodeQL, revisión de dependencias en cada PR, Dependabot y OpenSSF Scorecard.
+- **Firma LTA sin red:** una PKI de prueba en memoria (raíz, TSA y CRL) prueba la firma PAdES-BASELINE-LTA completa y la falla segura.
+
+En GitHub además corren CodeQL, revisión de dependencias en cada PR, una prueba de PKCS#11 contra un token SoftHSM, Dependabot y OpenSSF Scorecard. El modelo de amenazas está en [docs/seguridad.md](docs/seguridad.md).
 
 Para reportar una vulnerabilidad lee [SECURITY.md](SECURITY.md).
 
@@ -90,8 +92,8 @@ Para reportar una vulnerabilidad lee [SECURITY.md](SECURITY.md).
 | Fase | Entregable |
 |---|---|
 | 0 | Fundaciones: estructura, build, calidad, CI y documentación ✅ (`v0.1.0`) |
-| 1 | Motor de firma por línea de comandos validado en GAUDI ← **actual** |
-| 2 | Núcleo hexagonal con PKI de prueba |
+| 1 | Motor de firma por línea de comandos validado en GAUDI ✅ (`v0.2.0`) |
+| 2 | Núcleo hexagonal con PKI de prueba ← **actual** |
 | 3 | Sello visual con plantillas |
 | 4 | Interfaz JavaFX |
 | 5 | Validador y firmado por lotes |
