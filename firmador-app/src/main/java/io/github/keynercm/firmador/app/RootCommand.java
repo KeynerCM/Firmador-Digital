@@ -8,5 +8,10 @@ import picocli.CommandLine.Command;
     mixinStandardHelpOptions = true,
     versionProvider = VersionProvider.class,
     description = "Firma y valida documentos PDF con la firma digital de Costa Rica.",
-    subcommands = {ListCertificatesCommand.class, SignCommand.class, ValidateCommand.class})
+    subcommands = {
+      ListCertificatesCommand.class,
+      SignCommand.class,
+      ValidateCommand.class,
+      StampCommand.class
+    })
 final class RootCommand {}

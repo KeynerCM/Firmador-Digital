@@ -3,6 +3,7 @@ package io.github.keynercm.firmador.app;
 import io.github.keynercm.firmador.adapter.dss.DssPadesSigner;
 import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
 import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
+import io.github.keynercm.firmador.adapter.pdfbox.Java2dStampRenderer;
 import io.github.keynercm.firmador.adapter.token.DssSignatureToken;
 import io.github.keynercm.firmador.application.ListSigningKeysUseCase;
 import io.github.keynercm.firmador.application.SignDocumentUseCase;
@@ -12,6 +13,7 @@ import io.github.keynercm.firmador.domain.SigningException;
 import java.io.Console;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.ZoneId;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -25,9 +27,11 @@ record Wiring(
   static Wiring production() {
     DssTrustServices services = DssTrustServices.costaRica();
     DssSignatureValidator validator = new DssSignatureValidator(services);
-    Clock clock = Clock.systemUTC();
+    // La zona horaria del sistema es la que se muestra en {fecha} del sello.
+    Clock clock = Clock.system(ZoneId.systemDefault());
     return new Wiring(
-        new SignDocumentUseCase(new DssPadesSigner(services), validator, clock),
+        new SignDocumentUseCase(
+            new DssPadesSigner(services), validator, new Java2dStampRenderer(), clock),
         new ListSigningKeysUseCase(clock),
         new ValidateDocumentUseCase(validator));
   }

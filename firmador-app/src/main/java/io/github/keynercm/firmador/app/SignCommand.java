@@ -5,6 +5,7 @@ import io.github.keynercm.firmador.domain.SignatureRequest;
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
+import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.Callable;
+import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
@@ -68,6 +70,9 @@ final class SignCommand implements Callable<Integer> {
   @Option(names = "--sobrescribir", description = "Reemplaza el archivo de salida si existe.")
   boolean overwrite;
 
+  @ArgGroup(exclusive = false, heading = "%nSello visible:%n")
+  StampOptions stamp = new StampOptions();
+
   @Option(names = "--depurar", description = "Muestra la traza completa si hay un error.")
   boolean debug;
 
@@ -81,6 +86,8 @@ final class SignCommand implements Callable<Integer> {
     PdfDocument document =
         PdfDocument.of(String.valueOf(input.getFileName()), Files.readAllBytes(input));
     Path target = output != null ? output : OutputFiles.defaultOutput(input);
+    // Se valida el sello antes de abrir la tarjeta, para no pedir el PIN si la plantilla falla.
+    Optional<VisibleStamp> visibleStamp = stamp.toVisibleStamp();
 
     try (SignatureToken token =
         Wiring.openToken(
@@ -91,7 +98,11 @@ final class SignCommand implements Callable<Integer> {
       out.println("Obteniendo sello de tiempo y datos de validación...");
       SignatureRequest request =
           new SignatureRequest(
-              document, key, Optional.ofNullable(reason), Optional.ofNullable(location));
+              document,
+              key,
+              Optional.ofNullable(reason),
+              Optional.ofNullable(location),
+              visibleStamp);
       PdfDocument signed = wiring.signDocument().sign(request, token);
       OutputFiles.writeAtomically(target, signed.content(), overwrite);
     }

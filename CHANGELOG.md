@@ -8,6 +8,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Added
 
+- Sello visible personalizable (fase 3): plantillas con textos, imágenes y líneas; variables `{nombre}`, `{cedula}`, `{fecha}`, `{cargo}`, `{motivo}` y `{lugar}` completadas con los datos del certificado.
+- Render del sello a 300 ppp con Java2D y la fuente Noto Sans incluida, con prueba de imagen de referencia.
+- Firma visible en nivel PAdES-BASELINE-LTA: el sello va como apariencia del campo de firma.
+- Formato JSON versionado `firmador-sello` para las plantillas, leído sin enlazar clases y con plantilla predeterminada incluida.
+- CLI: opciones `--sello`, `--pagina`, `--x`, `--y`, `--ancho` y `--cargo` en `firmar`, y comando `sello` (`ejemplo` y `vista-previa`).
+- Selección del slot PKCS#11 con `--slot`.
+- ADR 0006 y guía de aceptación de la fase 3.
 - PKI de prueba en memoria (raíz, firmante, TSA y CRL) como *test fixtures* compartidos.
 - Pruebas de firma PAdES-BASELINE-LTA de punta a punta sin red ni tarjeta, incluidas la falla segura (certificado revocado, vencido o sin datos de revocación) y la detección de documentos alterados.
 - Prueba de integración del caso de uso de firma con los adaptadores DSS reales.

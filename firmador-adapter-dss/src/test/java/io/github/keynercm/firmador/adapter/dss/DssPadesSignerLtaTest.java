@@ -43,7 +43,8 @@ class DssPadesSignerLtaTest {
     SignatureRequest request =
         new SignatureRequest(
             unsigned, pki.signingKey(), Optional.of("Prueba LTA"), Optional.of("San José"));
-    return new DssPadesSigner(services).sign(request, pki.token(), SignatureLevel.B_LTA);
+    return new DssPadesSigner(services)
+        .sign(request, Optional.empty(), pki.token(), SignatureLevel.B_LTA);
   }
 
   @Test

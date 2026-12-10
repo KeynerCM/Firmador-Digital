@@ -8,6 +8,7 @@ import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
 import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
 import io.github.keynercm.firmador.adapter.dss.testing.TestDocuments;
 import io.github.keynercm.firmador.adapter.dss.testing.TestPki;
+import io.github.keynercm.firmador.adapter.pdfbox.Java2dStampRenderer;
 import io.github.keynercm.firmador.application.SignDocumentUseCase;
 import io.github.keynercm.firmador.application.ValidateDocumentUseCase;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -26,7 +27,10 @@ class SigningPipelineIntegrationTest {
 
   private static SignDocumentUseCase useCase(DssTrustServices services) {
     return new SignDocumentUseCase(
-        new DssPadesSigner(services), new DssSignatureValidator(services), Clock.systemUTC());
+        new DssPadesSigner(services),
+        new DssSignatureValidator(services),
+        new Java2dStampRenderer(),
+        Clock.systemUTC());
   }
 
   @Test

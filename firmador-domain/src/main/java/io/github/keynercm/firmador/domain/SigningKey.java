@@ -3,6 +3,7 @@ package io.github.keynercm.firmador.domain;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Llave de firma disponible en un dispositivo (tarjeta o token), descrita por su certificado.
@@ -17,6 +18,7 @@ import java.util.Objects;
  * @param nonRepudiation si el certificado está habilitado para firma con no repudio; en las
  *     tarjetas de Costa Rica distingue el certificado de firma del de autenticación
  * @param certificateChain cadena de certificados, empezando por el de la llave
+ * @param holderId identificación del titular (atributo SERIALNUMBER), si el certificado la trae
  */
 public record SigningKey(
     String id,
@@ -24,7 +26,8 @@ public record SigningKey(
     Instant notBefore,
     Instant notAfter,
     boolean nonRepudiation,
-    List<EncodedCertificate> certificateChain) {
+    List<EncodedCertificate> certificateChain,
+    Optional<String> holderId) {
 
   /** Valida los datos y copia la cadena de certificados. */
   public SigningKey {
@@ -33,6 +36,7 @@ public record SigningKey(
     Objects.requireNonNull(notBefore, "notBefore");
     Objects.requireNonNull(notAfter, "notAfter");
     Objects.requireNonNull(certificateChain, "certificateChain");
+    Objects.requireNonNull(holderId, "holderId");
     if (id.isBlank()) {
       throw new IllegalArgumentException("El identificador de la llave no puede estar vacío");
     }
@@ -43,6 +47,26 @@ public record SigningKey(
     if (certificateChain.isEmpty()) {
       throw new IllegalArgumentException("La cadena de certificados no puede estar vacía");
     }
+  }
+
+  /**
+   * Crea una llave sin identificación del titular.
+   *
+   * @param id identificador estable de la llave
+   * @param subjectName nombre común del titular
+   * @param notBefore inicio de la vigencia
+   * @param notAfter fin de la vigencia
+   * @param nonRepudiation si está habilitada para firma con no repudio
+   * @param certificateChain cadena de certificados
+   */
+  public SigningKey(
+      String id,
+      String subjectName,
+      Instant notBefore,
+      Instant notAfter,
+      boolean nonRepudiation,
+      List<EncodedCertificate> certificateChain) {
+    this(id, subjectName, notBefore, notAfter, nonRepudiation, certificateChain, Optional.empty());
   }
 
   /**

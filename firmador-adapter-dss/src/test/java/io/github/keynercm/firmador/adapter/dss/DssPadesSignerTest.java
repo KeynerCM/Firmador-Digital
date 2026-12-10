@@ -55,7 +55,7 @@ class DssPadesSignerTest {
     SignatureRequest request =
         new SignatureRequest(unsigned, token.key(), Optional.of("Prueba"), Optional.of("Limón"));
 
-    PdfDocument signed = signer.sign(request, token, SignatureLevel.B_B);
+    PdfDocument signed = signer.sign(request, Optional.empty(), token, SignatureLevel.B_B);
     ValidationReport report = new DssSignatureValidator(OFFLINE).validate(signed);
 
     assertThat(signed.name()).isEqualTo("prueba.pdf");
@@ -77,9 +77,14 @@ class DssPadesSignerTest {
     DssSignatureValidator validator = new DssSignatureValidator(OFFLINE);
 
     PdfDocument once =
-        signer.sign(SignatureRequest.of(unsigned, token.key()), token, SignatureLevel.B_B);
+        signer.sign(
+            SignatureRequest.of(unsigned, token.key()),
+            Optional.empty(),
+            token,
+            SignatureLevel.B_B);
     PdfDocument twice =
-        signer.sign(SignatureRequest.of(once, token.key()), token, SignatureLevel.B_B);
+        signer.sign(
+            SignatureRequest.of(once, token.key()), Optional.empty(), token, SignatureLevel.B_B);
 
     ValidationReport first = validator.validate(once);
     ValidationReport second = validator.validate(twice);
@@ -92,7 +97,11 @@ class DssPadesSignerTest {
     DssPadesSigner signer = new DssPadesSigner(OFFLINE);
 
     assertThatThrownBy(() ->
-            signer.sign(SignatureRequest.of(unsigned, token.key()), token, SignatureLevel.B_LTA))
+            signer.sign(
+                SignatureRequest.of(unsigned, token.key()),
+                Optional.empty(),
+                token,
+                SignatureLevel.B_LTA))
         .isInstanceOf(SigningException.class)
         .hasMessageContaining("sellado de tiempo");
   }
