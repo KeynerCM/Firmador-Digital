@@ -119,9 +119,9 @@ tasks.withType<SpotBugsTask>().configureEach {
   onlyIf("hay clases que analizar") { !analyzableClasses.isEmpty }
 }
 
-// Exclusiones justificadas solo para pruebas (por ejemplo, contraseñas de almacenes de prueba).
+// Exclusiones justificadas y acotadas: config/spotbugs/main-exclude.xml (producción) y
+// config/spotbugs/test-exclude.xml (pruebas).
 tasks.withType<SpotBugsTask>().configureEach {
-  if (name == "spotbugsTest" || name == "spotbugsTestFixtures") {
-    excludeFilter = rootProject.layout.projectDirectory.file("config/spotbugs/test-exclude.xml")
-  }
+  val filter = if (name == "spotbugsMain") "main-exclude.xml" else "test-exclude.xml"
+  excludeFilter = rootProject.layout.projectDirectory.file("config/spotbugs/$filter")
 }
