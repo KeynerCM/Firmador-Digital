@@ -1,4 +1,7 @@
-plugins { id("firmador.java-conventions") }
+plugins {
+  id("firmador.java-conventions")
+  application
+}
 
 description = "Punto de entrada y raíz de composición: conecta adaptadores con casos de uso."
 
@@ -8,6 +11,17 @@ dependencies {
   implementation(project(":firmador-adapter-token"))
   implementation(project(":firmador-adapter-pdfbox"))
   implementation(project(":firmador-adapter-infra"))
+  implementation(libs.picocli)
+  runtimeOnly(libs.slf4j.simple)
 
   testImplementation(libs.archunit)
+}
+
+application {
+  applicationName = "firmador"
+  mainModule = "io.github.keynercm.firmador.app"
+  mainClass = "io.github.keynercm.firmador.app.FirmadorCli"
+  // DSS se publica como módulos automáticos que no declaran sus dependencias (commons-io,
+  // JAXB, etc.), y el cliente HTTP usa jdk.net; se agregan explícitamente al grafo de módulos.
+  applicationDefaultJvmArgs = listOf("--add-modules", "ALL-MODULE-PATH,jdk.net,java.naming")
 }

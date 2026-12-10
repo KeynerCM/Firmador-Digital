@@ -1,0 +1,97 @@
+package io.github.keynercm.firmador.application;
+
+import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.PdfSigner;
+import io.github.keynercm.firmador.domain.SignatureCheck;
+import io.github.keynercm.firmador.domain.SignatureLevel;
+import io.github.keynercm.firmador.domain.SignatureRequest;
+import io.github.keynercm.firmador.domain.SignatureToken;
+import io.github.keynercm.firmador.domain.SignatureValidator;
+import io.github.keynercm.firmador.domain.SigningException;
+import io.github.keynercm.firmador.domain.SigningKey;
+import io.github.keynercm.firmador.domain.ValidationReport;
+import java.time.Clock;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Firma un documento en el nivel mínimo aceptado y verifica el resultado antes de entregarlo.
+ *
+ * <p>Aplica la ADR 0003: la firma debe ser PAdES-BASELINE-LTA y válida; si no, el resultado se
+ * descarta y se informa el motivo. Nunca se entrega un documento con una firma de nivel inferior.
+ */
+public final class SignDocumentUseCase {
+
+  private final PdfSigner signer;
+  private final SignatureValidator validator;
+  private final Clock clock;
+
+  /**
+   * Crea el caso de uso.
+   *
+   * @param signer puerto que produce la firma
+   * @param validator puerto que valida el resultado
+   * @param clock reloj para comprobar la vigencia del certificado
+   */
+  public SignDocumentUseCase(PdfSigner signer, SignatureValidator validator, Clock clock) {
+    this.signer = Objects.requireNonNull(signer, "signer");
+    this.validator = Objects.requireNonNull(validator, "validator");
+    this.clock = Objects.requireNonNull(clock, "clock");
+  }
+
+  /**
+   * Firma el documento de la solicitud.
+   *
+   * @param request documento, llave, motivo y lugar
+   * @param token dispositivo que guarda la llave
+   * @return documento firmado y verificado
+   * @throws SigningException si la llave no sirve para firmar o la firma no alcanza el nivel mínimo
+   */
+  public PdfDocument sign(SignatureRequest request, SignatureToken token) {
+    Objects.requireNonNull(request, "request");
+    Objects.requireNonNull(token, "token");
+    requireUsableKey(request.key());
+
+    ValidationReport before = validator.validate(request.document());
+    PdfDocument signed = signer.sign(request, token, SignatureLevel.MINIMUM_ACCEPTED);
+    ValidationReport after = validator.validate(signed);
+
+    requireValidNewSignature(after.signaturesNotIn(before));
+    return signed;
+  }
+
+  private void requireUsableKey(SigningKey key) {
+    if (!key.nonRepudiation()) {
+      throw new SigningException(
+          "El certificado seleccionado es de autenticación, no de firma. Elija el certificado"
+              + " de firma.");
+    }
+    if (!key.isValidAt(clock.instant())) {
+      throw new SigningException(
+          "El certificado de firma no está vigente (válido del "
+              + key.notBefore()
+              + " al "
+              + key.notAfter()
+              + ").");
+    }
+  }
+
+  private static void requireValidNewSignature(List<SignatureCheck> added) {
+    if (added.size() != 1) {
+      throw new SigningException(
+          "No se pudo identificar la firma nueva en el documento firmado ("
+              + added.size()
+              + " firmas nuevas). El documento no se guardó.");
+    }
+    SignatureCheck check = added.getFirst();
+    if (!check.isValidLongTerm()) {
+      throw new SigningException(
+          "La firma generada no alcanzó el nivel exigido PAdES-BASELINE-LTA (nivel: "
+              + check.level().map(Enum::name).orElse("desconocido")
+              + ", resultado: "
+              + check.indication()
+              + check.subIndication().map(sub -> " / " + sub).orElse("")
+              + "). El documento no se guardó.");
+    }
+  }
+}

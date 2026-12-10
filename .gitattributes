@@ -7,3 +7,5 @@ gradlew text eol=lf
 *.png binary
 *.jpg binary
 *.p12 binary
+*.cer binary
+*.crt binary

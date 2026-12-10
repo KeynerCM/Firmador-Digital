@@ -8,3 +8,4 @@ Cada decisión técnica relevante se documenta aquí con el formato [MADR](https
 | [0002](0002-arquitectura-hexagonal.md) | Arquitectura hexagonal en módulos JPMS | Aceptada |
 | [0003](0003-nivel-minimo-pades-lta.md) | Nivel mínimo PAdES-BASELINE-LTA y falla segura | Aceptada |
 | [0004](0004-modelo-de-ramas.md) | Modelo de ramas main, dev y ramas de trabajo | Aceptada |
+| [0005](0005-acceso-a-la-tarjeta.md) | Almacén de Windows por defecto y PKCS#11 como alternativa | Aceptada |

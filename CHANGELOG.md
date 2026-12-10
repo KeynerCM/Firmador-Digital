@@ -6,6 +6,16 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- Modelo de dominio de firma: llaves, certificados, documento PDF, solicitud de firma, puertos `SignatureToken`, `PdfSigner` y `SignatureValidator`, e informe de validación.
+- Casos de uso: firmar con autoverificación (rechaza resultados inferiores a PAdES-BASELINE-LTA), listar llaves de firma vigentes y validar documentos.
+- Adaptador de tarjeta sobre DSS: almacén de Windows (MSCAPI) y PKCS#11, con validación de la ruta de la librería.
+- Adaptador DSS: firma PAdES con sello de tiempo de la TSA SINPE y datos LTV, y validador con la raíz nacional de Costa Rica fijada por su huella SHA-256.
+- Línea de comandos `firmador` con los comandos `certificados`, `firmar` y `validar`.
+- Guía de pruebas de aceptación manuales de la fase 1, con la primera firma real validada en GAUDI.
+- ADR 0005: almacén de Windows como acceso predeterminado a la tarjeta y PKCS#11 como alternativa.
+
 ## [0.1.0] - 2026-12-10
 
 Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.

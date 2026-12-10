@@ -38,7 +38,11 @@ dependencies {
 tasks.withType<JavaCompile>().configureEach {
   options.encoding = "UTF-8"
   options.release = version("java").toInt()
-  options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror", "-parameters"))
+  // EU DSS y otras librerías se publican como módulos automáticos (Automatic-Module-Name);
+  // requerirlos es inevitable, así que solo se silencia esa advertencia concreta.
+  options.compilerArgs.addAll(
+    listOf("-Xlint:all,-requires-automatic,-requires-transitive-automatic", "-Werror", "-parameters")
+  )
   options.errorprone {
     disableWarningsInGeneratedCode = true
     // Las advertencias de Error Prone rompen el build igual que las de javac.
@@ -99,4 +103,9 @@ tasks.withType<SpotBugsTask>().configureEach {
       exclude("**/module-info.class", "**/package-info.class")
     }
   onlyIf("hay clases que analizar") { !analyzableClasses.isEmpty }
+}
+
+// Exclusiones justificadas solo para pruebas (por ejemplo, contraseñas de almacenes de prueba).
+tasks.named<SpotBugsTask>("spotbugsTest") {
+  excludeFilter = rootProject.layout.projectDirectory.file("config/spotbugs/test-exclude.xml")
 }

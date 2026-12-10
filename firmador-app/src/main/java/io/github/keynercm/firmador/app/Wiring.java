@@ -1,0 +1,63 @@
+package io.github.keynercm.firmador.app;
+
+import io.github.keynercm.firmador.adapter.dss.DssPadesSigner;
+import io.github.keynercm.firmador.adapter.dss.DssSettings;
+import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
+import io.github.keynercm.firmador.adapter.token.DssSignatureToken;
+import io.github.keynercm.firmador.application.ListSigningKeysUseCase;
+import io.github.keynercm.firmador.application.SignDocumentUseCase;
+import io.github.keynercm.firmador.application.ValidateDocumentUseCase;
+import io.github.keynercm.firmador.domain.SignatureToken;
+import io.github.keynercm.firmador.domain.SigningException;
+import java.io.Console;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.Locale;
+import java.util.Optional;
+
+/** Raíz de composición: crea los adaptadores y los inyecta en los casos de uso. */
+record Wiring(
+    SignDocumentUseCase signDocument,
+    ListSigningKeysUseCase listSigningKeys,
+    ValidateDocumentUseCase validateDocument) {
+
+  static Wiring production() {
+    DssSettings settings = DssSettings.costaRica();
+    DssSignatureValidator validator = new DssSignatureValidator(settings);
+    Clock clock = Clock.systemUTC();
+    return new Wiring(
+        new SignDocumentUseCase(new DssPadesSigner(settings), validator, clock),
+        new ListSigningKeysUseCase(clock),
+        new ValidateDocumentUseCase(validator));
+  }
+
+  /**
+   * Abre el dispositivo de firma: la librería PKCS#11 indicada o, en Windows, el almacén de
+   * certificados del sistema.
+   */
+  static SignatureToken openToken(Optional<Path> pkcs11Library) {
+    if (pkcs11Library.isPresent()) {
+      return DssSignatureToken.pkcs11(pkcs11Library.get(), Wiring::readPinFromConsole);
+    }
+    if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows")) {
+      throw new SigningException(
+          "En este sistema operativo indique la librería PKCS#11 de la tarjeta con --pkcs11.");
+    }
+    return DssSignatureToken.windowsStore();
+  }
+
+  private static char[] readPinFromConsole() {
+    Console console =
+        Optional.ofNullable(System.console())
+            .filter(Console::isTerminal)
+            .orElseThrow(() ->
+                new SigningException(
+                    "No hay una terminal interactiva para pedir el PIN. Ejecute el comando"
+                        + " en una terminal."));
+    char[] pin = console.readPassword("PIN de la tarjeta: ");
+    if (pin == null || pin.length == 0) {
+      throw new SigningException("No se ingresó el PIN.");
+    }
+    return pin;
+  }
+}
