@@ -100,6 +100,9 @@ spotbugs {
 tasks.withType<SpotBugsTask>().configureEach {
   reports.create("html") { required = true }
   reports.create("sarif") { required = true }
+  // Con el archivo auxiliar, SpotBugs no encontraba las clases del dominio al analizar los casos de
+  // uso; pasar la ruta auxiliar como argumento garantiza un análisis completo.
+  useAuxclasspathFile = false
   // SpotBugs falla si no hay clases que analizar (módulos que aún solo tienen module-info).
   val analyzableClasses =
     classDirs.asFileTree.matching {
