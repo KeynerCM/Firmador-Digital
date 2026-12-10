@@ -9,3 +9,4 @@ gradlew text eol=lf
 *.p12 binary
 *.cer binary
 *.crt binary
+*.ttf binary
