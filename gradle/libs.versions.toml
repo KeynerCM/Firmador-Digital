@@ -35,6 +35,8 @@ dss-validation = { module = "eu.europa.ec.joinup.sd-dss:dss-validation" }
 dss-token = { module = "eu.europa.ec.joinup.sd-dss:dss-token" }
 dss-utils-apache-commons = { module = "eu.europa.ec.joinup.sd-dss:dss-utils-apache-commons" }
 dss-crl-parser-stream = { module = "eu.europa.ec.joinup.sd-dss:dss-crl-parser-stream" }
+dss-cms-object = { module = "eu.europa.ec.joinup.sd-dss:dss-cms-object" }
+dss-policy-jaxb = { module = "eu.europa.ec.joinup.sd-dss:dss-policy-jaxb" }
 
 picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
