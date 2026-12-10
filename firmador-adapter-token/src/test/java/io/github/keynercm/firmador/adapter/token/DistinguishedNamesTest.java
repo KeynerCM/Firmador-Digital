@@ -25,6 +25,16 @@ class DistinguishedNamesTest {
   }
 
   @Test
+  void readsTheSerialNumberWithTheHolderId() {
+    X500Principal principal =
+        new X500Principal(
+            "CN=PRUEBA (FIRMA), O=PERSONA FISICA, C=CR, SERIALNUMBER=CPF-01-0234-0567");
+
+    assertThat(DistinguishedNames.serialNumber(principal)).contains("CPF-01-0234-0567");
+    assertThat(DistinguishedNames.serialNumber(new X500Principal("CN=Sin serie"))).isEmpty();
+  }
+
+  @Test
   void isEmptyWhenThereIsNoCommonName() {
     assertThat(DistinguishedNames.commonName(new X500Principal("O=Sin CN, C=CR"))).isEmpty();
   }

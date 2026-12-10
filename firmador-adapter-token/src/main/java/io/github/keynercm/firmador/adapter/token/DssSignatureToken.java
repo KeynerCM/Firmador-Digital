@@ -20,6 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalInt;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -51,7 +52,7 @@ public final class DssSignatureToken implements SignatureToken {
   }
 
   /**
-   * Abre la tarjeta con la librería PKCS#11 del fabricante.
+   * Abre la tarjeta con la librería PKCS#11 del fabricante, en el primer slot disponible.
    *
    * @param library ruta absoluta de la librería, por ejemplo {@code idoPKCS.dll}
    * @param pinSource fuente del PIN
@@ -59,10 +60,28 @@ public final class DssSignatureToken implements SignatureToken {
    * @throws SigningException si la ruta de la librería no es aceptable
    */
   public static DssSignatureToken pkcs11(Path library, PinSource pinSource) {
+    return pkcs11(library, pinSource, OptionalInt.empty());
+  }
+
+  /**
+   * Abre la tarjeta con la librería PKCS#11 del fabricante en un slot concreto, por ejemplo cuando
+   * hay varios lectores conectados.
+   *
+   * @param library ruta absoluta de la librería, por ejemplo {@code idoPKCS.dll}
+   * @param pinSource fuente del PIN
+   * @param slotId identificador PKCS#11 del slot; vacío para usar el primero disponible
+   * @return el token
+   * @throws SigningException si la ruta de la librería no es aceptable
+   */
+  public static DssSignatureToken pkcs11(Path library, PinSource pinSource, OptionalInt slotId) {
     Objects.requireNonNull(pinSource, "pinSource");
-    Path validated = Pkcs11Library.validate(library);
-    return new DssSignatureToken(
-        new Pkcs11SignatureToken(validated.toString(), pinSource::readPin));
+    Objects.requireNonNull(slotId, "slotId");
+    String validated = Pkcs11Library.validate(library).toString();
+    Pkcs11SignatureToken token =
+        slotId.isPresent()
+            ? new Pkcs11SignatureToken(validated, pinSource::readPin, slotId.getAsInt())
+            : new Pkcs11SignatureToken(validated, pinSource::readPin);
+    return new DssSignatureToken(token);
   }
 
   @Override
@@ -128,7 +147,8 @@ public final class DssSignatureToken implements SignatureToken {
         x509.getNotBefore().toInstant(),
         x509.getNotAfter().toInstant(),
         hasNonRepudiation(x509),
-        chain);
+        chain,
+        DistinguishedNames.serialNumber(x509.getSubjectX500Principal()));
   }
 
   private static boolean hasNonRepudiation(X509Certificate certificate) {

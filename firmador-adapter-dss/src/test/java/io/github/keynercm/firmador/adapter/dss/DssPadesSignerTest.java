@@ -13,7 +13,6 @@ import io.github.keynercm.firmador.domain.ValidationReport;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
-import java.time.Duration;
 import java.util.Optional;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -28,8 +27,9 @@ import org.junit.jupiter.api.Test;
  */
 class DssPadesSignerTest {
 
-  private static final DssSettings OFFLINE =
-      new DssSettings(Optional.empty(), Duration.ofSeconds(5));
+  /** Sin TSA ni fuentes de revocación: solo sirve para el nivel B-B. */
+  private static final DssTrustServices OFFLINE =
+      DssTrustServices.builder().trustAnchor(TrustAnchors.nationalRoot()).build();
 
   private static TestTokens.SoftwareToken token;
   private static PdfDocument unsigned;
@@ -55,7 +55,7 @@ class DssPadesSignerTest {
     SignatureRequest request =
         new SignatureRequest(unsigned, token.key(), Optional.of("Prueba"), Optional.of("Limón"));
 
-    PdfDocument signed = signer.sign(request, token, SignatureLevel.B_B);
+    PdfDocument signed = signer.sign(request, Optional.empty(), token, SignatureLevel.B_B);
     ValidationReport report = new DssSignatureValidator(OFFLINE).validate(signed);
 
     assertThat(signed.name()).isEqualTo("prueba.pdf");
@@ -77,9 +77,14 @@ class DssPadesSignerTest {
     DssSignatureValidator validator = new DssSignatureValidator(OFFLINE);
 
     PdfDocument once =
-        signer.sign(SignatureRequest.of(unsigned, token.key()), token, SignatureLevel.B_B);
+        signer.sign(
+            SignatureRequest.of(unsigned, token.key()),
+            Optional.empty(),
+            token,
+            SignatureLevel.B_B);
     PdfDocument twice =
-        signer.sign(SignatureRequest.of(once, token.key()), token, SignatureLevel.B_B);
+        signer.sign(
+            SignatureRequest.of(once, token.key()), Optional.empty(), token, SignatureLevel.B_B);
 
     ValidationReport first = validator.validate(once);
     ValidationReport second = validator.validate(twice);
@@ -92,7 +97,11 @@ class DssPadesSignerTest {
     DssPadesSigner signer = new DssPadesSigner(OFFLINE);
 
     assertThatThrownBy(() ->
-            signer.sign(SignatureRequest.of(unsigned, token.key()), token, SignatureLevel.B_LTA))
+            signer.sign(
+                SignatureRequest.of(unsigned, token.key()),
+                Optional.empty(),
+                token,
+                SignatureLevel.B_LTA))
         .isInstanceOf(SigningException.class)
         .hasMessageContaining("sellado de tiempo");
   }

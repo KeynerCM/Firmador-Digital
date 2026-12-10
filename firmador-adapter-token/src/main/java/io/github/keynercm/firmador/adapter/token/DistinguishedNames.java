@@ -1,12 +1,14 @@
 package io.github.keynercm.firmador.adapter.token;
 
+import java.util.Map;
 import java.util.Optional;
 import javax.security.auth.x500.X500Principal;
 
-/** Lectura del nombre común (CN) de un nombre distinguido X.500 en formato RFC 2253. */
+/** Lectura de atributos de un nombre distinguido X.500 en formato RFC 2253. */
 final class DistinguishedNames {
 
-  private static final String CN_PREFIX = "CN=";
+  /** OID del atributo serialNumber (X.520), que en Costa Rica lleva la cédula del titular. */
+  private static final String SERIAL_NUMBER_OID = "2.5.4.5";
 
   private DistinguishedNames() {}
 
@@ -17,13 +19,29 @@ final class DistinguishedNames {
    * @return el nombre común, si existe
    */
   static Optional<String> commonName(X500Principal principal) {
-    String name = principal.getName(X500Principal.RFC2253);
+    return attribute(principal.getName(X500Principal.RFC2253), "CN");
+  }
+
+  /**
+   * Devuelve el atributo SERIALNUMBER, por ejemplo {@code CPF-01-0234-0567}.
+   *
+   * @param principal nombre distinguido
+   * @return el número de serie del titular, si existe
+   */
+  static Optional<String> serialNumber(X500Principal principal) {
+    String name =
+        principal.getName(X500Principal.RFC2253, Map.of(SERIAL_NUMBER_OID, "SERIALNUMBER"));
+    return attribute(name, "SERIALNUMBER");
+  }
+
+  private static Optional<String> attribute(String name, String keyword) {
+    String prefix = keyword + "=";
     int start = 0;
     while (start < name.length()) {
       int end = endOfAttribute(name, start);
       String attribute = name.substring(start, end);
-      if (attribute.startsWith(CN_PREFIX)) {
-        return Optional.of(unescape(attribute.substring(CN_PREFIX.length())));
+      if (attribute.startsWith(prefix)) {
+        return Optional.of(unescape(attribute.substring(prefix.length())));
       }
       start = end + 1;
     }

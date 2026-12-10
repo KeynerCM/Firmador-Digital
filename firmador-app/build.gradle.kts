@@ -15,6 +15,7 @@ dependencies {
   runtimeOnly(libs.slf4j.simple)
 
   testImplementation(libs.archunit)
+  testImplementation(testFixtures(project(":firmador-adapter-dss")))
 }
 
 application {

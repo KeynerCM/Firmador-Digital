@@ -54,6 +54,15 @@ class SigningKeyTest {
   }
 
   @Test
+  void holderIdIsOptional() {
+    assertThat(key(true).holderId()).isEmpty();
+    SigningKey withId =
+        new SigningKey(
+            "id", "X", FROM, TO, true, List.of(LEAF), java.util.Optional.of("CPF-01-0001-0001"));
+    assertThat(withId.holderId()).contains("CPF-01-0001-0001");
+  }
+
+  @Test
   void rejectsInvalidData() {
     assertThatThrownBy(() -> new SigningKey(" ", "X", FROM, TO, true, List.of(LEAF)))
         .isInstanceOf(IllegalArgumentException.class);

@@ -64,6 +64,13 @@ tasks.withType<Javadoc>().configureEach {
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
+  // En CI no hay acceso al informe HTML: los fallos se imprimen con su excepción completa.
+  testLogging {
+    events("failed", "skipped")
+    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    showCauses = true
+    showStackTraces = true
+  }
   finalizedBy(tasks.named("jacocoTestReport"))
 }
 
@@ -100,6 +107,9 @@ spotbugs {
 tasks.withType<SpotBugsTask>().configureEach {
   reports.create("html") { required = true }
   reports.create("sarif") { required = true }
+  // Con el archivo auxiliar, SpotBugs no encontraba las clases del dominio al analizar los casos de
+  // uso; pasar la ruta auxiliar como argumento garantiza un análisis completo.
+  useAuxclasspathFile = false
   // SpotBugs falla si no hay clases que analizar (módulos que aún solo tienen module-info).
   val analyzableClasses =
     classDirs.asFileTree.matching {
@@ -110,6 +120,8 @@ tasks.withType<SpotBugsTask>().configureEach {
 }
 
 // Exclusiones justificadas solo para pruebas (por ejemplo, contraseñas de almacenes de prueba).
-tasks.named<SpotBugsTask>("spotbugsTest") {
-  excludeFilter = rootProject.layout.projectDirectory.file("config/spotbugs/test-exclude.xml")
+tasks.withType<SpotBugsTask>().configureEach {
+  if (name == "spotbugsTest" || name == "spotbugsTestFixtures") {
+    excludeFilter = rootProject.layout.projectDirectory.file("config/spotbugs/test-exclude.xml")
+  }
 }

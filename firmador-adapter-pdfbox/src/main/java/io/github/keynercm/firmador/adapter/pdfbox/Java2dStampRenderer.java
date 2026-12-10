@@ -1,0 +1,216 @@
+package io.github.keynercm.firmador.adapter.pdfbox;
+
+import io.github.keynercm.firmador.domain.RenderedStamp;
+import io.github.keynercm.firmador.domain.SigningException;
+import io.github.keynercm.firmador.domain.StampBox;
+import io.github.keynercm.firmador.domain.StampElement;
+import io.github.keynercm.firmador.domain.StampRenderer;
+import io.github.keynercm.firmador.domain.StampTemplate;
+import io.github.keynercm.firmador.domain.StampValues;
+import io.github.keynercm.firmador.domain.VisibleStamp;
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.FontFormatException;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.Iterator;
+import java.util.Objects;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+
+/**
+ * Dibuja plantillas de sello como imagen PNG con Java2D.
+ *
+ * <p>Usa la fuente Noto Sans incluida en la aplicación (licencia SIL OFL 1.1), para que el sello se
+ * vea igual en cualquier sistema operativo. El sello se dibuja a 300 ppp sobre fondo transparente.
+ */
+public final class Java2dStampRenderer implements StampRenderer {
+
+  /** Resolución de dibujo, en puntos por pulgada. */
+  static final int DPI = 300;
+
+  /** Dimensión máxima (en píxeles) de una imagen de la plantilla antes de decodificarla. */
+  static final int MAX_IMAGE_DIMENSION = 4096;
+
+  private static final double SCALE = DPI / 72.0;
+  private static final double MIN_FONT_SHRINK = 0.6;
+  private static final String ELLIPSIS = "…";
+
+  private final Font regular;
+  private final Font bold;
+
+  /** Crea el dibujante cargando las fuentes incluidas. */
+  public Java2dStampRenderer() {
+    this.regular = loadFont("fonts/NotoSans-Regular.ttf");
+    this.bold = loadFont("fonts/NotoSans-Bold.ttf");
+  }
+
+  @Override
+  public RenderedStamp render(VisibleStamp stamp, StampValues values) {
+    Objects.requireNonNull(stamp, "stamp");
+    Objects.requireNonNull(values, "values");
+    StampTemplate template = stamp.template();
+    int width = pixels(template.width());
+    int height = pixels(template.height());
+    BufferedImage canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+    Graphics2D graphics = canvas.createGraphics();
+    try {
+      configure(graphics);
+      for (StampElement element : template.elements()) {
+        switch (element) {
+          case StampElement.Text text -> drawText(graphics, text, values.resolve(text.template()));
+          case StampElement.Image image -> drawImage(graphics, image);
+          case StampElement.Rule rule -> drawRule(graphics, rule);
+        }
+      }
+    } finally {
+      graphics.dispose();
+    }
+    return new RenderedStamp(
+        toPng(canvas), stamp.placement(), stamp.placement().heightFor(template));
+  }
+
+  /**
+   * Puntos a píxeles; se multiplica antes de dividir para no redondear de más (240 pt = 1000 px).
+   */
+  static int pixels(double points) {
+    return (int) Math.ceil(points * DPI / 72.0 - 1e-9);
+  }
+
+  private static void configure(Graphics2D graphics) {
+    graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+    graphics.setRenderingHint(
+        RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    graphics.setRenderingHint(
+        RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+    graphics.setRenderingHint(
+        RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+    graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+  }
+
+  private void drawText(Graphics2D graphics, StampElement.Text element, String text) {
+    if (text.isEmpty()) {
+      return;
+    }
+    StampBox box = element.box();
+    double boxWidth = box.width() * SCALE;
+    Font base = (element.bold() ? bold : regular).deriveFont((float) (element.fontSize() * SCALE));
+    Font font = shrinkToFit(graphics, base, text, boxWidth);
+    graphics.setFont(font);
+    FontMetrics metrics = graphics.getFontMetrics();
+    String fitted = truncate(metrics, text, boxWidth);
+    graphics.setColor(Color.decode(element.color()));
+    float x = (float) (box.x() * SCALE);
+    float baseline = (float) (box.y() * SCALE + metrics.getAscent());
+    graphics.drawString(fitted, x, baseline);
+  }
+
+  private static Font shrinkToFit(Graphics2D graphics, Font font, String text, double maxWidth) {
+    double width = graphics.getFontMetrics(font).getStringBounds(text, graphics).getWidth();
+    if (width <= maxWidth) {
+      return font;
+    }
+    double factor = Math.max(MIN_FONT_SHRINK, maxWidth / width);
+    return font.deriveFont((float) (font.getSize2D() * factor));
+  }
+
+  private static String truncate(FontMetrics metrics, String text, double maxWidth) {
+    if (metrics.stringWidth(text) <= maxWidth) {
+      return text;
+    }
+    int end = text.length();
+    while (end > 0 && metrics.stringWidth(text.substring(0, end) + ELLIPSIS) > maxWidth) {
+      end--;
+    }
+    return text.substring(0, end).stripTrailing() + ELLIPSIS;
+  }
+
+  private static void drawImage(Graphics2D graphics, StampElement.Image element) {
+    BufferedImage image = decode(element.content());
+    StampBox box = element.box();
+    double boxWidth = box.width() * SCALE;
+    double boxHeight = box.height() * SCALE;
+    double scale = Math.min(boxWidth / image.getWidth(), boxHeight / image.getHeight());
+    double drawnWidth = image.getWidth() * scale;
+    double drawnHeight = image.getHeight() * scale;
+    double x = box.x() * SCALE + (boxWidth - drawnWidth) / 2;
+    double y = box.y() * SCALE + (boxHeight - drawnHeight) / 2;
+    AffineTransform transform = new AffineTransform(scale, 0, 0, scale, x, y);
+    graphics.drawImage(image, transform, null);
+  }
+
+  private static void drawRule(Graphics2D graphics, StampElement.Rule element) {
+    StampBox box = element.box();
+    graphics.setColor(Color.decode(element.color()));
+    graphics.fill(
+        new Rectangle2D.Double(
+            box.x() * SCALE, box.y() * SCALE, box.width() * SCALE, box.height() * SCALE));
+  }
+
+  /**
+   * Decodifica una imagen después de comprobar sus dimensiones, para no reservar memoria de más con
+   * imágenes manipuladas (bombas de descompresión).
+   */
+  static BufferedImage decode(byte[] content) {
+    try (ImageInputStream input =
+        ImageIO.createImageInputStream(new ByteArrayInputStream(content))) {
+      Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+      if (!readers.hasNext()) {
+        throw new SigningException("La imagen del sello no tiene un formato reconocido.");
+      }
+      ImageReader reader = readers.next();
+      try {
+        reader.setInput(input, true, true);
+        int width = reader.getWidth(0);
+        int height = reader.getHeight(0);
+        if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) {
+          throw new SigningException(
+              "La imagen del sello es demasiado grande ("
+                  + width
+                  + "×"
+                  + height
+                  + " px; máximo "
+                  + MAX_IMAGE_DIMENSION
+                  + " px por lado).");
+        }
+        return reader.read(0);
+      } finally {
+        reader.dispose();
+      }
+    } catch (IOException e) {
+      throw new SigningException("No se pudo leer la imagen del sello.", e);
+    }
+  }
+
+  private static byte[] toPng(BufferedImage image) {
+    try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      if (!ImageIO.write(image, "png", out)) {
+        throw new IllegalStateException("No hay un codificador PNG disponible");
+      }
+      return out.toByteArray();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static Font loadFont(String resource) {
+    try (InputStream in = Java2dStampRenderer.class.getResourceAsStream(resource)) {
+      if (in == null) {
+        throw new IllegalStateException("Falta la fuente incluida: " + resource);
+      }
+      return Font.createFont(Font.TRUETYPE_FONT, in);
+    } catch (IOException | FontFormatException e) {
+      throw new IllegalStateException("No se pudo cargar la fuente: " + resource, e);
+    }
+  }
+}

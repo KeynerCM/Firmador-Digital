@@ -31,6 +31,19 @@ class SignatureRequestTest {
   }
 
   @Test
+  void stampIsOptional() {
+    assertThat(SignatureRequest.of(DOCUMENT, KEY).stamp()).isEmpty();
+    VisibleStamp stamp =
+        new VisibleStamp(
+            StampModelTest.template(), new StampPlacement(1, 10, 10, 120), Optional.empty());
+    assertThat(
+            new SignatureRequest(
+                    DOCUMENT, KEY, Optional.empty(), Optional.empty(), Optional.of(stamp))
+                .stamp())
+        .contains(stamp);
+  }
+
+  @Test
   void acceptsReasonAndLocationWithAccents() {
     SignatureRequest request =
         new SignatureRequest(DOCUMENT, KEY, Optional.of("Aprobación"), Optional.of("Limón"));

@@ -7,7 +7,7 @@
 
 Aplicación de escritorio para **firmar documentos PDF con la firma digital de Costa Rica** (tarjeta y lector), con un sello visual personalizable, sin suscripción y sin enviar documentos a ningún servidor.
 
-> **Estado:** en desarrollo, fase 1 (motor de firma por línea de comandos). Ver la [hoja de ruta](#hoja-de-ruta).
+> **Estado:** en desarrollo, fase 3 (sello visual). La firma por línea de comandos ya funciona y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
 
 ## Objetivos
 
@@ -65,10 +65,16 @@ $firmador = ".\firmador-app\build\install\firmador\bin\firmador.bat"
 & $firmador certificados                                   # certificados de firma vigentes
 & $firmador firmar documento.pdf --motivo "Aprobación" --lugar "Limón"
 & $firmador validar documento-firmado.pdf
+
+# Sello visible (medidas en puntos desde la esquina superior izquierda de la página)
+& $firmador sello ejemplo mi-sello.json                     # plantilla editable
+& $firmador sello vista-previa mi-sello.json vista.png      # ver el diseño sin la tarjeta
+& $firmador firmar documento.pdf --sello mi-sello.json --x 330 --y 650 --cargo "Presidencia"
 ```
 
 - En Windows se usa el almacén de certificados del sistema y el PIN lo pide el middleware de la tarjeta, así que la aplicación nunca lo ve.
 - En Linux y macOS, o para forzar PKCS#11, use `--pkcs11 <ruta absoluta de la librería>`. Por ejemplo, `C:\Program Files\Smart Card Middleware\bin\idoPKCS.dll` en tarjetas IDEMIA; ahí el PIN se pide en la terminal sin mostrarlo.
+- El formato de las plantillas está en [docs/formato-plantilla-sello.md](docs/formato-plantilla-sello.md).
 - `firmar` solo guarda el documento si la firma nueva valida como **PAdES-BASELINE-LTA** (ADR 0003). Nunca sobrescribe un archivo existente salvo con `--sobrescribir`.
 
 ## Calidad y seguridad
@@ -81,7 +87,9 @@ Cada build ejecuta:
 - **Pruebas:** JUnit, con cobertura mínima del 80 % en el núcleo (JaCoCo) y reglas de arquitectura (ArchUnit).
 - **Dependencias:** versiones bloqueadas y verificación de sumas SHA-256 de cada artefacto.
 
-En GitHub además corren CodeQL, revisión de dependencias en cada PR, Dependabot y OpenSSF Scorecard.
+- **Firma LTA sin red:** una PKI de prueba en memoria (raíz, TSA y CRL) prueba la firma PAdES-BASELINE-LTA completa y la falla segura.
+
+En GitHub además corren CodeQL, revisión de dependencias en cada PR, una prueba de PKCS#11 contra un token SoftHSM, Dependabot y OpenSSF Scorecard. El modelo de amenazas está en [docs/seguridad.md](docs/seguridad.md).
 
 Para reportar una vulnerabilidad lee [SECURITY.md](SECURITY.md).
 
@@ -90,9 +98,9 @@ Para reportar una vulnerabilidad lee [SECURITY.md](SECURITY.md).
 | Fase | Entregable |
 |---|---|
 | 0 | Fundaciones: estructura, build, calidad, CI y documentación ✅ (`v0.1.0`) |
-| 1 | Motor de firma por línea de comandos validado en GAUDI ← **actual** |
-| 2 | Núcleo hexagonal con PKI de prueba |
-| 3 | Sello visual con plantillas |
+| 1 | Motor de firma por línea de comandos validado en GAUDI ✅ (`v0.2.0`) |
+| 2 | Núcleo hexagonal con PKI de prueba ✅ |
+| 3 | Sello visual con plantillas ← **actual** |
 | 4 | Interfaz JavaFX |
 | 5 | Validador y firmado por lotes |
 | 6 | Endurecimiento y versión 1.0 |
