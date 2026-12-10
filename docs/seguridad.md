@@ -1,0 +1,78 @@
+# Modelo de amenazas
+
+- **Versión:** fase 2 (diciembre de 2026)
+- **Método:** STRIDE sobre el diagrama de flujo de datos, revisado en cada versión mayor y cuando cambia una frontera de confianza.
+
+## Alcance
+
+Aplicación de escritorio que firma PDF con la tarjeta de firma digital de Costa Rica y valida firmas. Hoy funciona como línea de comandos; más adelante tendrá interfaz JavaFX y editor de PDF. No hay servidor propio, cuentas ni telemetría.
+
+## Activos
+
+| Activo | Por qué importa |
+|---|---|
+| Llave privada de firma | Firmar en nombre de la persona tiene efecto legal (Ley 8454). Vive en la tarjeta y nunca sale de ella. |
+| PIN de la tarjeta | Desbloquea la llave. Tres intentos fallidos bloquean la tarjeta. |
+| Documento a firmar | Puede contener información confidencial; lo que se firma debe ser exactamente lo que se vio. |
+| Integridad y validez de la firma | Una firma que parece válida sin serlo, o sin validez a largo plazo, perjudica al firmante y a quien confía en ella. |
+| Anclas de confianza | Si se reemplaza la raíz, se aceptarían firmas falsas. |
+| Cadena de suministro | Una dependencia o un instalador alterado compromete todo lo anterior. |
+
+## Diagrama de flujo de datos
+
+```mermaid
+flowchart LR
+  subgraph usuario [Equipo del usuario]
+    U((Usuario)) -->|PDF, opciones| CLI[firmador CLI]
+    CLI --> UC[Casos de uso]
+    UC --> DSS[Adaptador DSS]
+    UC --> TOK[Adaptador de tarjeta]
+    TOK -->|datos a firmar| MW[Middleware / minidriver]
+    MW -->|APDU| CARD[(Tarjeta)]
+    MW -. PIN .- U
+    DSS -->|PDF firmado| FS[(Disco)]
+  end
+  subgraph internet [Internet]
+    TSA[TSA SINPE]
+    PKI[OCSP / CRL / AIA del BCCR y MICITT]
+  end
+  DSS -->|hash RFC 3161| TSA
+  DSS -->|consultas de revocación| PKI
+```
+
+**Fronteras de confianza:**
+
+1. Entre el archivo PDF (entrada no confiable) y el proceso.
+2. Entre el proceso y el middleware de la tarjeta (librería nativa de terceros).
+3. Entre el equipo e internet (TSA y servicios de revocación).
+4. Entre el código fuente y el binario distribuido (build y release).
+
+## Análisis STRIDE
+
+| # | Amenaza | Categoría | Control | Estado y evidencia |
+|---|---|---|---|---|
+| T1 | Firma sin sello de tiempo ni datos de validación, que pierde validez al vencer el certificado | Integridad / repudio | Nivel mínimo PAdES-BASELINE-LTA, falla segura y autoverificación de la firma nueva (ADR 0003) | ✅ `SignDocumentUseCaseTest`, `DssPadesSignerLtaTest`, `SigningPipelineIntegrationTest`; aceptación manual en GAUDI |
+| T2 | Firmar con un certificado revocado, vencido o sin poder comprobar su estado | Suplantación | El verificador de firma convierte revocación, vencimiento y falta de datos de revocación en errores | ✅ `DssPadesSignerLtaTest` (revocado, vencido, sin revocación) |
+| T3 | Usar el certificado de autenticación en lugar del de firma | Repudio | Solo se aceptan llaves con *non-repudiation*; el caso de uso lo exige antes de tocar la tarjeta | ✅ `ListSigningKeysUseCaseTest`, `SignDocumentUseCaseTest`, `DssSignatureTokenTest` |
+| T4 | Captura o filtración del PIN | Divulgación | En Windows el PIN lo pide el sistema o el middleware (ADR 0005); con PKCS#11 se lee sin eco, no se guarda ni se registra | ✅ Diseño; ⏳ revisión de borrado del arreglo del PIN tras usarlo (fase 6) |
+| T5 | Carga de una librería PKCS#11 plantada (*DLL hijacking*) | Elevación | Solo rutas absolutas a archivos existentes con extensión de librería | ✅ `Pkcs11LibraryTest`; ⏳ verificación de la firma Authenticode de la DLL (fase 6) |
+| T6 | Raíz de confianza reemplazada o alterada | Suplantación | Raíz nacional empaquetada y fijada por SHA-256, cotejada con dos fuentes oficiales | ✅ `TrustAnchorsTest` |
+| T7 | Respuesta de TSA u OCSP falsificada (por ejemplo, por HTTP) | Suplantación / integridad | Los sellos y las respuestas OCSP/CRL están firmados; DSS los valida contra la raíz | ✅ `signatureFromAnotherPkiIsNotTrusted` |
+| T8 | Documento alterado después de firmarlo | Integridad | El validador detecta el cambio en el rango firmado (`TOTAL_FAILED`) | ✅ `detectsADocumentModifiedAfterSigning` |
+| T9 | *Shadow attacks* y guardados incrementales maliciosos (se firma o valida algo distinto de lo que se ve) | Integridad | DSS analiza las modificaciones posteriores a la firma | ⏳ Corpus de pdf-insecurity.org y advertencias en la UI (fases 4 y 6) |
+| T10 | PDF hostil que agota memoria o cuelga el proceso | Denegación de servicio | Límite de 100 MiB y validación de la cabecera antes de procesar | ✅ `PdfDocumentTest`; ⏳ fuzzing con Jazzer y límites de PDFBox (fase 6) |
+| T11 | Sobrescritura o corrupción del archivo de salida | Integridad | Escritura atómica; nunca sobrescribe sin `--sobrescribir` | ✅ `OutputFilesTest` |
+| T12 | Trazas o registros que exponen rutas, cédulas o detalles internos | Divulgación | Errores sin trazas; las causas solo con `--depurar`; DSS solo registra errores por defecto | ✅ `FirmadorCliTest` |
+| T13 | Dependencia comprometida o sustituida | Integridad (cadena de suministro) | Versiones bloqueadas, sumas SHA-256 de cada artefacto, wrapper verificado, Dependabot, revisión de dependencias, CodeQL | ✅ CI |
+| T14 | Workflow de CI abusado para obtener secretos o permisos | Elevación | Acciones fijadas por SHA, permisos mínimos, `persist-credentials: false`, sin `pull_request_target` | ✅ `.github/workflows`, OpenSSF Scorecard |
+| T15 | Instalador alterado después del build | Integridad | Releases solo desde CI, con SHA-256, SBOM y atestaciones de procedencia | ⏳ Workflow de release (fase 6) |
+
+## Riesgos aceptados
+
+- **Firmar requiere internet.** Sin la TSA y sin OCSP/CRL no se puede producir LTA; la aplicación falla en lugar de degradar el nivel.
+- **El sistema operativo es de confianza.** Un equipo ya comprometido (malware con privilegios) queda fuera del alcance, como indica SECURITY.md.
+- **El middleware de la tarjeta es de confianza.** Es software del fabricante, distribuido por el BCCR.
+
+## Próxima revisión
+
+Al iniciar la fase 4 (interfaz gráfica), porque agrega la vista previa del documento: la frontera más sensible para "lo que ves es lo que firmas" (T9).

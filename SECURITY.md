@@ -47,10 +47,10 @@ Fuera del alcance:
 
 ## Prácticas de seguridad del proyecto
 
-- El PIN nunca se almacena ni se registra. Cuando el sistema lo permite, lo pide el propio middleware o Windows.
+- El PIN nunca se almacena ni se registra. En Windows lo pide el propio middleware o el sistema, así que la aplicación no lo ve.
 - Los documentos se procesan solo en el equipo local; no hay telemetría.
 - La aplicación se niega a producir firmas sin sello de tiempo ni datos de validación (nivel mínimo: PAdES-BASELINE-LTA).
 - Dependencias bloqueadas y verificadas por SHA-256, análisis con CodeQL, SpotBugs y Find Security Bugs, y Dependabot.
 - Releases construidos solo en CI, con SBOM y atestaciones de procedencia.
 
-El modelo de amenazas se documenta en `docs/seguridad.md` a partir de la fase 2.
+El modelo de amenazas, con el estado de cada control, está en [docs/seguridad.md](docs/seguridad.md).
