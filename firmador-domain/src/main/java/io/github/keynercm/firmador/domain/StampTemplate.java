@@ -1,0 +1,52 @@
+package io.github.keynercm.firmador.domain;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Plantilla de sello visible: tamaño y elementos (textos, imágenes y líneas).
+ *
+ * @param name nombre para mostrar, por ejemplo "Vicepresidencia"
+ * @param width ancho del sello en puntos
+ * @param height alto del sello en puntos
+ * @param elements elementos, dibujados en orden
+ */
+public record StampTemplate(String name, double width, double height, List<StampElement> elements) {
+
+  /** Medida máxima del sello en puntos (unos 21 cm). */
+  public static final double MAX_SIZE = 600;
+
+  /** Cantidad máxima de elementos. */
+  public static final int MAX_ELEMENTS = 20;
+
+  /** Valida la plantilla y copia la lista de elementos. */
+  public StampTemplate {
+    Objects.requireNonNull(name, "name");
+    Objects.requireNonNull(elements, "elements");
+    if (name.isBlank() || name.length() > 80) {
+      throw new IllegalArgumentException(
+          "El nombre de la plantilla debe tener entre 1 y 80 caracteres");
+    }
+    if (!(width > 0 && width <= MAX_SIZE && height > 0 && height <= MAX_SIZE)) {
+      throw new IllegalArgumentException("El sello debe medir entre 0 y 600 puntos por lado");
+    }
+    elements = List.copyOf(elements);
+    if (elements.isEmpty() || elements.size() > MAX_ELEMENTS) {
+      throw new IllegalArgumentException("La plantilla debe tener entre 1 y 20 elementos");
+    }
+    for (StampElement element : elements) {
+      if (!element.box().fitsWithin(width, height)) {
+        throw new IllegalArgumentException("Un elemento se sale del sello: " + element.box());
+      }
+    }
+  }
+
+  /**
+   * Proporción ancho / alto, que se respeta al colocar el sello.
+   *
+   * @return la proporción
+   */
+  public double aspectRatio() {
+    return width / height;
+  }
+}

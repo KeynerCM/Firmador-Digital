@@ -14,6 +14,7 @@ import io.github.keynercm.firmador.domain.DigestAlgorithm;
 import io.github.keynercm.firmador.domain.EncodedCertificate;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.PdfSigner;
+import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.domain.SignatureLevel;
 import io.github.keynercm.firmador.domain.SignatureRequest;
 import io.github.keynercm.firmador.domain.SignatureToken;
@@ -21,6 +22,7 @@ import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Firma PDF en formato PAdES Baseline con EU DSS.
@@ -48,8 +50,16 @@ public final class DssPadesSigner implements PdfSigner {
   }
 
   @Override
-  public PdfDocument sign(SignatureRequest request, SignatureToken token, SignatureLevel level) {
+  public PdfDocument sign(
+      SignatureRequest request,
+      Optional<RenderedStamp> appearance,
+      SignatureToken token,
+      SignatureLevel level) {
     Objects.requireNonNull(request, "request");
+    Objects.requireNonNull(appearance, "appearance");
+    if (appearance.isPresent()) {
+      throw new SigningException("La firma visible todavía no está disponible.");
+    }
     Objects.requireNonNull(token, "token");
     Objects.requireNonNull(level, "level");
     if (level.hasTrustedTime() && services.timestampSource().isEmpty()) {

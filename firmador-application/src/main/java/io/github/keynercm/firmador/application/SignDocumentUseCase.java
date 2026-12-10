@@ -13,6 +13,7 @@ import io.github.keynercm.firmador.domain.ValidationReport;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Firma un documento en el nivel mínimo aceptado y verifica el resultado antes de entregarlo.
@@ -53,7 +54,8 @@ public final class SignDocumentUseCase {
     requireUsableKey(request.key());
 
     ValidationReport before = validator.validate(request.document());
-    PdfDocument signed = signer.sign(request, token, SignatureLevel.MINIMUM_ACCEPTED);
+    PdfDocument signed =
+        signer.sign(request, Optional.empty(), token, SignatureLevel.MINIMUM_ACCEPTED);
     ValidationReport after = validator.validate(signed);
 
     requireValidNewSignature(after.signaturesNotIn(before));

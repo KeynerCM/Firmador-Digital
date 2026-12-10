@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.keynercm.firmador.domain.Indication;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.PdfSigner;
+import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.domain.SignatureLevel;
 import io.github.keynercm.firmador.domain.SignatureRequest;
 import io.github.keynercm.firmador.domain.SignatureToken;
@@ -22,6 +23,7 @@ import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.ValidationReport;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 class SignDocumentUseCaseTest {
@@ -34,7 +36,11 @@ class SignDocumentUseCaseTest {
     int calls;
 
     @Override
-    public PdfDocument sign(SignatureRequest request, SignatureToken token, SignatureLevel level) {
+    public PdfDocument sign(
+        SignatureRequest request,
+        Optional<RenderedStamp> appearance,
+        SignatureToken token,
+        SignatureLevel level) {
       requestedLevel = level;
       calls++;
       return SIGNED;

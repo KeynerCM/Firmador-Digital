@@ -10,9 +10,14 @@ import java.util.Optional;
  * @param key llave con la que se firma
  * @param reason motivo de la firma, si se indica
  * @param location lugar de la firma, si se indica
+ * @param stamp sello visible, si se pide uno; sin sello la firma es invisible
  */
 public record SignatureRequest(
-    PdfDocument document, SigningKey key, Optional<String> reason, Optional<String> location) {
+    PdfDocument document,
+    SigningKey key,
+    Optional<String> reason,
+    Optional<String> location,
+    Optional<VisibleStamp> stamp) {
 
   /** Longitud máxima del motivo y del lugar, para que quepan en el diccionario de firma. */
   public static final int MAX_TEXT_LENGTH = 120;
@@ -23,8 +28,22 @@ public record SignatureRequest(
     Objects.requireNonNull(key, "key");
     Objects.requireNonNull(reason, "reason");
     Objects.requireNonNull(location, "location");
+    Objects.requireNonNull(stamp, "stamp");
     reason.ifPresent(text -> requireValidText("motivo", text));
     location.ifPresent(text -> requireValidText("lugar", text));
+  }
+
+  /**
+   * Crea una solicitud de firma invisible.
+   *
+   * @param document documento a firmar
+   * @param key llave con la que se firma
+   * @param reason motivo, si se indica
+   * @param location lugar, si se indica
+   */
+  public SignatureRequest(
+      PdfDocument document, SigningKey key, Optional<String> reason, Optional<String> location) {
+    this(document, key, reason, location, Optional.empty());
   }
 
   /**
