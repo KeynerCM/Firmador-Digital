@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/KeynerCM/Firmador-Digital/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/KeynerCM/Firmador-Digital/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/KeynerCM/Firmador-Digital/actions/workflows/codeql.yml/badge.svg?branch=dev)](https://github.com/KeynerCM/Firmador-Digital/actions/workflows/codeql.yml)
+[![Licencia: Apache 2.0](https://img.shields.io/badge/licencia-Apache%202.0-blue.svg)](LICENSE)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/KeynerCM/Firmador-Digital/badge)](https://scorecard.dev/viewer/?uri=github.com/KeynerCM/Firmador-Digital)
 
 Aplicación de escritorio para **firmar documentos PDF con la firma digital de Costa Rica** (tarjeta y lector), con un sello visual personalizable, sin suscripción y sin enviar documentos a ningún servidor.
@@ -86,4 +87,4 @@ El flujo de ramas (`main` ← `dev` ← `feat/*`), las convenciones de commits y
 
 ## Licencia
 
-Pendiente de definir.
+Distribuido bajo la [Licencia Apache 2.0](LICENSE). Ver también [NOTICE](NOTICE).

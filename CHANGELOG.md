@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Added
 
+- Licencia Apache 2.0 (`LICENSE` y `NOTICE`).
 - Estructura multimódulo hexagonal con módulos JPMS (dominio, casos de uso, adaptadores, UI y aplicación).
 - Build con Gradle 9.9.3: wrapper verificado por SHA-256, catálogo de versiones, dependencias bloqueadas y verificación de sumas de cada artefacto.
 - Convenciones de calidad: `-Xlint:all -Werror`, Error Prone, SpotBugs con Find Security Bugs, Spotless, JUnit, JaCoCo (80 % en el núcleo) y reglas ArchUnit.
