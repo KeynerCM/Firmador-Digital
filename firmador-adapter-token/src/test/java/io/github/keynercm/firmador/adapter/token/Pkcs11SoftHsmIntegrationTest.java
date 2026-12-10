@@ -12,6 +12,7 @@ import java.security.Signature;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.List;
+import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
@@ -19,8 +20,8 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
  * Prueba el camino PKCS#11 real contra SoftHSM, un token criptográfico por software.
  *
  * <p>Solo se ejecuta cuando la CI (o el desarrollador) prepara un token y define {@code
- * FIRMADOR_PKCS11_LIBRARY} y {@code FIRMADOR_PKCS11_PIN}. El PIN es de un token de prueba
- * desechable.
+ * FIRMADOR_PKCS11_LIBRARY} y {@code FIRMADOR_PKCS11_PIN} (y, opcionalmente, {@code
+ * FIRMADOR_PKCS11_SLOT}). El PIN es de un token de prueba desechable.
  */
 @EnabledIfEnvironmentVariable(named = "FIRMADOR_PKCS11_LIBRARY", matches = ".+")
 class Pkcs11SoftHsmIntegrationTest {
@@ -28,7 +29,12 @@ class Pkcs11SoftHsmIntegrationTest {
   private static DssSignatureToken openToken() {
     Path library = Path.of(System.getenv("FIRMADOR_PKCS11_LIBRARY"));
     String pin = System.getenv("FIRMADOR_PKCS11_PIN");
-    return DssSignatureToken.pkcs11(library, pin::toCharArray);
+    String slot = System.getenv("FIRMADOR_PKCS11_SLOT");
+    OptionalInt slotId =
+        slot == null || slot.isBlank()
+            ? OptionalInt.empty()
+            : OptionalInt.of(Integer.parseInt(slot));
+    return DssSignatureToken.pkcs11(library, pin::toCharArray, slotId);
   }
 
   @Test

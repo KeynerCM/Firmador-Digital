@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.OptionalInt;
 
 /** Raíz de composición: crea los adaptadores y los inyecta en los casos de uso. */
 record Wiring(
@@ -35,9 +36,12 @@ record Wiring(
    * Abre el dispositivo de firma: la librería PKCS#11 indicada o, en Windows, el almacén de
    * certificados del sistema.
    */
-  static SignatureToken openToken(Optional<Path> pkcs11Library) {
+  static SignatureToken openToken(Optional<Path> pkcs11Library, OptionalInt pkcs11Slot) {
     if (pkcs11Library.isPresent()) {
-      return DssSignatureToken.pkcs11(pkcs11Library.get(), Wiring::readPinFromConsole);
+      return DssSignatureToken.pkcs11(pkcs11Library.get(), Wiring::readPinFromConsole, pkcs11Slot);
+    }
+    if (pkcs11Slot.isPresent()) {
+      throw new SigningException("La opción --slot solo aplica junto con --pkcs11.");
     }
     if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows")) {
       throw new SigningException(

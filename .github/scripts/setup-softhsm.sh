@@ -16,7 +16,12 @@ CONF
 export SOFTHSM2_CONF="$WORK/softhsm2.conf"
 echo "SOFTHSM2_CONF=$SOFTHSM2_CONF" >> "${GITHUB_ENV:-/dev/null}"
 
-softhsm2-util --init-token --free --label firmador-ci --pin "$PIN" --so-pin "$PIN-so"
+# SoftHSM reasigna el token inicializado a un slot nuevo y deja otro libre: se usa el id asignado.
+init_output=$(softhsm2-util --init-token --free --label firmador-ci --pin "$PIN" --so-pin "$PIN-so")
+echo "$init_output"
+SLOT=$(echo "$init_output" | sed -n 's/.*reassigned to slot \([0-9]*\).*/\1/p')
+[ -n "$SLOT" ] || { echo "No se pudo determinar el slot del token" >&2; exit 1; }
+echo "FIRMADOR_PKCS11_SLOT=$SLOT" >> "${GITHUB_ENV:-/dev/null}"
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 30 \
   -subj "/C=CR/O=PERSONA FISICA/CN=PERSONA PKCS11 DE PRUEBA (FIRMA)" \

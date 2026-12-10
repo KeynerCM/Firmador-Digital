@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -58,6 +59,12 @@ final class SignCommand implements Callable<Integer> {
       description = "Ruta absoluta de la librería PKCS#11 (en Windows es opcional).")
   Path pkcs11Library;
 
+  @Option(
+      names = "--slot",
+      paramLabel = "ID",
+      description = "Id del slot PKCS#11 (solo con --pkcs11; por defecto, el primero).")
+  Integer pkcs11Slot;
+
   @Option(names = "--sobrescribir", description = "Reemplaza el archivo de salida si existe.")
   boolean overwrite;
 
@@ -75,7 +82,10 @@ final class SignCommand implements Callable<Integer> {
         PdfDocument.of(String.valueOf(input.getFileName()), Files.readAllBytes(input));
     Path target = output != null ? output : OutputFiles.defaultOutput(input);
 
-    try (SignatureToken token = Wiring.openToken(Optional.ofNullable(pkcs11Library))) {
+    try (SignatureToken token =
+        Wiring.openToken(
+            Optional.ofNullable(pkcs11Library),
+            pkcs11Slot == null ? OptionalInt.empty() : OptionalInt.of(pkcs11Slot))) {
       SigningKey key = chooseKey(wiring.listSigningKeys().usableKeys(token));
       out.println("Firmando con: " + key.subjectName());
       out.println("Obteniendo sello de tiempo y datos de validación...");
