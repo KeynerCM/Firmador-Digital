@@ -1,0 +1,104 @@
+package io.github.keynercm.firmador.adapter.dss;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.keynercm.firmador.domain.Indication;
+import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.SignatureCheck;
+import io.github.keynercm.firmador.domain.SignatureLevel;
+import io.github.keynercm.firmador.domain.SignatureRequest;
+import io.github.keynercm.firmador.domain.SigningException;
+import io.github.keynercm.firmador.domain.ValidationReport;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.security.GeneralSecurityException;
+import java.time.Duration;
+import java.util.Optional;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Pruebas sin red: firma en nivel B-B con un certificado autofirmado de prueba.
+ *
+ * <p>Los niveles con sello de tiempo y LTV se prueban contra la TSA SINPE con la tarjeta real (fase
+ * 1) y con una PKI de prueba local (fase 2).
+ */
+class DssPadesSignerTest {
+
+  private static final DssSettings OFFLINE =
+      new DssSettings(Optional.empty(), Duration.ofSeconds(5));
+
+  private static TestTokens.SoftwareToken token;
+  private static PdfDocument unsigned;
+
+  @BeforeAll
+  static void setUp() throws IOException, GeneralSecurityException {
+    token = TestTokens.signingTestToken();
+    unsigned = PdfDocument.of("prueba.pdf", blankPdf());
+  }
+
+  private static byte[] blankPdf() throws IOException {
+    try (PDDocument document = new PDDocument();
+        ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      document.addPage(new PDPage());
+      document.save(out);
+      return out.toByteArray();
+    }
+  }
+
+  @Test
+  void producesAPadesSignatureThatTheValidatorRecognises() {
+    DssPadesSigner signer = new DssPadesSigner(OFFLINE);
+    SignatureRequest request =
+        new SignatureRequest(unsigned, token.key(), Optional.of("Prueba"), Optional.of("Limón"));
+
+    PdfDocument signed = signer.sign(request, token, SignatureLevel.B_B);
+    ValidationReport report = new DssSignatureValidator(OFFLINE).validate(signed);
+
+    assertThat(signed.name()).isEqualTo("prueba.pdf");
+    assertThat(signed.size())
+        .isGreaterThan(unsigned.size() + DssPadesSigner.SIGNATURE_CONTENT_SIZE);
+    assertThat(report.signatures()).hasSize(1);
+    SignatureCheck check = report.signatures().getFirst();
+    assertThat(check.level()).contains(SignatureLevel.B_B);
+    assertThat(check.signerName()).contains("PERSONA DE PRUEBA");
+    assertThat(check.signingTime()).isPresent();
+    // Autofirmado: no encadena a la raíz de Costa Rica, así que no puede ser TOTAL_PASSED.
+    assertThat(check.indication()).isNotEqualTo(Indication.TOTAL_PASSED);
+    assertThat(check.isValidLongTerm()).isFalse();
+  }
+
+  @Test
+  void keepsExistingSignaturesWhenSigningAgain() {
+    DssPadesSigner signer = new DssPadesSigner(OFFLINE);
+    DssSignatureValidator validator = new DssSignatureValidator(OFFLINE);
+
+    PdfDocument once =
+        signer.sign(SignatureRequest.of(unsigned, token.key()), token, SignatureLevel.B_B);
+    PdfDocument twice =
+        signer.sign(SignatureRequest.of(once, token.key()), token, SignatureLevel.B_B);
+
+    ValidationReport first = validator.validate(once);
+    ValidationReport second = validator.validate(twice);
+    assertThat(second.signatures()).hasSize(2);
+    assertThat(second.signaturesNotIn(first)).hasSize(1);
+  }
+
+  @Test
+  void refusesTimestampedLevelsWithoutATimestampAuthority() {
+    DssPadesSigner signer = new DssPadesSigner(OFFLINE);
+
+    assertThatThrownBy(() ->
+            signer.sign(SignatureRequest.of(unsigned, token.key()), token, SignatureLevel.B_LTA))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("sellado de tiempo");
+  }
+
+  @Test
+  void validatorReportsNoSignaturesForAnUnsignedDocument() {
+    assertThat(new DssSignatureValidator(OFFLINE).validate(unsigned).signatures()).isEmpty();
+  }
+}

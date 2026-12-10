@@ -1,0 +1,147 @@
+package io.github.keynercm.firmador.adapter.token;
+
+import eu.europa.esig.dss.model.DSSException;
+import eu.europa.esig.dss.model.SignatureValue;
+import eu.europa.esig.dss.model.ToBeSigned;
+import eu.europa.esig.dss.model.x509.CertificateToken;
+import eu.europa.esig.dss.token.DSSPrivateKeyEntry;
+import eu.europa.esig.dss.token.MSCAPISignatureToken;
+import eu.europa.esig.dss.token.Pkcs11SignatureToken;
+import eu.europa.esig.dss.token.SignatureTokenConnection;
+import io.github.keynercm.firmador.domain.DigestAlgorithm;
+import io.github.keynercm.firmador.domain.EncodedCertificate;
+import io.github.keynercm.firmador.domain.SignatureToken;
+import io.github.keynercm.firmador.domain.SigningException;
+import io.github.keynercm.firmador.domain.SigningKey;
+import java.nio.file.Path;
+import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Implementa {@link SignatureToken} sobre las conexiones de token de EU DSS.
+ *
+ * <p>Se crea con {@link #windowsStore()} (almacén de certificados de Windows; el PIN lo pide el
+ * middleware de la tarjeta) o con {@link #pkcs11(Path, PinSource)} (librería PKCS#11 del
+ * fabricante; el PIN lo entrega un {@link PinSource}).
+ */
+public final class DssSignatureToken implements SignatureToken {
+
+  private static final int NON_REPUDIATION = 1;
+
+  private final SignatureTokenConnection connection;
+  private final Map<String, DSSPrivateKeyEntry> entries = new ConcurrentHashMap<>();
+
+  DssSignatureToken(SignatureTokenConnection connection) {
+    this.connection = Objects.requireNonNull(connection, "connection");
+  }
+
+  /**
+   * Abre el almacén de certificados de Windows (MSCAPI). Las tarjetas aparecen ahí gracias al
+   * minidriver del fabricante, que es quien pide el PIN en una ventana del sistema.
+   *
+   * @return el token
+   */
+  public static DssSignatureToken windowsStore() {
+    return new DssSignatureToken(new MSCAPISignatureToken());
+  }
+
+  /**
+   * Abre la tarjeta con la librería PKCS#11 del fabricante.
+   *
+   * @param library ruta absoluta de la librería, por ejemplo {@code idoPKCS.dll}
+   * @param pinSource fuente del PIN
+   * @return el token
+   * @throws SigningException si la ruta de la librería no es aceptable
+   */
+  public static DssSignatureToken pkcs11(Path library, PinSource pinSource) {
+    Objects.requireNonNull(pinSource, "pinSource");
+    Path validated = Pkcs11Library.validate(library);
+    return new DssSignatureToken(
+        new Pkcs11SignatureToken(validated.toString(), pinSource::readPin));
+  }
+
+  @Override
+  public List<SigningKey> signingKeys() {
+    List<DSSPrivateKeyEntry> keys;
+    try {
+      keys = connection.getKeys();
+    } catch (DSSException e) {
+      throw new SigningException(
+          "No se pudo leer la tarjeta. Verifique que el lector esté conectado y la tarjeta"
+              + " insertada.",
+          e);
+    }
+    List<SigningKey> result = new ArrayList<>(keys.size());
+    entries.clear();
+    for (DSSPrivateKeyEntry entry : keys) {
+      SigningKey key = toSigningKey(entry);
+      entries.put(key.id(), entry);
+      result.add(key);
+    }
+    return List.copyOf(result);
+  }
+
+  @Override
+  public byte[] sign(SigningKey key, byte[] dataToSign, DigestAlgorithm digestAlgorithm) {
+    DSSPrivateKeyEntry entry = entries.get(key.id());
+    if (entry == null) {
+      throw new SigningException(
+          "La llave seleccionada ya no está disponible. Vuelva a leer la tarjeta.");
+    }
+    try {
+      SignatureValue value =
+          connection.sign(new ToBeSigned(dataToSign), toDssDigest(digestAlgorithm), entry);
+      return value.getValue();
+    } catch (DSSException e) {
+      throw new SigningException(
+          "La tarjeta no pudo firmar. Verifique el PIN y que la tarjeta siga conectada.", e);
+    }
+  }
+
+  @Override
+  public void close() {
+    entries.clear();
+    connection.close();
+  }
+
+  private static SigningKey toSigningKey(DSSPrivateKeyEntry entry) {
+    CertificateToken certificate = entry.getCertificate();
+    X509Certificate x509 = certificate.getCertificate();
+    List<EncodedCertificate> chain = new ArrayList<>();
+    chain.add(EncodedCertificate.ofDer(certificate.getEncoded()));
+    CertificateToken[] tokenChain = entry.getCertificateChain();
+    if (tokenChain != null) {
+      Arrays.stream(tokenChain)
+          .filter(token -> !token.equals(certificate))
+          .map(token -> EncodedCertificate.ofDer(token.getEncoded()))
+          .forEach(chain::add);
+    }
+    return new SigningKey(
+        certificate.getDSSIdAsString(),
+        DistinguishedNames.commonName(x509.getSubjectX500Principal())
+            .orElseGet(() -> x509.getSubjectX500Principal().getName()),
+        x509.getNotBefore().toInstant(),
+        x509.getNotAfter().toInstant(),
+        hasNonRepudiation(x509),
+        chain);
+  }
+
+  private static boolean hasNonRepudiation(X509Certificate certificate) {
+    boolean[] keyUsage = certificate.getKeyUsage();
+    return keyUsage != null && keyUsage.length > NON_REPUDIATION && keyUsage[NON_REPUDIATION];
+  }
+
+  private static eu.europa.esig.dss.enumerations.DigestAlgorithm toDssDigest(
+      DigestAlgorithm algorithm) {
+    return switch (algorithm) {
+      case SHA256 -> eu.europa.esig.dss.enumerations.DigestAlgorithm.SHA256;
+      case SHA384 -> eu.europa.esig.dss.enumerations.DigestAlgorithm.SHA384;
+      case SHA512 -> eu.europa.esig.dss.enumerations.DigestAlgorithm.SHA512;
+    };
+  }
+}

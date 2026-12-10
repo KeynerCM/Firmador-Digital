@@ -6,6 +6,25 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-10
+
+Fase 1: motor de firma PAdES-BASELINE-LTA por línea de comandos, validado con la tarjeta real y el validador GAUDI del BCCR.
+
+### Added
+
+- Modelo de dominio de firma: llaves, certificados, documento PDF, solicitud de firma, puertos `SignatureToken`, `PdfSigner` y `SignatureValidator`, e informe de validación.
+- Casos de uso: firmar con autoverificación (rechaza resultados inferiores a PAdES-BASELINE-LTA), listar llaves de firma vigentes y validar documentos.
+- Adaptador de tarjeta sobre DSS: almacén de Windows (MSCAPI) y PKCS#11, con validación de la ruta de la librería.
+- Adaptador DSS: firma PAdES con sello de tiempo de la TSA SINPE y datos LTV, y validador con la raíz nacional de Costa Rica fijada por su huella SHA-256.
+- Línea de comandos `firmador` con los comandos `certificados`, `firmar` y `validar`.
+- Guía de pruebas de aceptación manuales de la fase 1, con la primera firma real validada en GAUDI.
+- ADR 0005: almacén de Windows como acceso predeterminado a la tarjeta y PKCS#11 como alternativa.
+
+### Changed
+
+- La CLI toma su versión del descriptor del módulo.
+- Los avisos técnicos de DSS solo se muestran con `--depurar`.
+
 ## [0.1.0] - 2026-12-10
 
 Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
@@ -20,5 +39,6 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.1.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.2.0...dev
+[0.2.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KeynerCM/Firmador-Digital/releases/tag/v0.1.0

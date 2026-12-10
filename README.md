@@ -7,7 +7,7 @@
 
 Aplicación de escritorio para **firmar documentos PDF con la firma digital de Costa Rica** (tarjeta y lector), con un sello visual personalizable, sin suscripción y sin enviar documentos a ningún servidor.
 
-> **Estado:** en desarrollo, fase 0 (fundaciones). Todavía no firma documentos. Ver la [hoja de ruta](#hoja-de-ruta).
+> **Estado:** en desarrollo, fase 1 (motor de firma por línea de comandos). Ver la [hoja de ruta](#hoja-de-ruta).
 
 ## Objetivos
 
@@ -54,6 +54,23 @@ Requisitos: JDK 25. Gradle no hace falta instalarlo, porque el wrapper descarga 
 ./gradlew cyclonedxBom   # genera el SBOM en build/reports/cyclonedx
 ```
 
+## Uso (fase 1: línea de comandos)
+
+Requisitos: lector de tarjetas con el middleware de la tarjeta instalado y conexión a internet (TSA SINPE y OCSP/CRL).
+
+```powershell
+./gradlew :firmador-app:installDist
+$firmador = ".\firmador-app\build\install\firmador\bin\firmador.bat"
+
+& $firmador certificados                                   # certificados de firma vigentes
+& $firmador firmar documento.pdf --motivo "Aprobación" --lugar "Limón"
+& $firmador validar documento-firmado.pdf
+```
+
+- En Windows se usa el almacén de certificados del sistema y el PIN lo pide el middleware de la tarjeta, así que la aplicación nunca lo ve.
+- En Linux y macOS, o para forzar PKCS#11, use `--pkcs11 <ruta absoluta de la librería>`. Por ejemplo, `C:\Program Files\Smart Card Middleware\bin\idoPKCS.dll` en tarjetas IDEMIA; ahí el PIN se pide en la terminal sin mostrarlo.
+- `firmar` solo guarda el documento si la firma nueva valida como **PAdES-BASELINE-LTA** (ADR 0003). Nunca sobrescribe un archivo existente salvo con `--sobrescribir`.
+
 ## Calidad y seguridad
 
 Cada build ejecuta:
@@ -72,8 +89,8 @@ Para reportar una vulnerabilidad lee [SECURITY.md](SECURITY.md).
 
 | Fase | Entregable |
 |---|---|
-| 0 | Fundaciones: estructura, build, calidad, CI y documentación ← **actual** |
-| 1 | Motor de firma por línea de comandos validado en GAUDI |
+| 0 | Fundaciones: estructura, build, calidad, CI y documentación ✅ (`v0.1.0`) |
+| 1 | Motor de firma por línea de comandos validado en GAUDI ← **actual** |
 | 2 | Núcleo hexagonal con PKI de prueba |
 | 3 | Sello visual con plantillas |
 | 4 | Interfaz JavaFX |
