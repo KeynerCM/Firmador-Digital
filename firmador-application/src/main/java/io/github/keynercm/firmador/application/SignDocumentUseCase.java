@@ -2,6 +2,7 @@ package io.github.keynercm.firmador.application;
 
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.PdfSigner;
+import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.domain.SignatureCheck;
 import io.github.keynercm.firmador.domain.SignatureLevel;
 import io.github.keynercm.firmador.domain.SignatureRequest;
@@ -9,8 +10,13 @@ import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SignatureValidator;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
+import io.github.keynercm.firmador.domain.StampElement;
+import io.github.keynercm.firmador.domain.StampRenderer;
+import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.domain.ValidationReport;
+import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.time.Clock;
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -20,11 +26,15 @@ import java.util.Optional;
  *
  * <p>Aplica la ADR 0003: la firma debe ser PAdES-BASELINE-LTA y válida; si no, el resultado se
  * descarta y se informa el motivo. Nunca se entrega un documento con una firma de nivel inferior.
+ *
+ * <p>Si la solicitud trae un sello visible, se completa con los datos del certificado, la hora
+ * local y el cargo, y se dibuja antes de firmar.
  */
 public final class SignDocumentUseCase {
 
   private final PdfSigner signer;
   private final SignatureValidator validator;
+  private final StampRenderer renderer;
   private final Clock clock;
 
   /**
@@ -32,11 +42,15 @@ public final class SignDocumentUseCase {
    *
    * @param signer puerto que produce la firma
    * @param validator puerto que valida el resultado
-   * @param clock reloj para comprobar la vigencia del certificado
+   * @param renderer puerto que dibuja el sello visible
+   * @param clock reloj para comprobar la vigencia del certificado y fechar el sello; su zona
+   *     horaria es la que se muestra en {@code {fecha}}
    */
-  public SignDocumentUseCase(PdfSigner signer, SignatureValidator validator, Clock clock) {
+  public SignDocumentUseCase(
+      PdfSigner signer, SignatureValidator validator, StampRenderer renderer, Clock clock) {
     this.signer = Objects.requireNonNull(signer, "signer");
     this.validator = Objects.requireNonNull(validator, "validator");
+    this.renderer = Objects.requireNonNull(renderer, "renderer");
     this.clock = Objects.requireNonNull(clock, "clock");
   }
 
@@ -52,14 +66,32 @@ public final class SignDocumentUseCase {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(token, "token");
     requireUsableKey(request.key());
+    Optional<RenderedStamp> appearance = request.stamp().map(stamp -> render(stamp, request));
 
     ValidationReport before = validator.validate(request.document());
-    PdfDocument signed =
-        signer.sign(request, Optional.empty(), token, SignatureLevel.MINIMUM_ACCEPTED);
+    PdfDocument signed = signer.sign(request, appearance, token, SignatureLevel.MINIMUM_ACCEPTED);
     ValidationReport after = validator.validate(signed);
 
     requireValidNewSignature(after.signaturesNotIn(before));
     return signed;
+  }
+
+  private RenderedStamp render(VisibleStamp stamp, SignatureRequest request) {
+    for (StampElement element : stamp.template().elements()) {
+      if (element instanceof StampElement.Text text) {
+        StampValues.requireKnownVariables(text.template());
+      }
+    }
+    SigningKey key = request.key();
+    StampValues values =
+        new StampValues(
+            StampValues.displayName(key.subjectName()),
+            key.holderId().map(StampValues::displayId),
+            ZonedDateTime.now(clock),
+            stamp.position(),
+            request.reason(),
+            request.location());
+    return renderer.render(stamp, values);
   }
 
   private void requireUsableKey(SigningKey key) {

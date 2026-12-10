@@ -20,7 +20,14 @@ import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SignatureValidator;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
+import io.github.keynercm.firmador.domain.StampBox;
+import io.github.keynercm.firmador.domain.StampElement;
+import io.github.keynercm.firmador.domain.StampPlacement;
+import io.github.keynercm.firmador.domain.StampRenderer;
+import io.github.keynercm.firmador.domain.StampTemplate;
+import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.domain.ValidationReport;
+import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,9 +37,16 @@ class SignDocumentUseCaseTest {
 
   private final Fixtures.FakeToken token = new Fixtures.FakeToken(List.of(signingKey()));
 
+  /** Dibujante que no debe usarse en las pruebas de firma invisible. */
+  private static final StampRenderer NO_STAMPS =
+      (stamp, values) -> {
+        throw new AssertionError("No se esperaba un sello visible");
+      };
+
   /** Firmador que registra el nivel pedido y devuelve un documento fijo. */
   private static final class RecordingSigner implements PdfSigner {
     SignatureLevel requestedLevel;
+    Optional<RenderedStamp> appearance;
     int calls;
 
     @Override
@@ -42,6 +56,7 @@ class SignDocumentUseCaseTest {
         SignatureToken token,
         SignatureLevel level) {
       requestedLevel = level;
+      this.appearance = appearance;
       calls++;
       return SIGNED;
     }
@@ -70,7 +85,7 @@ class SignDocumentUseCaseTest {
     SignatureValidator validator =
         validatorWith(
             report(), report(check("new", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)));
-    SignDocumentUseCase useCase = new SignDocumentUseCase(signer, validator, CLOCK);
+    SignDocumentUseCase useCase = new SignDocumentUseCase(signer, validator, NO_STAMPS, CLOCK);
 
     PdfDocument result = useCase.sign(SignatureRequest.of(UNSIGNED, signingKey()), token);
 
@@ -86,7 +101,8 @@ class SignDocumentUseCaseTest {
             report(
                 check("old", Indication.INDETERMINATE, SignatureLevel.B_B),
                 check("new", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)));
-    SignDocumentUseCase useCase = new SignDocumentUseCase(new RecordingSigner(), validator, CLOCK);
+    SignDocumentUseCase useCase =
+        new SignDocumentUseCase(new RecordingSigner(), validator, NO_STAMPS, CLOCK);
 
     assertThat(useCase.sign(SignatureRequest.of(UNSIGNED, signingKey()), token)).isEqualTo(SIGNED);
   }
@@ -95,7 +111,8 @@ class SignDocumentUseCaseTest {
   void rejectsResultBelowLta() {
     SignatureValidator validator =
         validatorWith(report(), report(check("new", Indication.TOTAL_PASSED, SignatureLevel.B_T)));
-    SignDocumentUseCase useCase = new SignDocumentUseCase(new RecordingSigner(), validator, CLOCK);
+    SignDocumentUseCase useCase =
+        new SignDocumentUseCase(new RecordingSigner(), validator, NO_STAMPS, CLOCK);
 
     assertThatThrownBy(() -> useCase.sign(SignatureRequest.of(UNSIGNED, signingKey()), token))
         .isInstanceOf(SigningException.class)
@@ -109,7 +126,8 @@ class SignDocumentUseCaseTest {
     SignatureValidator validator =
         validatorWith(
             report(), report(check("new", Indication.INDETERMINATE, SignatureLevel.B_LTA)));
-    SignDocumentUseCase useCase = new SignDocumentUseCase(new RecordingSigner(), validator, CLOCK);
+    SignDocumentUseCase useCase =
+        new SignDocumentUseCase(new RecordingSigner(), validator, NO_STAMPS, CLOCK);
 
     assertThatThrownBy(() -> useCase.sign(SignatureRequest.of(UNSIGNED, signingKey()), token))
         .isInstanceOf(SigningException.class)
@@ -119,7 +137,8 @@ class SignDocumentUseCaseTest {
   @Test
   void rejectsWhenTheNewSignatureCannotBeIdentified() {
     SignatureValidator validator = validatorWith(report(), report());
-    SignDocumentUseCase useCase = new SignDocumentUseCase(new RecordingSigner(), validator, CLOCK);
+    SignDocumentUseCase useCase =
+        new SignDocumentUseCase(new RecordingSigner(), validator, NO_STAMPS, CLOCK);
 
     assertThatThrownBy(() -> useCase.sign(SignatureRequest.of(UNSIGNED, signingKey()), token))
         .isInstanceOf(SigningException.class)
@@ -127,11 +146,84 @@ class SignDocumentUseCaseTest {
   }
 
   @Test
+  void rendersTheVisibleStampWithCertificateDataAndPassesItToTheSigner() {
+    RecordingSigner signer = new RecordingSigner();
+    List<StampValues> captured = new java.util.ArrayList<>();
+    RenderedStamp rendered =
+        new RenderedStamp(new byte[] {(byte) 0x89, 'P', 'N', 'G'}, PLACEMENT, 60);
+    StampRenderer renderer =
+        (stamp, values) -> {
+          captured.add(values);
+          return rendered;
+        };
+    SigningKey key =
+        new SigningKey(
+            "firma",
+            "ANA MARÍA PÉREZ (FIRMA)",
+            NOW.minusSeconds(60),
+            NOW.plusSeconds(60),
+            true,
+            signingKey().certificateChain(),
+            Optional.of("CPF-01-0234-0567"));
+    SignatureValidator validator =
+        validatorWith(
+            report(), report(check("new", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)));
+    SignatureRequest request =
+        new SignatureRequest(
+            UNSIGNED,
+            key,
+            Optional.of("Aprobación"),
+            Optional.of("Limón"),
+            Optional.of(
+                new VisibleStamp(
+                    template("{nombre} {cedula}"), PLACEMENT, Optional.of("Presidencia"))));
+
+    new SignDocumentUseCase(signer, validator, renderer, CLOCK).sign(request, token);
+
+    assertThat(signer.appearance).contains(rendered);
+    StampValues values = captured.getFirst();
+    assertThat(values.holderName()).isEqualTo("Ana María Pérez");
+    assertThat(values.holderId()).contains("1-0234-0567");
+    assertThat(values.position()).contains("Presidencia");
+    assertThat(values.reason()).contains("Aprobación");
+    assertThat(values.signingTime().toInstant()).isEqualTo(NOW);
+  }
+
+  @Test
+  void rejectsUnknownStampVariablesBeforeSigning() {
+    RecordingSigner signer = new RecordingSigner();
+    SignatureRequest request =
+        new SignatureRequest(
+            UNSIGNED,
+            signingKey(),
+            Optional.empty(),
+            Optional.empty(),
+            Optional.of(new VisibleStamp(template("{telefono}"), PLACEMENT, Optional.empty())));
+
+    assertThatThrownBy(() ->
+            new SignDocumentUseCase(signer, validatorWith(report(), report()), NO_STAMPS, CLOCK)
+                .sign(request, token))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("{telefono}");
+    assertThat(signer.calls).isZero();
+  }
+
+  private static final StampPlacement PLACEMENT = new StampPlacement(1, 300, 600, 180);
+
+  private static StampTemplate template(String text) {
+    return new StampTemplate(
+        "Prueba",
+        180,
+        60,
+        List.of(new StampElement.Text(new StampBox(0, 0, 180, 20), text, 10, false, "#000000")));
+  }
+
+  @Test
   void refusesAuthenticationCertificatesWithoutCallingTheSigner() {
     RecordingSigner signer = new RecordingSigner();
     SigningKey authentication = key("autenticacion", false, NOW.plusSeconds(60));
     SignDocumentUseCase useCase =
-        new SignDocumentUseCase(signer, validatorWith(report(), report()), CLOCK);
+        new SignDocumentUseCase(signer, validatorWith(report(), report()), NO_STAMPS, CLOCK);
 
     assertThatThrownBy(() -> useCase.sign(SignatureRequest.of(UNSIGNED, authentication), token))
         .isInstanceOf(SigningException.class)
@@ -144,7 +236,7 @@ class SignDocumentUseCaseTest {
     RecordingSigner signer = new RecordingSigner();
     SigningKey expired = key("vencida", true, NOW.minusSeconds(1));
     SignDocumentUseCase useCase =
-        new SignDocumentUseCase(signer, validatorWith(report(), report()), CLOCK);
+        new SignDocumentUseCase(signer, validatorWith(report(), report()), NO_STAMPS, CLOCK);
 
     assertThatThrownBy(() -> useCase.sign(SignatureRequest.of(UNSIGNED, expired), token))
         .isInstanceOf(SigningException.class)
