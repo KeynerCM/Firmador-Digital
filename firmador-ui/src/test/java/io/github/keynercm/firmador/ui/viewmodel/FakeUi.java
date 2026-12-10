@@ -113,7 +113,9 @@ final class FakeUi {
 
           @Override
           public PageImage renderPage(PdfDocument document, int page, double scale) {
-            return new PageImage(new byte[] {1}, 1, 1);
+            int width = (int) Math.round(LETTER.width() * scale);
+            int height = (int) Math.round(LETTER.height() * scale);
+            return new PageImage(blankPage(width, height), width, height);
           }
         };
     DocumentFiles files =
@@ -160,12 +162,58 @@ final class FakeUi {
         (stamp, values) -> {
           renderedValues.add(values);
           return new RenderedStamp(
-              new byte[] {1}, stamp.placement(), stamp.placement().heightFor(stamp.template()));
+              stampImage(values.holderName()),
+              stamp.placement(),
+              stamp.placement().heightFor(stamp.template()));
         },
         () -> new CardToken(keysOnCard),
         files,
         templates,
         CLOCK);
+  }
+
+  /** Página blanca con unas líneas grises que imitan texto. */
+  static byte[] blankPage(int width, int height) {
+    java.awt.image.BufferedImage image =
+        new java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    java.awt.Graphics2D graphics = image.createGraphics();
+    graphics.setColor(java.awt.Color.WHITE);
+    graphics.fillRect(0, 0, width, height);
+    graphics.setColor(new java.awt.Color(0xD5D9DE));
+    for (int y = height / 8; y < height * 3 / 5; y += Math.max(12, height / 40)) {
+      graphics.fillRect(width / 9, y, width * 7 / 9, Math.max(3, height / 160));
+    }
+    graphics.dispose();
+    return png(image);
+  }
+
+  /** Sello sencillo: barra azul y nombre. */
+  static byte[] stampImage(String name) {
+    java.awt.image.BufferedImage image =
+        new java.awt.image.BufferedImage(880, 280, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+    java.awt.Graphics2D graphics = image.createGraphics();
+    graphics.setRenderingHint(
+        java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+        java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    graphics.setColor(new java.awt.Color(0x2E75B6));
+    graphics.fillRect(0, 16, 8, 248);
+    graphics.setColor(new java.awt.Color(0x555555));
+    graphics.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.PLAIN, 30));
+    graphics.drawString("Firmado digitalmente por", 40, 70);
+    graphics.setColor(new java.awt.Color(0x222222));
+    graphics.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 46));
+    graphics.drawString(name, 40, 140);
+    graphics.dispose();
+    return png(image);
+  }
+
+  static byte[] png(java.awt.image.BufferedImage image) {
+    try (java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
+      javax.imageio.ImageIO.write(image, "png", out);
+      return out.toByteArray();
+    } catch (java.io.IOException e) {
+      throw new java.io.UncheckedIOException(e);
+    }
   }
 
   /** Tarjeta en memoria. */
