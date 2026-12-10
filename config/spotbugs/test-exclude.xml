@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Exclusiones de SpotBugs que aplican SOLO al código de pruebas.
+  Cada exclusión debe justificarse; el código de producción no tiene exclusiones.
+-->
+<FindBugsFilter>
+  <!-- Las pruebas abren almacenes PKCS#12 generados para pruebas, con contraseña fija y pública. -->
+  <Match>
+    <Bug pattern="HARD_CODE_PASSWORD"/>
+  </Match>
+</FindBugsFilter>

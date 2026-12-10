@@ -9,6 +9,9 @@ googleJavaFormat = "2.0.0"
 spotbugs = "4.10.5"
 findsecbugs = "1.14.0"
 jacoco = "0.8.16"
+dss = "6.5.1"
+picocli = "4.7.7"
+slf4j = "2.0.20"
 spotlessPlugin = "8.12.0"
 errorpronePlugin = "5.2.0"
 spotbugsPlugin = "6.5.15"
@@ -23,6 +26,18 @@ archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" 
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
 errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 findsecbugs-plugin = { module = "com.h3xstream.findsecbugs:findsecbugs-plugin", version.ref = "findsecbugs" }
+
+# EU DSS: firma y validación AdES (versiones alineadas por el BOM)
+dss-bom = { module = "eu.europa.ec.joinup.sd-dss:dss-bom", version.ref = "dss" }
+dss-pades-pdfbox = { module = "eu.europa.ec.joinup.sd-dss:dss-pades-pdfbox" }
+dss-service = { module = "eu.europa.ec.joinup.sd-dss:dss-service" }
+dss-validation = { module = "eu.europa.ec.joinup.sd-dss:dss-validation" }
+dss-token = { module = "eu.europa.ec.joinup.sd-dss:dss-token" }
+dss-utils-apache-commons = { module = "eu.europa.ec.joinup.sd-dss:dss-utils-apache-commons" }
+dss-crl-parser-stream = { module = "eu.europa.ec.joinup.sd-dss:dss-crl-parser-stream" }
+
+picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
+slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 
 # Gradle plugins consumed by build-logic (convention plugins)
 spotless-gradle = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotlessPlugin" }
