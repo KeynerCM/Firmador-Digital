@@ -1,0 +1,41 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: build
+      include: scope
+    labels: [dependencies]
+    groups:
+      quality-tools:
+        patterns:
+          - "com.google.errorprone*"
+          - "com.github.spotbugs*"
+          - "com.h3xstream.findsecbugs*"
+          - "com.diffplug.spotless*"
+          - "net.ltgt.gradle*"
+          - "org.jacoco*"
+      test-libraries:
+        patterns:
+          - "org.junit*"
+          - "org.assertj*"
+          - "org.mockito*"
+          - "com.tngtech.archunit*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+    commit-message:
+      prefix: ci
+    labels: [dependencies, ci]
+    groups:
+      actions:
+        patterns: ["*"]

@@ -1,0 +1,7 @@
+# Revisores obligatorios por ruta
+* @KeynerCM
+
+# Cambios sensibles: build, dependencias y CI
+/gradle/ @KeynerCM
+/build-logic/ @KeynerCM
+/.github/ @KeynerCM

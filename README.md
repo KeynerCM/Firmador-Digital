@@ -1,1 +1,90 @@
-# Firmador-Digital
+# Firmador Digital
+
+[![CI](https://github.com/KeynerCM/Firmador-Digital/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/KeynerCM/Firmador-Digital/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/KeynerCM/Firmador-Digital/actions/workflows/codeql.yml/badge.svg?branch=dev)](https://github.com/KeynerCM/Firmador-Digital/actions/workflows/codeql.yml)
+[![Licencia: Apache 2.0](https://img.shields.io/badge/licencia-Apache%202.0-blue.svg)](LICENSE)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/KeynerCM/Firmador-Digital/badge)](https://scorecard.dev/viewer/?uri=github.com/KeynerCM/Firmador-Digital)
+
+Aplicación de escritorio para **firmar documentos PDF con la firma digital de Costa Rica** (tarjeta y lector), con un sello visual personalizable, sin suscripción y sin enviar documentos a ningún servidor.
+
+> **Estado:** en desarrollo, fase 0 (fundaciones). Todavía no firma documentos. Ver la [hoja de ruta](#hoja-de-ruta).
+
+## Objetivos
+
+- Firmas **PAdES Baseline LTA** (ETSI EN 319 142-1): sello de tiempo de la TSA SINPE, datos de validación a largo plazo (LTV) y sello de tiempo de documento, para que el validador **GAUDI** del BCCR las acepte con garantía de validez en el tiempo.
+- **Sello visual** fácil de diseñar: plantillas por cargo con logo, firma manuscrita escaneada, nombre y cargo, colocado arrastrando sobre la página.
+- **Privacidad**: los documentos nunca salen del equipo. Solo se envían hashes a la TSA y consultas de revocación (OCSP/CRL).
+- Más adelante: **editor de PDF** (páginas, anotaciones, formularios, redacción).
+
+## Tecnología
+
+| Pieza | Elección |
+|---|---|
+| Lenguaje | Java 25 (LTS) |
+| Interfaz | JavaFX 25 (LTS), patrón MVVM |
+| Firma y validación | [EU DSS](https://github.com/esig/dss) (Comisión Europea) |
+| PDF | [Apache PDFBox](https://pdfbox.apache.org/) |
+| Build | Gradle 9 (Kotlin DSL) con dependencias bloqueadas y verificadas por SHA-256 |
+
+Los motivos de cada elección están en [docs/adr](docs/adr).
+
+## Arquitectura
+
+Arquitectura hexagonal (puertos y adaptadores). El dominio no depende de ninguna librería externa y las reglas se verifican en cada build con ArchUnit.
+
+```mermaid
+flowchart TB
+  app[firmador-app<br/>raíz de composición] --> ui[firmador-ui<br/>JavaFX MVVM]
+  app --> adapters
+  ui --> application[firmador-application<br/>casos de uso]
+  application --> domain[firmador-domain<br/>modelo y puertos]
+  subgraph adapters [adaptadores]
+    dss[adapter-dss<br/>PAdES] & token[adapter-token<br/>tarjeta] & pdfbox[adapter-pdfbox<br/>PDF] & infra[adapter-infra<br/>config]
+  end
+  dss & token & pdfbox & infra --> domain
+```
+
+## Compilar
+
+Requisitos: JDK 25. Gradle no hace falta instalarlo, porque el wrapper descarga la versión exacta y verifica su suma SHA-256.
+
+```bash
+./gradlew build          # compila, analiza, prueba y verifica cobertura
+./gradlew spotlessApply  # formatea el código (google-java-format)
+./gradlew cyclonedxBom   # genera el SBOM en build/reports/cyclonedx
+```
+
+## Calidad y seguridad
+
+Cada build ejecuta:
+
+- **Compilador estricto:** `javac -Xlint:all -Werror` y [Error Prone](https://errorprone.info/).
+- **Análisis estático:** [SpotBugs](https://spotbugs.github.io/) con [Find Security Bugs](https://find-sec-bugs.github.io/).
+- **Formato:** Spotless con google-java-format.
+- **Pruebas:** JUnit, con cobertura mínima del 80 % en el núcleo (JaCoCo) y reglas de arquitectura (ArchUnit).
+- **Dependencias:** versiones bloqueadas y verificación de sumas SHA-256 de cada artefacto.
+
+En GitHub además corren CodeQL, revisión de dependencias en cada PR, Dependabot y OpenSSF Scorecard.
+
+Para reportar una vulnerabilidad lee [SECURITY.md](SECURITY.md).
+
+## Hoja de ruta
+
+| Fase | Entregable |
+|---|---|
+| 0 | Fundaciones: estructura, build, calidad, CI y documentación ← **actual** |
+| 1 | Motor de firma por línea de comandos validado en GAUDI |
+| 2 | Núcleo hexagonal con PKI de prueba |
+| 3 | Sello visual con plantillas |
+| 4 | Interfaz JavaFX |
+| 5 | Validador y firmado por lotes |
+| 6 | Endurecimiento y versión 1.0 |
+| 7 | Editor de PDF |
+
+## Contribuir
+
+El flujo de ramas (`main` ← `dev` ← `feat/*`), las convenciones de commits y la definición de terminado están en [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licencia
+
+Distribuido bajo la [Licencia Apache 2.0](LICENSE). Ver también [NOTICE](NOTICE).
