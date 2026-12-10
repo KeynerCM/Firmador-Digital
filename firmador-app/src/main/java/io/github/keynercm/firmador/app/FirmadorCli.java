@@ -1,12 +1,13 @@
 package io.github.keynercm.firmador.app;
 
+import io.github.keynercm.firmador.ui.FirmadorDesktop;
 import java.io.OutputStreamWriter;
 import java.io.PrintStream;
 import java.io.PrintWriter;
 import java.util.Arrays;
 import picocli.CommandLine;
 
-/** Punto de entrada de la interfaz de línea de comandos del firmador (fase 1). */
+/** Punto de entrada: la interfaz gráfica sin argumentos, o la línea de comandos con ellos. */
 public final class FirmadorCli {
 
   private FirmadorCli() {}
@@ -23,6 +24,11 @@ public final class FirmadorCli {
     System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", debug ? "warn" : "error");
     // PDFBox registra como error que no puede liberar memoria mapeada con JPMS; es inofensivo.
     System.setProperty("org.slf4j.simpleLogger.log.org.apache.pdfbox.io.IOUtils", "off");
+    if (args.length == 0) {
+      // Sin argumentos se abre la interfaz gráfica; con argumentos, la línea de comandos.
+      FirmadorDesktop.launch(Wiring.production().desktop());
+      return;
+    }
     System.exit(run(args, writerFor(System.out), writerFor(System.err)));
   }
 

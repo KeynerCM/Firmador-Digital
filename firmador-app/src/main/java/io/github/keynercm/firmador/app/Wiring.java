@@ -4,12 +4,14 @@ import io.github.keynercm.firmador.adapter.dss.DssPadesSigner;
 import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
 import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
 import io.github.keynercm.firmador.adapter.pdfbox.Java2dStampRenderer;
+import io.github.keynercm.firmador.adapter.pdfbox.PdfBoxPreview;
 import io.github.keynercm.firmador.adapter.token.DssSignatureToken;
 import io.github.keynercm.firmador.application.ListSigningKeysUseCase;
 import io.github.keynercm.firmador.application.SignDocumentUseCase;
 import io.github.keynercm.firmador.application.ValidateDocumentUseCase;
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
+import io.github.keynercm.firmador.ui.UiServices;
 import java.io.Console;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -22,7 +24,8 @@ import java.util.OptionalInt;
 record Wiring(
     SignDocumentUseCase signDocument,
     ListSigningKeysUseCase listSigningKeys,
-    ValidateDocumentUseCase validateDocument) {
+    ValidateDocumentUseCase validateDocument,
+    Clock clock) {
 
   static Wiring production() {
     DssTrustServices services = DssTrustServices.costaRica();
@@ -33,7 +36,25 @@ record Wiring(
         new SignDocumentUseCase(
             new DssPadesSigner(services), validator, new Java2dStampRenderer(), clock),
         new ListSigningKeysUseCase(clock),
-        new ValidateDocumentUseCase(validator));
+        new ValidateDocumentUseCase(validator),
+        clock);
+  }
+
+  /**
+   * Servicios para la interfaz gráfica. En Windows usa el almacén de certificados, donde el
+   * middleware de la tarjeta pide el PIN en su propia ventana.
+   */
+  UiServices desktop() {
+    return new UiServices(
+        signDocument,
+        listSigningKeys,
+        validateDocument,
+        new PdfBoxPreview(),
+        new Java2dStampRenderer(),
+        () -> openToken(Optional.empty(), OptionalInt.empty()),
+        new DesktopAdapters.DiskDocuments(),
+        new DesktopAdapters.Templates(),
+        clock);
   }
 
   /**

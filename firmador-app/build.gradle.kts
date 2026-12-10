@@ -24,5 +24,11 @@ application {
   mainClass = "io.github.keynercm.firmador.app.FirmadorCli"
   // DSS se publica como módulos automáticos que no declaran sus dependencias (commons-io,
   // JAXB, etc.), y el cliente HTTP usa jdk.net; se agregan explícitamente al grafo de módulos.
-  applicationDefaultJvmArgs = listOf("--add-modules", "ALL-MODULE-PATH,jdk.net,java.naming")
+  // JavaFX carga sus librerías nativas: se le da acceso nativo de forma explícita (JEP 472).
+  applicationDefaultJvmArgs =
+    listOf(
+      "--add-modules",
+      "ALL-MODULE-PATH,jdk.net,java.naming",
+      "--enable-native-access=javafx.graphics",
+    )
 }
