@@ -28,4 +28,5 @@ $firmador = ".\firmador-app\build\install\firmador\bin\firmador.bat"
 
 | Fecha | Versión o commit | Casos | Resultado | Notas |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-10 | `49d9147` (PR #9) | 3, 6 | ✅ Aprobado | Firma con la tarjeta real por el almacén de Windows, sello predeterminado en la página 1; GAUDI reporta la firma válida. |
+| — | — | 1, 2, 4, 5, 7–10 | ⏳ Pendiente | `validar` con la tarjeta real, revisión en Adobe, plantilla con imagen, segunda firma y casos de error. |
