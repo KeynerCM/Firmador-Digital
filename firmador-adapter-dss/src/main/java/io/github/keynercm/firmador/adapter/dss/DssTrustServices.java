@@ -1,6 +1,8 @@
 package io.github.keynercm.firmador.adapter.dss;
 
 import eu.europa.esig.dss.model.x509.CertificateToken;
+import eu.europa.esig.dss.model.x509.revocation.crl.CRL;
+import eu.europa.esig.dss.model.x509.revocation.ocsp.OCSP;
 import eu.europa.esig.dss.service.crl.OnlineCRLSource;
 import eu.europa.esig.dss.service.http.commons.CommonsDataLoader;
 import eu.europa.esig.dss.service.http.commons.OCSPDataLoader;
@@ -9,8 +11,7 @@ import eu.europa.esig.dss.service.ocsp.OnlineOCSPSource;
 import eu.europa.esig.dss.service.tsp.OnlineTSPSource;
 import eu.europa.esig.dss.spi.x509.aia.AIASource;
 import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
-import eu.europa.esig.dss.spi.x509.revocation.crl.CRLSource;
-import eu.europa.esig.dss.spi.x509.revocation.ocsp.OCSPSource;
+import eu.europa.esig.dss.spi.x509.revocation.RevocationSource;
 import eu.europa.esig.dss.spi.x509.tsp.TSPSource;
 import java.net.URI;
 import java.time.Duration;
@@ -41,8 +42,8 @@ public final class DssTrustServices {
 
   private final List<CertificateToken> trustAnchors;
   private final TSPSource timestampSource;
-  private final OCSPSource ocspSource;
-  private final CRLSource crlSource;
+  private final RevocationSource<OCSP> ocspSource;
+  private final RevocationSource<CRL> crlSource;
   private final AIASource aiaSource;
 
   private DssTrustServices(Builder builder) {
@@ -102,11 +103,11 @@ public final class DssTrustServices {
     return Optional.ofNullable(timestampSource);
   }
 
-  Optional<OCSPSource> ocspSource() {
+  Optional<RevocationSource<OCSP>> ocspSource() {
     return Optional.ofNullable(ocspSource);
   }
 
-  Optional<CRLSource> crlSource() {
+  Optional<RevocationSource<CRL>> crlSource() {
     return Optional.ofNullable(crlSource);
   }
 
@@ -134,8 +135,8 @@ public final class DssTrustServices {
   public static final class Builder {
     private final List<CertificateToken> trustAnchors = new ArrayList<>();
     private TSPSource timestampSource;
-    private OCSPSource ocspSource;
-    private CRLSource crlSource;
+    private RevocationSource<OCSP> ocspSource;
+    private RevocationSource<CRL> crlSource;
     private AIASource aiaSource;
 
     private Builder() {}
@@ -168,7 +169,7 @@ public final class DssTrustServices {
      * @param source fuente OCSP
      * @return este constructor
      */
-    public Builder ocspSource(OCSPSource source) {
+    public Builder ocspSource(RevocationSource<OCSP> source) {
       this.ocspSource = Objects.requireNonNull(source, "source");
       return this;
     }
@@ -179,7 +180,7 @@ public final class DssTrustServices {
      * @param source fuente de CRL
      * @return este constructor
      */
-    public Builder crlSource(CRLSource source) {
+    public Builder crlSource(RevocationSource<CRL> source) {
       this.crlSource = Objects.requireNonNull(source, "source");
       return this;
     }

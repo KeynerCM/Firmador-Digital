@@ -113,6 +113,8 @@ tasks.withType<SpotBugsTask>().configureEach {
 }
 
 // Exclusiones justificadas solo para pruebas (por ejemplo, contraseñas de almacenes de prueba).
-tasks.named<SpotBugsTask>("spotbugsTest") {
-  excludeFilter = rootProject.layout.projectDirectory.file("config/spotbugs/test-exclude.xml")
+tasks.withType<SpotBugsTask>().configureEach {
+  if (name == "spotbugsTest" || name == "spotbugsTestFixtures") {
+    excludeFilter = rootProject.layout.projectDirectory.file("config/spotbugs/test-exclude.xml")
+  }
 }
