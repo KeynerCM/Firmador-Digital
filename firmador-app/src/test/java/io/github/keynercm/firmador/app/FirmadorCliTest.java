@@ -28,6 +28,12 @@ class FirmadorCliTest {
   }
 
   @Test
+  void versionIsReported() {
+    assertThat(run("--version")).isZero();
+    assertThat(out.toString()).startsWith("Firmador Digital ");
+  }
+
+  @Test
   void unknownOptionsAreUsageErrors() {
     assertThat(run("firmar", "--opcion-inexistente", "a.pdf")).isEqualTo(2);
   }

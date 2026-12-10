@@ -35,7 +35,11 @@ dependencies {
   testRuntimeOnly(lib("junit-platform-launcher"))
 }
 
+// La versión del proyecto se graba en el descriptor de cada módulo (module-info.class).
+val moduleVersion = project.version.toString()
+
 tasks.withType<JavaCompile>().configureEach {
+  options.javaModuleVersion = moduleVersion
   options.encoding = "UTF-8"
   options.release = version("java").toInt()
   // EU DSS y otras librerías se publican como módulos automáticos (Automatic-Module-Name);
