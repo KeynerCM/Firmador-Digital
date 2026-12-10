@@ -13,3 +13,13 @@ dependencyResolutionManagement {
 
 rootProject.name = "firmador-digital"
 
+include(
+  "firmador-domain",
+  "firmador-application",
+  "firmador-adapter-dss",
+  "firmador-adapter-token",
+  "firmador-adapter-pdfbox",
+  "firmador-adapter-infra",
+  "firmador-ui",
+  "firmador-app",
+)

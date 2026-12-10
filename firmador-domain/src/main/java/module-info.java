@@ -1,0 +1,2 @@
+/** Modelo de dominio y puertos; sin dependencias externas. */
+module io.github.keynercm.firmador.domain {}
