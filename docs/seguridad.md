@@ -1,6 +1,6 @@
 # Modelo de amenazas
 
-- **Versión:** fase 2 (diciembre de 2026)
+- **Versión:** fase 3 (diciembre de 2026)
 - **Método:** STRIDE sobre el diagrama de flujo de datos, revisado en cada versión mayor y cuando cambia una frontera de confianza.
 
 ## Alcance
@@ -65,6 +65,9 @@ flowchart LR
 | T12 | Trazas o registros que exponen rutas, cédulas o detalles internos | Divulgación | Errores sin trazas; las causas solo con `--depurar`; DSS solo registra errores por defecto | ✅ `FirmadorCliTest` |
 | T13 | Dependencia comprometida o sustituida | Integridad (cadena de suministro) | Versiones bloqueadas, sumas SHA-256 de cada artefacto, wrapper verificado, Dependabot, revisión de dependencias, CodeQL | ✅ CI |
 | T14 | Workflow de CI abusado para obtener secretos o permisos | Elevación | Acciones fijadas por SHA, permisos mínimos, `persist-credentials: false`, sin `pull_request_target` | ✅ `.github/workflows`, OpenSSF Scorecard |
+| T16 | Plantilla de sello manipulada para atacar el lector JSON (gadgets de deserialización, archivos enormes) | Manipulación / denegación de servicio | Lectura como árbol JSON sin enlace de clases, campos y versiones desconocidos rechazados, límite de 8 MiB | ✅ `StampTemplateJsonTest` |
+| T17 | Imagen del sello manipulada (bomba de descompresión, formato engañoso) | Denegación de servicio | Firma de archivo PNG/JPEG, máximo 2 MiB y 4096 px por lado, comprobados antes de decodificar | ✅ `StampModelTest`, `Java2dStampRendererTest` |
+| T18 | El sello visible contradice la firma (por ejemplo, otro nombre o una fecha falsa) | Repudio | El nombre y la cédula salen del certificado, no los escribe el usuario; la fecha con valor legal es la del sello de tiempo y la muestra el validador | ✅ `SignDocumentUseCaseTest`; ⚠️ `{cargo}` lo indica el firmante |
 | T15 | Instalador alterado después del build | Integridad | Releases solo desde CI, con SHA-256, SBOM y atestaciones de procedencia | ⏳ Workflow de release (fase 6) |
 
 ## Riesgos aceptados
