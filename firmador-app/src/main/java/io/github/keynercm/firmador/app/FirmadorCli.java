@@ -3,6 +3,7 @@ package io.github.keynercm.firmador.app;
 import java.io.OutputStreamWriter;
 import java.io.PrintStream;
 import java.io.PrintWriter;
+import java.util.Arrays;
 import picocli.CommandLine;
 
 /** Punto de entrada de la interfaz de línea de comandos del firmador (fase 1). */
@@ -16,7 +17,10 @@ public final class FirmadorCli {
    * @param args argumentos de la línea de comandos
    */
   public static void main(String[] args) {
-    System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
+    // Los avisos técnicos de DSS (por ejemplo, CRL emitidas antes de la hora de la firma) no
+    // cambian el resultado; solo se muestran con --depurar.
+    boolean debug = Arrays.asList(args).contains("--depurar");
+    System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", debug ? "warn" : "error");
     // PDFBox registra como error que no puede liberar memoria mapeada con JPMS; es inofensivo.
     System.setProperty("org.slf4j.simpleLogger.log.org.apache.pdfbox.io.IOUtils", "off");
     System.exit(run(args, writerFor(System.out), writerFor(System.err)));
