@@ -1,0 +1,14 @@
+{
+  "formato": "firmador-sello",
+  "version": 1,
+  "nombre": "Predeterminado",
+  "ancho": 220,
+  "alto": 70,
+  "elementos": [
+    { "tipo": "linea", "x": 0, "y": 4, "ancho": 2, "alto": 62, "color": "#2E75B6" },
+    { "tipo": "texto", "x": 10, "y": 6, "ancho": 208, "alto": 10, "texto": "Firmado digitalmente por", "tamano": 6.5, "negrita": false, "color": "#555555" },
+    { "tipo": "texto", "x": 10, "y": 18, "ancho": 208, "alto": 14, "texto": "{nombre}", "tamano": 10, "negrita": true, "color": "#222222" },
+    { "tipo": "texto", "x": 10, "y": 34, "ancho": 208, "alto": 10, "texto": "{cargo}", "tamano": 7, "negrita": false, "color": "#333333" },
+    { "tipo": "texto", "x": 10, "y": 48, "ancho": 208, "alto": 10, "texto": "Cédula {cedula} · {fecha}", "tamano": 6, "negrita": false, "color": "#666666" }
+  ]
+}
