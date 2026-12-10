@@ -64,6 +64,13 @@ tasks.withType<Javadoc>().configureEach {
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
+  // En CI no hay acceso al informe HTML: los fallos se imprimen con su excepción completa.
+  testLogging {
+    events("failed", "skipped")
+    exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    showCauses = true
+    showStackTraces = true
+  }
   finalizedBy(tasks.named("jacocoTestReport"))
 }
 
