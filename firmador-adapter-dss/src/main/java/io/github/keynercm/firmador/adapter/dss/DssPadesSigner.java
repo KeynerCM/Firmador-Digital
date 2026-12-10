@@ -1,6 +1,8 @@
 package io.github.keynercm.firmador.adapter.dss;
 
 import eu.europa.esig.dss.enumerations.EncryptionAlgorithm;
+import eu.europa.esig.dss.enumerations.ImageScaling;
+import eu.europa.esig.dss.enumerations.MimeTypeEnum;
 import eu.europa.esig.dss.enumerations.SignatureAlgorithm;
 import eu.europa.esig.dss.model.DSSDocument;
 import eu.europa.esig.dss.model.InMemoryDocument;
@@ -8,6 +10,8 @@ import eu.europa.esig.dss.model.SignatureValue;
 import eu.europa.esig.dss.model.ToBeSigned;
 import eu.europa.esig.dss.model.x509.CertificateToken;
 import eu.europa.esig.dss.pades.PAdESSignatureParameters;
+import eu.europa.esig.dss.pades.SignatureFieldParameters;
+import eu.europa.esig.dss.pades.SignatureImageParameters;
 import eu.europa.esig.dss.pades.signature.PAdESService;
 import eu.europa.esig.dss.spi.DSSUtils;
 import io.github.keynercm.firmador.domain.DigestAlgorithm;
@@ -20,6 +24,7 @@ import io.github.keynercm.firmador.domain.SignatureRequest;
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
+import io.github.keynercm.firmador.domain.StampPlacement;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -57,9 +62,6 @@ public final class DssPadesSigner implements PdfSigner {
       SignatureLevel level) {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(appearance, "appearance");
-    if (appearance.isPresent()) {
-      throw new SigningException("La firma visible todavía no está disponible.");
-    }
     Objects.requireNonNull(token, "token");
     Objects.requireNonNull(level, "level");
     if (level.hasTrustedTime() && services.timestampSource().isEmpty()) {
@@ -68,6 +70,7 @@ public final class DssPadesSigner implements PdfSigner {
 
     PAdESService service = createService();
     PAdESSignatureParameters parameters = parameters(request, level);
+    appearance.ifPresent(stamp -> parameters.setImageParameters(imageParameters(stamp)));
     DSSDocument document = new InMemoryDocument(request.document().content());
 
     try {
@@ -107,6 +110,26 @@ public final class DssPadesSigner implements PdfSigner {
     return parameters;
   }
 
+  /**
+   * Apariencia de la firma visible: el sello ya dibujado ocupa todo el campo, cuyo origen está en
+   * la esquina superior izquierda de la página, como en {@link StampPlacement}.
+   */
+  static SignatureImageParameters imageParameters(RenderedStamp stamp) {
+    StampPlacement placement = stamp.placement();
+    SignatureFieldParameters field = new SignatureFieldParameters();
+    field.setPage(placement.page());
+    field.setOriginX((float) placement.x());
+    field.setOriginY((float) placement.y());
+    field.setWidth((float) placement.width());
+    field.setHeight((float) stamp.height());
+
+    SignatureImageParameters image = new SignatureImageParameters();
+    image.setImage(new InMemoryDocument(stamp.png(), "sello.png", MimeTypeEnum.PNG));
+    image.setImageScaling(ImageScaling.STRETCH);
+    image.setFieldParameters(field);
+    return image;
+  }
+
   private static CertificateToken toToken(EncodedCertificate certificate) {
     return DSSUtils.loadCertificate(certificate.der());
   }
@@ -123,6 +146,10 @@ public final class DssPadesSigner implements PdfSigner {
     if (lower.contains("timestamp") || lower.contains("tsp")) {
       return "No se pudo obtener el sello de tiempo de la TSA SINPE. Verifique la conexión a"
           + " internet e intente de nuevo. Detalle: "
+          + detail;
+    }
+    if (lower.contains("page")) {
+      return "No se pudo ubicar el sello: revise el número de página y la posición. Detalle: "
           + detail;
     }
     if (lower.contains("revocation") || lower.contains("ocsp") || lower.contains("crl")) {
