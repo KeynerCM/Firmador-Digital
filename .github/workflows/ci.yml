@@ -120,11 +120,14 @@ jobs:
       - name: Run SpotBugs
         run: ./gradlew spotbugsMain --console=plain
 
+      # Code scanning exige una categoría distinta por reporte: se usa una por módulo.
       - name: Collect SARIF files
         run: |
           mkdir -p sarif
           for f in */build/reports/spotbugs/main.sarif; do
-            [ -f "$f" ] && cp "$f" "sarif/$(dirname "$(dirname "$(dirname "$(dirname "$f")")")").sarif"
+            [ -f "$f" ] || continue
+            module="${f%%/*}"
+            jq --arg id "spotbugs/$module/" '.runs[].automationDetails = {id: $id}' "$f" > "sarif/$module.sarif"
           done
           ls sarif
 
@@ -132,4 +135,3 @@ jobs:
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: sarif
-          category: spotbugs
