@@ -1,5 +1,5 @@
 plugins {
-  id("firmador.java-conventions")
+  id("firmador.javafx-conventions")
   application
 }
 
