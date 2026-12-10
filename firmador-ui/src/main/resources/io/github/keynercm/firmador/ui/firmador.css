@@ -1,0 +1,98 @@
+/*
+ * Sistema de diseño de Firmador Digital.
+ * Tokens: colores, espaciado de 4/8 px, radios. Contraste de texto >= 4.5:1 (WCAG 2.2 AA).
+ */
+.root {
+  -fd-primary: #1f5f99;
+  -fd-primary-dark: #174a77;
+  -fd-accent: #5a9e2f;
+  -fd-surface: #ffffff;
+  -fd-background: #f3f5f8;
+  -fd-border: #d6dce4;
+  -fd-text: #1d2530;
+  -fd-muted: #5b6573;
+  -fd-success: #1e7a3c;
+  -fd-warning: #8a5a00;
+  -fd-error: #b42318;
+  -fx-font-size: 13px;
+  -fx-background-color: -fd-background;
+  -fx-text-fill: -fd-text;
+}
+
+.app-header {
+  -fx-background-color: -fd-surface;
+  -fx-border-color: transparent transparent -fd-border transparent;
+}
+.app-title { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -fd-primary-dark; }
+.app-subtitle, .muted { -fx-text-fill: -fd-muted; }
+.stamp-chip {
+  -fx-background-color: #eef6e8;
+  -fx-text-fill: #3d6b1f;
+  -fx-background-radius: 999;
+  -fx-padding: 4 10 4 10;
+}
+.card-chip {
+  -fx-background-color: #e8f0f8;
+  -fx-text-fill: -fd-primary-dark;
+  -fx-background-radius: 999;
+  -fx-padding: 4 12 4 12;
+}
+
+.toolbar {
+  -fx-background-color: -fd-surface;
+  -fx-border-color: transparent transparent -fd-border transparent;
+}
+
+.side-panel {
+  -fx-background-color: -fd-surface;
+  -fx-border-color: transparent transparent transparent -fd-border;
+}
+.section-title { -fx-font-weight: bold; -fx-text-fill: -fd-text; -fx-font-size: 13px; }
+
+.button { -fx-background-radius: 6; -fx-padding: 6 12 6 12; }
+.button.primary {
+  -fx-background-color: -fd-primary;
+  -fx-text-fill: white;
+  -fx-font-weight: bold;
+  -fx-padding: 9 14 9 14;
+}
+.button.primary:hover { -fx-background-color: -fd-primary-dark; }
+.button:focused, .text-field:focused, .combo-box:focused, .check-box:focused {
+  -fx-border-color: -fd-primary;
+  -fx-border-width: 2;
+  -fx-border-radius: 6;
+}
+
+.viewer { -fx-background-color: -fd-background; -fx-background: -fd-background; }
+.page-layer { -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.18), 12, 0, 0, 3); }
+.stamp-overlay { -fx-effect: dropshadow(gaussian, rgba(31, 95, 153, 0.55), 6, 0.4, 0, 0); }
+
+.drop-zone {
+  -fx-background-color: -fd-surface;
+  -fx-border-color: -fd-border;
+  -fx-border-style: segments(8, 6);
+  -fx-border-width: 2;
+  -fx-border-radius: 12;
+  -fx-background-radius: 12;
+  -fx-padding: 32;
+}
+.drop-zone.drop-hover { -fx-border-color: -fd-primary; -fx-background-color: #eef4fa; }
+.drop-title { -fx-font-size: 20px; -fx-font-weight: bold; }
+
+.status { -fx-padding: 8; -fx-background-radius: 6; }
+.status-working { -fx-background-color: #eef4fa; -fx-text-fill: -fd-primary-dark; }
+.status-success { -fx-background-color: #e6f4ea; -fx-text-fill: -fd-success; }
+.status-error { -fx-background-color: #fdecea; -fx-text-fill: -fd-error; }
+.status-info, .status-idle { -fx-text-fill: -fd-muted; }
+
+.badge {
+  -fx-padding: 3 8 3 8;
+  -fx-background-radius: 999;
+  -fx-font-weight: bold;
+  -fx-min-width: 120px;
+  -fx-alignment: center;
+}
+.badge-ok { -fx-background-color: #e6f4ea; -fx-text-fill: -fd-success; }
+.badge-warn { -fx-background-color: #fff4e0; -fx-text-fill: -fd-warning; }
+.badge-error { -fx-background-color: #fdecea; -fx-text-fill: -fd-error; }
+.signer { -fx-font-weight: bold; }
