@@ -21,6 +21,7 @@ desktop.ini
 
 # Seguridad: nunca versionar material criptográfico ni documentos reales
 *.p12
+!**/src/test/resources/**/*-prueba.p12
 *.pfx
 *.jks
 *.key
