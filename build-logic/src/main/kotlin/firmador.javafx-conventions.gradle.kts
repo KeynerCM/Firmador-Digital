@@ -29,6 +29,9 @@ dependencies {
   }
 }
 
+// JavaFX carga librerías nativas; las pruebas corren en el classpath (módulo sin nombre).
+tasks.withType<Test>().configureEach { jvmArgs("--enable-native-access=ALL-UNNAMED") }
+
 val javafxAllPlatforms by
   configurations.creating {
     isCanBeConsumed = false
@@ -42,4 +45,13 @@ dependencies {
       add(javafxAllPlatforms.name, "org.openjfx:$module:$javafxVersion:$platform")
     }
   }
+}
+
+// Descarga los JAR de todas las plataformas; se ejecuta al regenerar
+// gradle/verification-metadata.xml (ver CONTRIBUTING.md).
+tasks.register("resolveJavafxAllPlatforms") {
+  description = "Resuelve JavaFX para todas las plataformas (solo para la verificación)."
+  val allPlatforms: FileCollection = javafxAllPlatforms
+  inputs.files(allPlatforms)
+  doLast { logger.lifecycle("JavaFX resuelto para ${allPlatforms.files.size} archivos") }
 }
