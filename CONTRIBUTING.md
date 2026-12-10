@@ -69,7 +69,7 @@ Se usa [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), c
 
    ```bash
    ./gradlew :<modulo>:dependencies --write-locks
-   ./gradlew --write-verification-metadata sha256 build
+   ./gradlew --write-verification-metadata sha256 --no-configuration-cache --refresh-dependencies help build cyclonedxBom
    ```
 
 3. Revisa en el diff de `gradle/verification-metadata.xml` que solo aparezcan los artefactos esperados.
