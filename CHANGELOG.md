@@ -12,5 +12,5 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Build con Gradle 9.9.3: wrapper verificado por SHA-256, catálogo de versiones, dependencias bloqueadas y verificación de sumas de cada artefacto.
 - Convenciones de calidad: `-Xlint:all -Werror`, Error Prone, SpotBugs con Find Security Bugs, Spotless, JUnit, JaCoCo (80 % en el núcleo) y reglas ArchUnit.
 - Modelo de dominio inicial: niveles PAdES Baseline, con LTA como mínimo aceptado.
-- Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0003.
+- Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
