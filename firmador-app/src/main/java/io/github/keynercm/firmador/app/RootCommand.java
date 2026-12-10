@@ -6,7 +6,7 @@ import picocli.CommandLine.Command;
 @Command(
     name = "firmador",
     mixinStandardHelpOptions = true,
-    version = "Firmador Digital 0.2.0-SNAPSHOT",
+    versionProvider = VersionProvider.class,
     description = "Firma y valida documentos PDF con la firma digital de Costa Rica.",
     subcommands = {ListCertificatesCommand.class, SignCommand.class, ValidateCommand.class})
 final class RootCommand {}
