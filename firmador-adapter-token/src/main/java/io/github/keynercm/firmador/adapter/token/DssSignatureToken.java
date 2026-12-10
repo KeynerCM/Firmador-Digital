@@ -147,7 +147,8 @@ public final class DssSignatureToken implements SignatureToken {
         x509.getNotBefore().toInstant(),
         x509.getNotAfter().toInstant(),
         hasNonRepudiation(x509),
-        chain);
+        chain,
+        DistinguishedNames.serialNumber(x509.getSubjectX500Principal()));
   }
 
   private static boolean hasNonRepudiation(X509Certificate certificate) {
