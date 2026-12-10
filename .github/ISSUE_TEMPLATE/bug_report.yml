@@ -1,0 +1,55 @@
+name: Reporte de error
+description: Algo no funciona como debería.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **No adjuntes documentos reales, certificados, PIN ni datos personales.** Si el problema es de seguridad, repórtalo en privado desde la pestaña Security.
+  - type: textarea
+    id: descripcion
+    attributes:
+      label: Qué pasó
+      description: Describe el problema y lo que esperabas que pasara.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Abrir ...
+        2. Hacer clic en ...
+        3. Ver el error ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versión o commit
+    validations:
+      required: true
+  - type: dropdown
+    id: so
+    attributes:
+      label: Sistema operativo
+      options: [Windows 11, Windows 10, Linux, macOS, Otro]
+    validations:
+      required: true
+  - type: dropdown
+    id: severidad
+    attributes:
+      label: Severidad estimada
+      options:
+        - "S1: firma inválida o exposición de datos"
+        - "S2: función principal bloqueada"
+        - "S3: función con alternativa"
+        - "S4: detalle menor o cosmético"
+    validations:
+      required: true
+  - type: textarea
+    id: registros
+    attributes:
+      label: Registros o capturas
+      description: Revisa que no contengan cédulas ni datos personales.
+      render: text

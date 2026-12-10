@@ -1,0 +1,26 @@
+name: Propuesta de funcionalidad
+description: Sugiere una mejora o una funcionalidad nueva.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problema
+    attributes:
+      label: Problema o necesidad
+      description: Qué quieres lograr y por qué hoy no se puede.
+    validations:
+      required: true
+  - type: textarea
+    id: propuesta
+    attributes:
+      label: Solución propuesta
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Alternativas consideradas
+  - type: textarea
+    id: seguridad
+    attributes:
+      label: Impacto en seguridad o privacidad
+      description: ¿Maneja documentos, el PIN, certificados o datos personales?

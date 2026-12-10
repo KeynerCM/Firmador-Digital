@@ -1,0 +1,10 @@
+# Registros de decisiones de arquitectura (ADR)
+
+Cada decisión técnica relevante se documenta aquí con el formato [MADR](https://adr.github.io/madr/): contexto, opciones, decisión y consecuencias. Un ADR aceptado no se edita; si la decisión cambia, se escribe uno nuevo que lo reemplaza.
+
+| N.º | Decisión | Estado |
+|---|---|---|
+| [0001](0001-lenguaje-y-plataforma.md) | Java 25, JavaFX, EU DSS y Apache PDFBox | Aceptada |
+| [0002](0002-arquitectura-hexagonal.md) | Arquitectura hexagonal en módulos JPMS | Aceptada |
+| [0003](0003-nivel-minimo-pades-lta.md) | Nivel mínimo PAdES-BASELINE-LTA y falla segura | Aceptada |
+| [0004](0004-modelo-de-ramas.md) | Modelo de ramas main, dev y ramas de trabajo | Aceptada |

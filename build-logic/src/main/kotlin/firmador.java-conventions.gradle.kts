@@ -1,0 +1,102 @@
+// Convenciones comunes para todos los módulos Java del proyecto.
+// Cualquier regla de calidad o seguridad que aplique a todo el código vive aquí.
+
+import com.github.spotbugs.snom.Confidence
+import com.github.spotbugs.snom.Effort
+import com.github.spotbugs.snom.SpotBugsTask
+import net.ltgt.gradle.errorprone.errorprone
+
+plugins {
+  `java-library`
+  jacoco
+  id("com.diffplug.spotless")
+  id("net.ltgt.errorprone")
+  id("com.github.spotbugs")
+}
+
+val libs = the<VersionCatalogsExtension>().named("libs")
+
+fun version(alias: String): String = libs.findVersion(alias).get().requiredVersion
+
+fun lib(alias: String) = libs.findLibrary(alias).get()
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(version("java")) } }
+
+// Versiones exactas fijadas en gradle.lockfile de cada módulo.
+dependencyLocking { lockAllConfigurations() }
+
+dependencies {
+  errorprone(lib("errorprone-core"))
+  spotbugsPlugins(lib("findsecbugs-plugin"))
+
+  testImplementation(platform(lib("junit-bom")))
+  testImplementation(lib("junit-jupiter"))
+  testImplementation(lib("assertj-core"))
+  testRuntimeOnly(lib("junit-platform-launcher"))
+}
+
+tasks.withType<JavaCompile>().configureEach {
+  options.encoding = "UTF-8"
+  options.release = version("java").toInt()
+  options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror", "-parameters"))
+  options.errorprone {
+    disableWarningsInGeneratedCode = true
+    // Las advertencias de Error Prone rompen el build igual que las de javac.
+    allErrorsAsWarnings = false
+    allDisabledChecksAsWarnings = false
+  }
+}
+
+tasks.withType<Javadoc>().configureEach {
+  (options as StandardJavadocDocletOptions).apply {
+    encoding = "UTF-8"
+    addBooleanOption("Xdoclint:all,-missing", true)
+  }
+}
+
+tasks.withType<Test>().configureEach {
+  useJUnitPlatform()
+  finalizedBy(tasks.named("jacocoTestReport"))
+}
+
+jacoco { toolVersion = version("jacoco") }
+
+tasks.named<JacocoReport>("jacocoTestReport") {
+  reports {
+    xml.required = true
+    html.required = true
+  }
+}
+
+spotless {
+  java {
+    googleJavaFormat(version("googleJavaFormat"))
+    removeUnusedImports()
+    trimTrailingWhitespace()
+    endWithNewline()
+  }
+  kotlinGradle {
+    target("*.gradle.kts")
+    trimTrailingWhitespace()
+    endWithNewline()
+  }
+}
+
+spotbugs {
+  toolVersion = version("spotbugs")
+  effort = Effort.MAX
+  reportLevel = Confidence.LOW
+  ignoreFailures = false
+}
+
+tasks.withType<SpotBugsTask>().configureEach {
+  reports.create("html") { required = true }
+  reports.create("sarif") { required = true }
+  // SpotBugs falla si no hay clases que analizar (módulos que aún solo tienen module-info).
+  val analyzableClasses =
+    classDirs.asFileTree.matching {
+      include("**/*.class")
+      exclude("**/module-info.class", "**/package-info.class")
+    }
+  onlyIf("hay clases que analizar") { !analyzableClasses.isEmpty }
+}
