@@ -33,4 +33,5 @@ Usa un PDF de prueba sin información sensible.
 
 | Fecha | Versión o commit | Casos | Resultado | Notas |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-10 | `bec075a` | 1, 2, 3, 4 | ✅ Aprobado | Tarjeta IDEMIA por el almacén de Windows. `validar`: `TOTAL_PASSED`, `B_LTA`, validez a largo plazo. GAUDI: firma válida, sin advertencia de validez en el tiempo. DSS registró avisos sobre CRL de las CA emitidas antes de la hora de la firma, sin efecto en el resultado; desde `1496691` solo se muestran con `--depurar`. |
+| — | — | 5–11 | ⏳ Pendiente | Adobe, PKCS#11, segunda firma y casos de error. |
