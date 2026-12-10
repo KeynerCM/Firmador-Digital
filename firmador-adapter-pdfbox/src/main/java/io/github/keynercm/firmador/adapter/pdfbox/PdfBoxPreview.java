@@ -1,0 +1,106 @@
+package io.github.keynercm.firmador.adapter.pdfbox;
+
+import io.github.keynercm.firmador.domain.PageImage;
+import io.github.keynercm.firmador.domain.PageSize;
+import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.PdfPreview;
+import io.github.keynercm.firmador.domain.SigningException;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import javax.imageio.ImageIO;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.io.IOUtils;
+import org.apache.pdfbox.io.RandomAccessStreamCache.StreamCacheCreateFunction;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
+
+/**
+ * Vista previa de PDF con Apache PDFBox.
+ *
+ * <p>Los documentos vienen de fuera y pueden ser hostiles: el contenido se guarda en archivos
+ * temporales en lugar de memoria, la escala está acotada y se limita el tamaño de la imagen
+ * resultante.
+ */
+public final class PdfBoxPreview implements PdfPreview {
+
+  /** Píxeles máximos de una página dibujada (unos 64 megapíxeles). */
+  static final long MAX_PIXELS = 64L * 1024 * 1024;
+
+  private static final StreamCacheCreateFunction TEMP_FILE_CACHE =
+      IOUtils.createTempFileOnlyStreamCache();
+
+  /** Crea la vista previa. */
+  public PdfBoxPreview() {
+    // Sin estado: cada llamada abre el documento y lo cierra al terminar.
+  }
+
+  @Override
+  public List<PageSize> pageSizes(PdfDocument document) {
+    Objects.requireNonNull(document, "document");
+    try (PDDocument pdf = open(document)) {
+      List<PageSize> sizes = new ArrayList<>(pdf.getNumberOfPages());
+      for (PDPage page : pdf.getPages()) {
+        sizes.add(visibleSize(page));
+      }
+      return List.copyOf(sizes);
+    } catch (IOException e) {
+      throw new SigningException("No se pudo leer el documento PDF.", e);
+    }
+  }
+
+  @Override
+  public PageImage renderPage(PdfDocument document, int page, double scale) {
+    Objects.requireNonNull(document, "document");
+    if (!(scale > 0 && scale <= MAX_SCALE)) {
+      throw new IllegalArgumentException("La escala debe estar entre 0 y " + MAX_SCALE);
+    }
+    try (PDDocument pdf = open(document)) {
+      if (page < 1 || page > pdf.getNumberOfPages()) {
+        throw new SigningException(
+            "La página " + page + " no existe; el documento tiene " + pdf.getNumberOfPages() + ".");
+      }
+      PageSize size = visibleSize(pdf.getPage(page - 1));
+      double pixels = size.width() * scale * size.height() * scale;
+      if (pixels > MAX_PIXELS) {
+        throw new SigningException("La página es demasiado grande para mostrarla a esta escala.");
+      }
+      BufferedImage image =
+          new PDFRenderer(pdf).renderImage(page - 1, (float) scale, ImageType.RGB);
+      return new PageImage(toPng(image), image.getWidth(), image.getHeight());
+    } catch (IOException e) {
+      throw new SigningException("No se pudo dibujar la página " + page + ".", e);
+    }
+  }
+
+  private static PDDocument open(PdfDocument document) throws IOException {
+    try {
+      return Loader.loadPDF(document.content(), "", null, null, TEMP_FILE_CACHE);
+    } catch (InvalidPasswordException e) {
+      throw new SigningException(
+          "El documento está protegido con contraseña. Quite la protección antes de firmarlo.", e);
+    }
+  }
+
+  private static PageSize visibleSize(PDPage page) {
+    PDRectangle box = page.getCropBox();
+    boolean rotated = page.getRotation() % 180 != 0;
+    return rotated
+        ? new PageSize(box.getHeight(), box.getWidth())
+        : new PageSize(box.getWidth(), box.getHeight());
+  }
+
+  private static byte[] toPng(BufferedImage image) throws IOException {
+    try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      ImageIO.write(image, "png", out);
+      return out.toByteArray();
+    }
+  }
+}
