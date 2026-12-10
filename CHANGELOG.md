@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-10
+
+Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
+
 ### Added
 
 - Licencia Apache 2.0 (`LICENSE` y `NOTICE`).
@@ -15,3 +19,6 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Modelo de dominio inicial: niveles PAdES Baseline, con LTA como mínimo aceptado.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
+
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.1.0...dev
+[0.1.0]: https://github.com/KeynerCM/Firmador-Digital/releases/tag/v0.1.0
