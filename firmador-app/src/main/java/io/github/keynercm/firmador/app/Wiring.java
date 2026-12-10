@@ -1,8 +1,8 @@
 package io.github.keynercm.firmador.app;
 
 import io.github.keynercm.firmador.adapter.dss.DssPadesSigner;
-import io.github.keynercm.firmador.adapter.dss.DssSettings;
 import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
+import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
 import io.github.keynercm.firmador.adapter.token.DssSignatureToken;
 import io.github.keynercm.firmador.application.ListSigningKeysUseCase;
 import io.github.keynercm.firmador.application.SignDocumentUseCase;
@@ -22,11 +22,11 @@ record Wiring(
     ValidateDocumentUseCase validateDocument) {
 
   static Wiring production() {
-    DssSettings settings = DssSettings.costaRica();
-    DssSignatureValidator validator = new DssSignatureValidator(settings);
+    DssTrustServices services = DssTrustServices.costaRica();
+    DssSignatureValidator validator = new DssSignatureValidator(services);
     Clock clock = Clock.systemUTC();
     return new Wiring(
-        new SignDocumentUseCase(new DssPadesSigner(settings), validator, clock),
+        new SignDocumentUseCase(new DssPadesSigner(services), validator, clock),
         new ListSigningKeysUseCase(clock),
         new ValidateDocumentUseCase(validator));
   }

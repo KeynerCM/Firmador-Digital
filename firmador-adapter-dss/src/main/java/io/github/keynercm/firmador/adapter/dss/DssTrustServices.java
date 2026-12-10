@@ -1,0 +1,208 @@
+package io.github.keynercm.firmador.adapter.dss;
+
+import eu.europa.esig.dss.model.x509.CertificateToken;
+import eu.europa.esig.dss.service.crl.OnlineCRLSource;
+import eu.europa.esig.dss.service.http.commons.CommonsDataLoader;
+import eu.europa.esig.dss.service.http.commons.OCSPDataLoader;
+import eu.europa.esig.dss.service.http.commons.TimestampDataLoader;
+import eu.europa.esig.dss.service.ocsp.OnlineOCSPSource;
+import eu.europa.esig.dss.service.tsp.OnlineTSPSource;
+import eu.europa.esig.dss.spi.x509.aia.AIASource;
+import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
+import eu.europa.esig.dss.spi.x509.revocation.crl.CRLSource;
+import eu.europa.esig.dss.spi.x509.revocation.ocsp.OCSPSource;
+import eu.europa.esig.dss.spi.x509.tsp.TSPSource;
+import java.net.URI;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Servicios de confianza que usa el adaptador: anclas de confianza, autoridad de sellado de tiempo
+ * y fuentes de revocación (OCSP, CRL) y de emisores (AIA).
+ *
+ * <p>Producción usa {@link #costaRica()}: raíz nacional fijada, TSA SINPE y servicios en línea. Las
+ * pruebas construyen una instancia con {@link #builder()} y una PKI local sin red.
+ */
+public final class DssTrustServices {
+
+  /**
+   * TSA del Sistema Nacional de Pagos Electrónicos (BCCR).
+   *
+   * <p>Se publica por HTTP; la integridad del sello no depende del transporte porque cada respuesta
+   * viene firmada por el certificado "TSA SINPE", que se valida contra la raíz nacional.
+   */
+  public static final URI TSA_SINPE = URI.create("http://tsa.sinpe.fi.cr/tsaHttp/");
+
+  /** Tiempo de espera predeterminado de cada conexión de red. */
+  public static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(20);
+
+  private final List<CertificateToken> trustAnchors;
+  private final TSPSource timestampSource;
+  private final OCSPSource ocspSource;
+  private final CRLSource crlSource;
+  private final AIASource aiaSource;
+
+  private DssTrustServices(Builder builder) {
+    this.trustAnchors = List.copyOf(builder.trustAnchors);
+    this.timestampSource = builder.timestampSource;
+    this.ocspSource = builder.ocspSource;
+    this.crlSource = builder.crlSource;
+    this.aiaSource = builder.aiaSource;
+    if (trustAnchors.isEmpty()) {
+      throw new IllegalArgumentException("Se necesita al menos un ancla de confianza");
+    }
+  }
+
+  /**
+   * Servicios de producción para Costa Rica con el tiempo de espera predeterminado.
+   *
+   * @return raíz nacional, TSA SINPE, OCSP, CRL y AIA en línea
+   */
+  public static DssTrustServices costaRica() {
+    return costaRica(DEFAULT_TIMEOUT);
+  }
+
+  /**
+   * Servicios de producción para Costa Rica.
+   *
+   * @param timeout tiempo máximo de cada conexión de red
+   * @return raíz nacional, TSA SINPE, OCSP, CRL y AIA en línea
+   */
+  public static DssTrustServices costaRica(Duration timeout) {
+    int millis = toMillis(timeout);
+    CommonsDataLoader dataLoader = withTimeouts(new CommonsDataLoader(), millis);
+    return builder()
+        .trustAnchor(TrustAnchors.nationalRoot())
+        .timestampSource(
+            new OnlineTSPSource(
+                TSA_SINPE.toString(), withTimeouts(new TimestampDataLoader(), millis)))
+        .ocspSource(new OnlineOCSPSource(withTimeouts(new OCSPDataLoader(), millis)))
+        .crlSource(new OnlineCRLSource(dataLoader))
+        .aiaSource(new DefaultAIASource(dataLoader))
+        .build();
+  }
+
+  /**
+   * Crea un constructor vacío.
+   *
+   * @return el constructor
+   */
+  public static Builder builder() {
+    return new Builder();
+  }
+
+  List<CertificateToken> trustAnchors() {
+    return trustAnchors;
+  }
+
+  Optional<TSPSource> timestampSource() {
+    return Optional.ofNullable(timestampSource);
+  }
+
+  Optional<OCSPSource> ocspSource() {
+    return Optional.ofNullable(ocspSource);
+  }
+
+  Optional<CRLSource> crlSource() {
+    return Optional.ofNullable(crlSource);
+  }
+
+  Optional<AIASource> aiaSource() {
+    return Optional.ofNullable(aiaSource);
+  }
+
+  private static int toMillis(Duration timeout) {
+    Objects.requireNonNull(timeout, "timeout");
+    if (timeout.isNegative() || timeout.isZero()) {
+      throw new IllegalArgumentException("El tiempo de espera de red debe ser positivo");
+    }
+    return Math.toIntExact(timeout.toMillis());
+  }
+
+  private static <T extends CommonsDataLoader> T withTimeouts(T loader, int millis) {
+    loader.setTimeoutConnection(millis);
+    loader.setTimeoutConnectionRequest(millis);
+    loader.setTimeoutResponse(millis);
+    loader.setTimeoutSocket(millis);
+    return loader;
+  }
+
+  /** Constructor de {@link DssTrustServices}. */
+  public static final class Builder {
+    private final List<CertificateToken> trustAnchors = new ArrayList<>();
+    private TSPSource timestampSource;
+    private OCSPSource ocspSource;
+    private CRLSource crlSource;
+    private AIASource aiaSource;
+
+    private Builder() {}
+
+    /**
+     * Agrega un ancla de confianza.
+     *
+     * @param certificate certificado raíz de confianza
+     * @return este constructor
+     */
+    public Builder trustAnchor(CertificateToken certificate) {
+      trustAnchors.add(Objects.requireNonNull(certificate, "certificate"));
+      return this;
+    }
+
+    /**
+     * Define la autoridad de sellado de tiempo.
+     *
+     * @param source fuente de sellos de tiempo
+     * @return este constructor
+     */
+    public Builder timestampSource(TSPSource source) {
+      this.timestampSource = Objects.requireNonNull(source, "source");
+      return this;
+    }
+
+    /**
+     * Define la fuente de respuestas OCSP.
+     *
+     * @param source fuente OCSP
+     * @return este constructor
+     */
+    public Builder ocspSource(OCSPSource source) {
+      this.ocspSource = Objects.requireNonNull(source, "source");
+      return this;
+    }
+
+    /**
+     * Define la fuente de listas de revocación.
+     *
+     * @param source fuente de CRL
+     * @return este constructor
+     */
+    public Builder crlSource(CRLSource source) {
+      this.crlSource = Objects.requireNonNull(source, "source");
+      return this;
+    }
+
+    /**
+     * Define la fuente de certificados de emisores (AIA).
+     *
+     * @param source fuente AIA
+     * @return este constructor
+     */
+    public Builder aiaSource(AIASource source) {
+      this.aiaSource = Objects.requireNonNull(source, "source");
+      return this;
+    }
+
+    /**
+     * Construye los servicios.
+     *
+     * @return los servicios configurados
+     * @throws IllegalArgumentException si no hay anclas de confianza
+     */
+    public DssTrustServices build() {
+      return new DssTrustServices(this);
+    }
+  }
+}

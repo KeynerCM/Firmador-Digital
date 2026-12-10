@@ -4,7 +4,10 @@ description = "Adaptador de firma y validación PAdES basado en EU DSS."
 
 dependencies {
   api(project(":firmador-domain"))
-  implementation(platform(libs.dss.bom))
+  api(platform(libs.dss.bom))
+  // DssTrustServices expone tipos de DSS (certificados, TSA, fuentes de revocación) en su API.
+  api(libs.dss.spi)
+  api(libs.dss.model)
   implementation(libs.dss.pades.pdfbox)
   implementation(libs.dss.service)
   implementation(libs.dss.validation)

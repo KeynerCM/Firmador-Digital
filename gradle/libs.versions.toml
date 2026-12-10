@@ -30,6 +30,8 @@ findsecbugs-plugin = { module = "com.h3xstream.findsecbugs:findsecbugs-plugin", 
 # EU DSS: firma y validación AdES (versiones alineadas por el BOM)
 dss-bom = { module = "eu.europa.ec.joinup.sd-dss:dss-bom", version.ref = "dss" }
 dss-pades-pdfbox = { module = "eu.europa.ec.joinup.sd-dss:dss-pades-pdfbox" }
+dss-spi = { module = "eu.europa.ec.joinup.sd-dss:dss-spi" }
+dss-model = { module = "eu.europa.ec.joinup.sd-dss:dss-model" }
 dss-service = { module = "eu.europa.ec.joinup.sd-dss:dss-service" }
 dss-validation = { module = "eu.europa.ec.joinup.sd-dss:dss-validation" }
 dss-token = { module = "eu.europa.ec.joinup.sd-dss:dss-token" }

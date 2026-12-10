@@ -9,8 +9,6 @@ import eu.europa.esig.dss.model.ToBeSigned;
 import eu.europa.esig.dss.model.x509.CertificateToken;
 import eu.europa.esig.dss.pades.PAdESSignatureParameters;
 import eu.europa.esig.dss.pades.signature.PAdESService;
-import eu.europa.esig.dss.service.http.commons.TimestampDataLoader;
-import eu.europa.esig.dss.service.tsp.OnlineTSPSource;
 import eu.europa.esig.dss.spi.DSSUtils;
 import io.github.keynercm.firmador.domain.DigestAlgorithm;
 import io.github.keynercm.firmador.domain.EncodedCertificate;
@@ -38,15 +36,15 @@ public final class DssPadesSigner implements PdfSigner {
 
   private static final DigestAlgorithm DIGEST = DigestAlgorithm.DEFAULT;
 
-  private final DssSettings settings;
+  private final DssTrustServices services;
 
   /**
    * Crea el firmador.
    *
-   * @param settings TSA y tiempos de espera
+   * @param services anclas de confianza, TSA y fuentes de revocación
    */
-  public DssPadesSigner(DssSettings settings) {
-    this.settings = Objects.requireNonNull(settings, "settings");
+  public DssPadesSigner(DssTrustServices services) {
+    this.services = Objects.requireNonNull(services, "services");
   }
 
   @Override
@@ -54,7 +52,7 @@ public final class DssPadesSigner implements PdfSigner {
     Objects.requireNonNull(request, "request");
     Objects.requireNonNull(token, "token");
     Objects.requireNonNull(level, "level");
-    if (level.hasTrustedTime() && settings.timestampAuthority().isEmpty()) {
+    if (level.hasTrustedTime() && services.timestampSource().isEmpty()) {
       throw new SigningException("No hay una autoridad de sellado de tiempo configurada.");
     }
 
@@ -77,15 +75,8 @@ public final class DssPadesSigner implements PdfSigner {
   }
 
   private PAdESService createService() {
-    PAdESService service = new PAdESService(CertificateVerifiers.forSigning(settings));
-    settings
-        .timestampAuthority()
-        .ifPresent(uri -> {
-          TimestampDataLoader loader = new TimestampDataLoader();
-          CertificateVerifiers.configureTimeouts(
-              loader, Math.toIntExact(settings.networkTimeout().toMillis()));
-          service.setTspSource(new OnlineTSPSource(uri.toString(), loader));
-        });
+    PAdESService service = new PAdESService(CertificateVerifiers.forSigning(services));
+    services.timestampSource().ifPresent(service::setTspSource);
     return service;
   }
 

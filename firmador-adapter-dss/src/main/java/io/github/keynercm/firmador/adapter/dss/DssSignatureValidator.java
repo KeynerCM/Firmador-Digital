@@ -14,18 +14,18 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
-/** Valida las firmas PAdES de un PDF con EU DSS, usando la raíz de Costa Rica como confianza. */
+/** Valida las firmas PAdES de un PDF con EU DSS y los servicios de confianza indicados. */
 public final class DssSignatureValidator implements SignatureValidator {
 
-  private final DssSettings settings;
+  private final DssTrustServices services;
 
   /**
    * Crea el validador.
    *
-   * @param settings tiempos de espera de red
+   * @param services anclas de confianza y fuentes de revocación
    */
-  public DssSignatureValidator(DssSettings settings) {
-    this.settings = Objects.requireNonNull(settings, "settings");
+  public DssSignatureValidator(DssTrustServices services) {
+    this.services = Objects.requireNonNull(services, "services");
   }
 
   @Override
@@ -34,7 +34,7 @@ public final class DssSignatureValidator implements SignatureValidator {
     try {
       PDFDocumentValidator validator =
           new PDFDocumentValidator(new InMemoryDocument(document.content()));
-      validator.setCertificateVerifier(CertificateVerifiers.forValidation(settings));
+      validator.setCertificateVerifier(CertificateVerifiers.forValidation(services));
       Reports reports = validator.validateDocument();
       return toReport(reports.getSimpleReport());
     } catch (SigningException e) {
