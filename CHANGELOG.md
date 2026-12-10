@@ -6,6 +6,24 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- PKI de prueba en memoria (raíz, firmante, TSA y CRL) como *test fixtures* compartidos.
+- Pruebas de firma PAdES-BASELINE-LTA de punta a punta sin red ni tarjeta, incluidas la falla segura (certificado revocado, vencido o sin datos de revocación) y la detección de documentos alterados.
+- Prueba de integración del caso de uso de firma con los adaptadores DSS reales.
+- Job de CI que prueba el adaptador PKCS#11 contra un token SoftHSM.
+- Modelo de amenazas STRIDE con el estado de cada control (`docs/seguridad.md`).
+
+### Changed
+
+- El adaptador DSS recibe sus servicios de confianza inyectados (`DssTrustServices`) en lugar de crear las fuentes en línea por dentro.
+- Gradle reintenta las descargas ante errores transitorios de los repositorios.
+
+### Fixed
+
+- SpotBugs no analizaba por completo el módulo de casos de uso, porque no encontraba las clases del dominio.
+- La documentación de `PinSource` prometía borrar el PIN de memoria, cosa que el código no hace.
+
 ## [0.2.0] - 2026-12-10
 
 Fase 1: motor de firma PAdES-BASELINE-LTA por línea de comandos, validado con la tarjeta real y el validador GAUDI del BCCR.
