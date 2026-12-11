@@ -6,6 +6,27 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- Interfaz gráfica JavaFX 25 (fase 4): `firmador` sin argumentos abre la ventana; con argumentos sigue la línea de comandos.
+- Documento con desplazamiento continuo y miniaturas, panel guiado en cuatro pasos (documento, certificado, sello y detalles), capa de progreso y tarjeta de éxito con acciones.
+- Sello directo sobre el documento: se arrastra desde cualquier parte (también entre hojas), se redimensiona desde la esquina, se ubica con doble clic, se mueve con las flechas y tiene posiciones rápidas.
+- Validación con resumen y una tarjeta por firma con su veredicto.
+- Puerto `PdfPreview` implementado con PDFBox, con límites ante PDF hostiles.
+- Pruebas de ViewModels sin pantalla y prueba de ventana con capturas y arrastre del sello, ejecutadas en CI (Xvfb en Linux).
+- ADR 0007, `docs/diseno-ux.md` y guía de aceptación de la fase 4.
+
+### Fixed
+
+- El sello no se podía arrastrar con el ratón: solo respondían sus píxeles opacos.
+- Etiquetas que JavaFX pintaba en blanco sobre fondos transparentes.
+- Las entradas de la fase 4 que faltaban en este CHANGELOG.
+
+### Changed
+
+- Gradle descarga primero del espejo de Maven Central de Google; la integridad la siguen garantizando las sumas SHA-256.
+- La instalación de SoftHSM en CI reintenta las descargas de apt.
+
 ## [0.3.0] - 2026-12-10
 
 Fases 2 y 3: núcleo probado sin red (PKI de prueba, firma LTA de punta a punta, PKCS#11 con SoftHSM, modelo de amenazas) y sello visible personalizable dentro de la firma, validado con la tarjeta real en GAUDI.

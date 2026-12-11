@@ -63,7 +63,7 @@ Requisitos: JDK 25. Gradle no hace falta instalarlo, porque el wrapper descarga 
 & ".\firmador-app\build\install\firmador\bin\firmador.bat"
 ```
 
-Sin argumentos se abre la ventana: arrastre un PDF, lea la tarjeta, ubique el sello y pulse **Firmar documento**. La pestaña **Validar** muestra el estado de cada firma de un PDF.
+Sin argumentos se abre la ventana: arrastre un PDF, lea la tarjeta, arrastre el sello a donde quiera (o use las posiciones rápidas) y pulse **Firmar documento**. La sección **Validar** muestra el estado de cada firma de un PDF. El diseño está documentado en [docs/diseno-ux.md](docs/diseno-ux.md).
 
 ### Línea de comandos
 

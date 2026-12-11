@@ -158,4 +158,68 @@ class SignViewModelTest {
 
     assertThat(viewModel.stampPageProperty().get()).isEqualTo(1);
   }
+
+  @Test
+  void theStampCanBeDraggedToAnotherPage() {
+    viewModel.openDocument(FakeUi.INPUT);
+
+    viewModel.moveStampTo(1, 50, 60);
+
+    assertThat(viewModel.stampPageProperty().get()).isEqualTo(1);
+    assertThat(viewModel.stampXProperty().get()).isEqualTo(50);
+    assertThat(viewModel.stampYProperty().get()).isEqualTo(60);
+    viewModel.moveStampTo(7, 0, 0);
+    assertThat(viewModel.stampPageProperty().get()).isEqualTo(1);
+  }
+
+  @Test
+  void doubleClickCentresTheStampOnThePoint() {
+    viewModel.openDocument(FakeUi.INPUT);
+
+    viewModel.placeStampCenteredAt(1, 306, 396);
+
+    assertThat(viewModel.stampXProperty().get()).isCloseTo(306 - 110, within(0.001));
+    assertThat(viewModel.stampYProperty().get()).isCloseTo(396 - 35, within(0.001));
+  }
+
+  @Test
+  void quickPositionsUseTheDefaultMargin() {
+    viewModel.openDocument(FakeUi.INPUT);
+
+    viewModel.placeStamp(SignViewModel.StampCorner.TOP_RIGHT);
+    assertThat(viewModel.stampXProperty().get()).isCloseTo(612 - 220 - 36, within(0.001));
+    assertThat(viewModel.stampYProperty().get()).isCloseTo(36, within(0.001));
+
+    viewModel.placeStamp(SignViewModel.StampCorner.BOTTOM_LEFT);
+    assertThat(viewModel.stampXProperty().get()).isCloseTo(36, within(0.001));
+
+    viewModel.placeStamp(SignViewModel.StampCorner.CENTER);
+    assertThat(viewModel.stampXProperty().get()).isCloseTo((612 - 220) / 2.0, within(0.001));
+    assertThat(viewModel.stampYProperty().get()).isCloseTo((792 - 70) / 2.0, within(0.001));
+  }
+
+  @Test
+  void resizingKeepsTheStampReadableAndInsideThePage() {
+    viewModel.openDocument(FakeUi.INPUT);
+
+    viewModel.resizeStamp(10);
+    assertThat(viewModel.stampWidthProperty().get()).isEqualTo(SignViewModel.MIN_STAMP_WIDTH);
+
+    viewModel.resizeStamp(5_000);
+    assertThat(viewModel.stampWidthProperty().get()).isEqualTo(600);
+    assertThat(viewModel.stampXProperty().get() + viewModel.stampWidthProperty().get())
+        .isLessThanOrEqualTo(612.0001);
+  }
+
+  @Test
+  void closingTheDocumentKeepsTheCertificate() {
+    openAndReadCard();
+
+    viewModel.closeDocument();
+
+    assertThat(viewModel.documentProperty().get()).isNull();
+    assertThat(viewModel.pages()).isEmpty();
+    assertThat(viewModel.selectedKeyProperty().get()).isNotNull();
+    assertThat(viewModel.statusProperty().get().kind()).isEqualTo(Status.Kind.IDLE);
+  }
 }

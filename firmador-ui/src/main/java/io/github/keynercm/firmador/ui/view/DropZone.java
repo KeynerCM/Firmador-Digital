@@ -10,48 +10,65 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.TransferMode;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
+import javafx.stage.Window;
 
 /** Zona para soltar un PDF o elegirlo con el diálogo de archivos. */
-final class DropZone extends VBox {
+final class DropZone extends StackPane {
 
-  DropZone(String message, Consumer<Path> onFile) {
-    super(14);
-    getStyleClass().add("drop-zone");
-    setAlignment(Pos.CENTER);
-    Label title = new Label(message);
-    title.getStyleClass().add("drop-title");
-    Label hint = new Label("Suelte aquí un archivo PDF");
-    hint.getStyleClass().add("muted");
-    Button open = new Button("_Abrir PDF…");
-    open.getStyleClass().add("primary");
-    open.setOnAction(event -> choosePdf(onFile));
-    getChildren().addAll(title, hint, open);
+  DropZone(String title, String subtitle, Consumer<Path> onFile) {
+    getStyleClass().add("drop-area");
+
+    StackPane icon = new StackPane(Icons.icon(Icons.UPLOAD, 34, "icon-on-accent"));
+    icon.getStyleClass().add("drop-icon");
+    icon.setMinSize(76, 76);
+    icon.setMaxSize(76, 76);
+    Label titleLabel = new Label(title);
+    titleLabel.getStyleClass().add("drop-title");
+    Label subtitleLabel = new Label(subtitle);
+    subtitleLabel.getStyleClass().add("drop-subtitle");
+    subtitleLabel.setWrapText(true);
+    Button open = new Button("_Elegir un PDF…", Icons.icon(Icons.DOCUMENT, 18, "icon-on-accent"));
+    open.getStyleClass().addAll("primary", "large");
+    open.setOnAction(event -> choosePdf(getScene().getWindow(), onFile));
+    Label formats =
+        new Label("Solo archivos PDF de hasta 100 MB · Sus documentos no salen del equipo");
+    formats.getStyleClass().add("muted-small");
+
+    VBox card = new VBox(16, icon, titleLabel, subtitleLabel, open, formats);
+    card.getStyleClass().add("drop-card");
+    card.setAlignment(Pos.CENTER);
+    card.setMaxSize(560, 380);
+    getChildren().add(card);
 
     setOnDragOver(event -> {
       if (pdfFrom(event) != null) {
         event.acceptTransferModes(TransferMode.COPY);
-        getStyleClass().add("drop-hover");
+        if (!card.getStyleClass().contains("drop-hover")) {
+          card.getStyleClass().add("drop-hover");
+        }
       }
       event.consume();
     });
-    setOnDragExited(event -> getStyleClass().remove("drop-hover"));
+    setOnDragExited(event -> card.getStyleClass().remove("drop-hover"));
     setOnDragDropped(event -> {
       File file = pdfFrom(event);
       if (file != null) {
         onFile.accept(file.toPath());
       }
       event.setDropCompleted(file != null);
+      card.getStyleClass().remove("drop-hover");
       event.consume();
     });
   }
 
-  void choosePdf(Consumer<Path> onFile) {
+  static void choosePdf(Window owner, Consumer<Path> onFile) {
     FileChooser chooser = new FileChooser();
-    chooser.setTitle("Abrir documento PDF");
+    chooser.setTitle("Elegir documento PDF");
     chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Documentos PDF", "*.pdf"));
-    File file = chooser.showOpenDialog(getScene().getWindow());
+    File file = chooser.showOpenDialog(owner);
     if (file != null) {
       onFile.accept(file.toPath());
     }
