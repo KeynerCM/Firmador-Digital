@@ -54,4 +54,5 @@ $firmador = ".\firmador-app\build\install\firmador\bin\firmador.bat"
 
 | Fecha | Versión o commit | Casos | Resultado | Notas |
 |---|---|---|---|---|
-| — | — | 1–19 | ⏳ Pendiente | |
+| 2026-12-10 | PR #16 | Firma con la tarjeta real | ✅ Aprobado | Firma con la tarjeta real; GAUDI la reporta válida. |
+| — | — | 1–19 por separado (informe, ampliación de una firma de Adobe, lote, cancelación, tarjeta retirada) | ⏳ Pendiente | No se reportaron caso por caso. |
