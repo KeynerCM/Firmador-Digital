@@ -2,6 +2,7 @@ package io.github.keynercm.firmador.ui.fx;
 
 import io.github.keynercm.firmador.ui.UiServices;
 import io.github.keynercm.firmador.ui.view.MainView;
+import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
 import java.util.Objects;
@@ -31,9 +32,11 @@ public final class FirmadorFxApp extends Application {
     UiServices services =
         Objects.requireNonNull(SERVICES.get(), "La interfaz no se inició con FirmadorDesktop");
     executor = new FxExecutor();
+    SignViewModel sign = new SignViewModel(services, executor);
     MainView main =
         new MainView(
-            new SignViewModel(services, executor),
+            sign,
+            new BatchViewModel(services, executor, sign),
             new ValidationViewModel(services, executor),
             services.preview(),
             services.templates(),
