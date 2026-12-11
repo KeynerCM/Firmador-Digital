@@ -45,12 +45,21 @@ val aboutUrl = "https://github.com/KeynerCM/Firmador-Digital"
 val windowsUpgradeUuid = "9b1e0e35-bc9b-4aef-bbaa-092ade7852f4"
 
 // jpackage exige una versión numérica: 0.5.0-SNAPSHOT se empaqueta como 0.5.0.
-val releaseVersion = provider { project.version.toString().substringBefore("-") }
-
-// macOS no admite versiones de paquete que empiecen en 0: mientras la aplicación sea 0.x, el
-// paquete de macOS usa 1.0.0 internamente y el DMG se renombra con la versión real.
-val packageVersion =
-  releaseVersion.map { version -> if (isMac && version.startsWith("0.")) "1.0.0" else version }
+// Versiones del instalador (ver PackagingFiles.versions):
+// - release (etiqueta vX.Y.Z): la versión exacta;
+// - prueba (CI, con FIRMADOR_INSTALLER_BUILD): una versión única por compilación, mayor que la
+//   anterior y menor que el próximo release, para que Windows actualice sin desinstalar.
+val installerVersions =
+  run {
+    // Copias locales: la configuration cache no admite referencias al script en las lambdas.
+    val projectVersion = project.version.toString()
+    val mac = isMac
+    providers.environmentVariable("FIRMADOR_INSTALLER_BUILD").orElse("").map { build ->
+      PackagingFiles.versions(projectVersion, build, mac)
+    }
+  }
+val packageVersion = installerVersions.map { it.internal }
+val displayVersion = installerVersions.map { it.display }
 val packaging = layout.buildDirectory.dir("jpackage")
 val iconFile =
   layout.projectDirectory.file(
@@ -271,7 +280,7 @@ val jpackageInstaller by
       }
     )
     doFirst { PackagingFiles.deleteOutput(output.get().asFile) }
-    val real = releaseVersion
+    val real = displayVersion
     doLast {
       val internal = version.get()
       if (internal != real.get()) {
