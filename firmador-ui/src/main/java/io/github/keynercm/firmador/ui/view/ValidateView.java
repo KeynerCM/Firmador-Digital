@@ -325,7 +325,11 @@ final class ValidateView extends StackPane {
             details
                 .certifiedTime()
                 .map(TIME::format)
-                .orElse("Sin sello de tiempo: no hay prueba de cuándo se firmó"));
+                .orElse(
+                    details.timestamps().isEmpty()
+                        ? "Sin sello de tiempo: no hay prueba de cuándo se firmó"
+                        : "Ningún sello de tiempo es válido: no hay prueba confiable de cuándo se"
+                            + " firmó"));
     if (signer.isPresent()) {
       CertificateInfo certificate = signer.get();
       row =

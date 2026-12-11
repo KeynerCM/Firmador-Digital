@@ -173,7 +173,13 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         details
             .flatMap(SignatureDetails::certifiedTime)
             .map(dateTime::format)
-            .orElse("Sin sello de tiempo: no hay prueba de cuándo se firmó"));
+            .orElse(
+                details
+                        .map(SignatureDetails::timestamps)
+                        .filter(list -> !list.isEmpty())
+                        .isPresent()
+                    ? "Ningún sello de tiempo es válido: no hay prueba confiable de cuándo se firmó"
+                    : "Sin sello de tiempo: no hay prueba de cuándo se firmó"));
 
     if (details.isEmpty()) {
       return;

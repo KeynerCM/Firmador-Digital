@@ -113,7 +113,13 @@ final class ValidateCommand implements Callable<Integer> {
       PrintWriter out, SignatureDetails details, DateTimeFormatter time, DateTimeFormatter date) {
     out.println(
         "  hora certificada: "
-            + details.certifiedTime().map(time::format).orElse("sin sello de tiempo"));
+            + details
+                .certifiedTime()
+                .map(time::format)
+                .orElse(
+                    details.timestamps().isEmpty()
+                        ? "sin sello de tiempo"
+                        : "ningún sello de tiempo es válido"));
     details
         .signer()
         .ifPresent((CertificateInfo certificate) ->
