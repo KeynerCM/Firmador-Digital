@@ -36,4 +36,6 @@ Tarea: "Firme este PDF con su tarjeta, con su cargo en el sello, abajo a la dere
 
 | Fecha | Versión o commit | Casos | Resultado | Notas |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-10 | PR #12 | 1, 4, 5, 8 | ✅ Aprobado | Firma desde la interfaz con la tarjeta real; GAUDI la reporta válida. |
+| 2026-12-10 | PR #12 | 3, 2 | ❌ Falló | El sello no se podía mover con el ratón y desplazarse entre hojas no era intuitivo. El diseño se percibe básico. Se corrige en el rediseño de la interfaz. |
+| — | — | 6, 7, 9–12 y usabilidad | ⏳ Pendiente | |
