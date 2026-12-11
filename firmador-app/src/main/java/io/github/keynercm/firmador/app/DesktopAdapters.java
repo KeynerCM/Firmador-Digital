@@ -31,6 +31,16 @@ final class DesktopAdapters {
     }
 
     @Override
+    public Path extendedPathFor(Path original) {
+      return OutputFiles.freePath(OutputFiles.withSuffix(original, OutputFiles.LONG_TERM_SUFFIX));
+    }
+
+    @Override
+    public void writeReport(Path path, byte[] content) throws IOException {
+      OutputFiles.writeAtomically(path, content, true);
+    }
+
+    @Override
     public void writeNew(Path path, PdfDocument document) throws IOException {
       OutputFiles.writeAtomically(path, document.content(), false);
     }

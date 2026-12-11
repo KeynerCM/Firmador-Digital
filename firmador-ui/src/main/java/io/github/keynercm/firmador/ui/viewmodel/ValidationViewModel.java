@@ -1,11 +1,19 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import io.github.keynercm.firmador.application.ExtendToLongTermUseCase;
+import io.github.keynercm.firmador.domain.DocumentValidation;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureCheck;
+import io.github.keynercm.firmador.domain.ValidationReportExporter;
+import io.github.keynercm.firmador.domain.ValidationReportExporter.ReportFormat;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -13,16 +21,23 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
-/** Estado y acciones de la pantalla de validación. */
+/**
+ * Estado y acciones de la pantalla de validación: resultado detallado de cada firma, informe
+ * exportable (RF-08) y ampliación a largo plazo de firmas que no la tienen (RF-09).
+ */
 public final class ValidationViewModel {
 
   private final UiServices services;
   private final UiExecutor executor;
   private final ObservableList<SignatureCheck> signatures = FXCollections.observableArrayList();
+  private final ObjectProperty<DocumentValidation> validation = new SimpleObjectProperty<>();
+  private final ObjectProperty<Path> documentPath = new SimpleObjectProperty<>();
+  private final ObjectProperty<Path> lastSaved = new SimpleObjectProperty<>();
   private final BooleanProperty busy = new SimpleBooleanProperty(false);
   private final ObjectProperty<Status> status =
       new SimpleObjectProperty<>(
           new Status(Status.Kind.IDLE, "Abra un PDF firmado para validarlo."));
+  private final BooleanBinding canExtend;
 
   /**
    * Crea el ViewModel.
@@ -33,6 +48,14 @@ public final class ValidationViewModel {
   public ValidationViewModel(UiServices services, UiExecutor executor) {
     this.services = Objects.requireNonNull(services, "services");
     this.executor = Objects.requireNonNull(executor, "executor");
+    this.canExtend =
+        Bindings.createBooleanBinding(
+            () ->
+                !busy.get()
+                    && validation.get() != null
+                    && ExtendToLongTermUseCase.canExtend(validation.get().report()),
+            validation,
+            busy);
   }
 
   /**
@@ -43,40 +66,154 @@ public final class ValidationViewModel {
   public void validate(Path path) {
     busy.set(true);
     signatures.clear();
+    validation.set(null);
+    lastSaved.set(null);
     status.set(Status.working("Validando " + path.getFileName() + "…"));
     executor.run(
-        () -> {
-          PdfDocument document = services.files().read(path);
-          return services.validateDocument().validate(document);
-        },
-        report -> {
-          signatures.setAll(report.signatures());
-          busy.set(false);
-          long valid = report.signatures().stream().filter(SignatureCheck::isValidLongTerm).count();
-          status.set(
-              report.signatures().isEmpty()
-                  ? Status.info("El documento no tiene firmas.")
-                  : valid == report.signatures().size()
-                      ? Status.success(
-                          "Todas las firmas son válidas a largo plazo (" + valid + ").")
-                      : Status.error(
-                          valid
-                              + " de "
-                              + report.signatures().size()
-                              + " firmas son válidas a largo plazo."));
-        },
-        error -> {
-          busy.set(false);
-          status.set(Status.error(Status.messageOf(error)));
-        });
+        () -> services.validateDocument().validateInDetail(services.files().read(path)),
+        result -> show(path, result, summary(result)),
+        this::fail);
   }
+
+  /**
+   * Amplía a largo plazo (LTA) las firmas del documento validado y muestra la validación del
+   * documento ampliado, que se guarda junto al original con el sufijo {@code -lta}.
+   */
+  public void extend() {
+    Path source = documentPath.get();
+    if (!canExtend.get() || source == null) {
+      return;
+    }
+    busy.set(true);
+    status.set(
+        Status.working("Ampliando las firmas: obteniendo sellos de tiempo y datos de validación…"));
+    executor.run(
+        () -> {
+          PdfDocument extended = services.extendToLongTerm().extend(services.files().read(source));
+          Path target = services.files().extendedPathFor(source);
+          services.files().writeNew(target, extended);
+          return new Extended(
+              target,
+              services
+                  .validateDocument()
+                  .validateInDetail(
+                      PdfDocument.of(String.valueOf(target.getFileName()), extended.content())));
+        },
+        extended -> {
+          show(
+              extended.path(),
+              extended.validation(),
+              Status.success(
+                  "Firmas ampliadas a largo plazo (PAdES-BASELINE-LTA verificado): "
+                      + extended.path().getFileName()));
+          lastSaved.set(extended.path());
+        },
+        this::fail);
+  }
+
+  /**
+   * Guarda el informe de la validación actual.
+   *
+   * @param format formato del informe
+   * @param target archivo elegido por el usuario
+   */
+  public void exportReport(ReportFormat format, Path target) {
+    DocumentValidation current = validation.get();
+    if (current == null || busy.get()) {
+      return;
+    }
+    ValidationReportExporter exporter = exporter(format);
+    busy.set(true);
+    status.set(Status.working("Generando el informe…"));
+    executor.run(
+        () -> {
+          services.files().writeReport(target, exporter.export(current));
+          return target;
+        },
+        saved -> {
+          busy.set(false);
+          lastSaved.set(saved);
+          status.set(Status.success("Informe guardado: " + saved.getFileName()));
+        },
+        this::fail);
+  }
+
+  /**
+   * Nombre sugerido para el informe, a partir del documento validado.
+   *
+   * @param format formato del informe
+   * @return por ejemplo {@code contrato-informe.pdf}
+   */
+  public String suggestedReportName(ReportFormat format) {
+    Path path = documentPath.get();
+    String name = path == null ? "documento" : String.valueOf(path.getFileName());
+    String base =
+        name.toLowerCase(Locale.ROOT).endsWith(".pdf")
+            ? name.substring(0, name.length() - ".pdf".length())
+            : name;
+    return base + "-informe." + format.extension();
+  }
+
+  /** {@return formatos de informe disponibles} */
+  public List<ReportFormat> reportFormats() {
+    return services.reportExporters().stream().map(ValidationReportExporter::format).toList();
+  }
+
+  private ValidationReportExporter exporter(ReportFormat format) {
+    return services.reportExporters().stream()
+        .filter(exporter -> exporter.format() == format)
+        .findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("Formato no disponible: " + format));
+  }
+
+  private void show(Path path, DocumentValidation result, Status message) {
+    documentPath.set(path);
+    validation.set(result);
+    signatures.setAll(result.report().signatures());
+    busy.set(false);
+    status.set(message);
+  }
+
+  private static Status summary(DocumentValidation result) {
+    List<SignatureCheck> checks = result.report().signatures();
+    long valid = checks.stream().filter(SignatureCheck::isValidLongTerm).count();
+    if (checks.isEmpty()) {
+      return Status.info("El documento no tiene firmas.");
+    }
+    if (valid == checks.size()) {
+      return Status.success("Todas las firmas son válidas a largo plazo (" + valid + ").");
+    }
+    return Status.error(valid + " de " + checks.size() + " firmas son válidas a largo plazo.");
+  }
+
+  private void fail(Throwable error) {
+    busy.set(false);
+    status.set(Status.error(Status.messageOf(error)));
+  }
+
+  private record Extended(Path path, DocumentValidation validation) {}
 
   /** {@return firmas del último documento validado} */
   public ObservableList<SignatureCheck> signatures() {
     return signatures;
   }
 
-  /** {@return si hay una validación en curso} */
+  /** {@return validación completa del último documento} */
+  public ObjectProperty<DocumentValidation> validationProperty() {
+    return validation;
+  }
+
+  /** {@return archivo validado} */
+  public ObjectProperty<Path> documentPathProperty() {
+    return documentPath;
+  }
+
+  /** {@return último archivo guardado (informe o documento ampliado)} */
+  public ObjectProperty<Path> lastSavedProperty() {
+    return lastSaved;
+  }
+
+  /** {@return si hay trabajo en curso} */
   public BooleanProperty busyProperty() {
     return busy;
   }
@@ -84,5 +221,10 @@ public final class ValidationViewModel {
   /** {@return mensaje de estado} */
   public ObjectProperty<Status> statusProperty() {
     return status;
+  }
+
+  /** {@return si se pueden ampliar las firmas del documento a largo plazo} */
+  public BooleanBinding canExtendBinding() {
+    return canExtend;
   }
 }
