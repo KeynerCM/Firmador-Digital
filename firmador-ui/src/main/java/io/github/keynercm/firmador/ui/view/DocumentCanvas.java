@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import javafx.animation.PauseTransition;
 import javafx.beans.Observable;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
@@ -24,18 +25,25 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.ScrollEvent;
+import javafx.scene.input.ZoomEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Screen;
+import javafx.util.Duration;
 
 /**
  * Documento completo con desplazamiento continuo y el sello encima.
  *
  * <p>Las páginas se dibujan solo cuando se ven. El sello se arrastra (también de una página a
  * otra), se redimensiona desde la esquina, se coloca con doble clic y se mueve con las flechas.
+ *
+ * <p>Zoom con Ctrl + rueda, pellizcando en el panel táctil o con Ctrl + / Ctrl − / Ctrl 0, siempre
+ * alrededor del punto señalado. El documento se mueve con la rueda o el panel táctil (también de
+ * lado) y arrastrándolo con el ratón fuera del sello.
  */
 final class DocumentCanvas extends ScrollPane {
 
@@ -54,6 +62,8 @@ final class DocumentCanvas extends ScrollPane {
   private final Set<Integer> pendingPages = new HashSet<>();
   private final StampOverlay stamp = new StampOverlay();
   private final DoubleProperty scale = new SimpleDoubleProperty(1.0);
+  // Mientras se hace zoom se estira la imagen ya dibujada; al detenerse se vuelve a dibujar nítida.
+  private final PauseTransition sharpen = new PauseTransition(Duration.millis(220));
   private boolean fitWidthPending = true;
   private int generation;
 
@@ -63,8 +73,9 @@ final class DocumentCanvas extends ScrollPane {
     this.executor = executor;
     getStyleClass().add("document-canvas");
     setContent(canvas);
+    // El arrastre para mover el documento lo maneja installPanning, para no competir con el sello.
     setPannable(false);
-    setFitToWidth(true);
+    setFitToWidth(false);
     canvas.getStyleClass().add("canvas");
     canvas.getChildren().add(stamp);
 
@@ -99,15 +110,50 @@ final class DocumentCanvas extends ScrollPane {
       input.addListener(observable -> renderStamp());
     }
 
+    sharpen.setOnFinished(event -> {
+      renderedPages.clear();
+      renderVisiblePages();
+    });
+    // Ctrl + rueda (y el pellizco de los paneles táctiles de Windows, que llega así): el factor es
+    // proporcional al movimiento, para que el zoom sea suave en vez de saltar un 10 % por evento.
     addEventFilter(
         ScrollEvent.SCROLL,
         event -> {
-          if (event.isControlDown()) {
-            zoomBy(event.getDeltaY() > 0 ? 1.1 : 1 / 1.1);
+          if (event.isControlDown() && event.getDeltaY() != 0) {
+            zoomAt(zoomFactorFor(event.getDeltaY()), event.getSceneX(), event.getSceneY());
             event.consume();
           }
         });
+    // Pellizco como gesto (pantallas y paneles táctiles que JavaFX reconoce como zoom).
+    addEventHandler(
+        ZoomEvent.ZOOM,
+        event -> {
+          zoomAt(event.getZoomFactor(), event.getSceneX(), event.getSceneY());
+          event.consume();
+        });
+    addEventHandler(
+        KeyEvent.KEY_PRESSED,
+        event -> {
+          if (!event.isShortcutDown()) {
+            return;
+          }
+          switch (event.getCode()) {
+            case PLUS, ADD, EQUALS -> zoomBy(1.2);
+            case MINUS, SUBTRACT -> zoomBy(1 / 1.2);
+            case DIGIT0, NUMPAD0 -> fitWidth();
+            default -> {
+              return;
+            }
+          }
+          event.consume();
+        });
+    installPanning();
     installStampInteractions();
+  }
+
+  /** Factor de zoom para un movimiento de rueda o de panel táctil. */
+  static double zoomFactorFor(double deltaY) {
+    return clamp(Math.pow(1.0025, deltaY), 0.5, 2.0);
   }
 
   /** {@return la escala actual (1.0 = tamaño real)} */
@@ -131,8 +177,84 @@ final class DocumentCanvas extends ScrollPane {
    * @param factor factor de zoom
    */
   void zoomBy(double factor) {
+    Point2D center = localToScene(getWidth() / 2, getHeight() / 2);
+    zoomAt(factor, center.getX(), center.getY());
+  }
+
+  /**
+   * Cambia la escala manteniendo fijo el punto del documento que está bajo el puntero.
+   *
+   * @param factor factor de zoom
+   * @param sceneX posición horizontal del puntero en la escena
+   * @param sceneY posición vertical del puntero en la escena
+   */
+  void zoomAt(double factor, double sceneX, double sceneY) {
     fitWidthPending = false;
-    scale.set(clamp(scale.get() * factor, MIN_SCALE, MAX_SCALE));
+    double oldScale = scale.get();
+    double newScale = clamp(oldScale * factor, MIN_SCALE, MAX_SCALE);
+    if (Double.compare(oldScale, newScale) == 0 || pageNodes.isEmpty()) {
+      scale.set(newScale);
+      return;
+    }
+    Point2D local = canvas.sceneToLocal(sceneX, sceneY);
+    double viewX = local.getX() - viewportLeft();
+    double viewY = local.getY() - viewportTop();
+    int page = nearestPage(local.getY());
+    StackPane before = pageNodes.get(page);
+    double pageX = (local.getX() - before.getLayoutX()) / oldScale;
+    double pageY = (local.getY() - before.getLayoutY()) / oldScale;
+
+    scale.set(newScale);
+    layout();
+
+    StackPane after = pageNodes.get(page);
+    scrollTo(
+        after.getLayoutX() + pageX * newScale - viewX,
+        after.getLayoutY() + pageY * newScale - viewY);
+  }
+
+  private int nearestPage(double y) {
+    for (int index = 0; index < pageNodes.size(); index++) {
+      StackPane node = pageNodes.get(index);
+      if (y <= node.getLayoutY() + node.getPrefHeight() + PAGE_GAP / 2) {
+        return index;
+      }
+    }
+    return pageNodes.size() - 1;
+  }
+
+  /** Arrastrar el documento (fuera del sello) lo desplaza, como una mano. */
+  private void installPanning() {
+    double[] start = new double[4];
+    canvas.setOnMousePressed(event -> {
+      if (event.getButton() == MouseButton.PRIMARY || event.getButton() == MouseButton.MIDDLE) {
+        start[0] = event.getSceneX();
+        start[1] = event.getSceneY();
+        start[2] = viewportLeft();
+        start[3] = viewportTop();
+        requestFocus();
+      }
+    });
+    canvas.setOnMouseDragged(event -> {
+      if (event.getButton() == MouseButton.PRIMARY || event.getButton() == MouseButton.MIDDLE) {
+        canvas.setCursor(Cursor.CLOSED_HAND);
+        scrollTo(
+            start[2] - (event.getSceneX() - start[0]), start[3] - (event.getSceneY() - start[1]));
+      }
+    });
+    canvas.setOnMouseReleased(event -> canvas.setCursor(Cursor.DEFAULT));
+  }
+
+  private void scrollTo(double left, double top) {
+    double scrollableX = canvas.getPrefWidth() - getViewportBounds().getWidth();
+    double scrollableY = canvas.getPrefHeight() - getViewportBounds().getHeight();
+    setHvalue(scrollableX <= 0 ? 0 : clamp(left / scrollableX, 0, 1));
+    setVvalue(scrollableY <= 0 ? 0 : clamp(top / scrollableY, 0, 1));
+  }
+
+  private double viewportLeft() {
+    double scrollable = Math.max(0, canvas.getPrefWidth() - getViewportBounds().getWidth());
+    return getHvalue() * scrollable;
   }
 
   /**
@@ -193,7 +315,7 @@ final class DocumentCanvas extends ScrollPane {
 
   private void relayout(boolean scaleChanged) {
     if (scaleChanged) {
-      renderedPages.clear();
+      sharpen.playFromStart();
     }
     double width = getViewportBounds().getWidth();
     double y = PAGE_GAP;
@@ -212,8 +334,9 @@ final class DocumentCanvas extends ScrollPane {
       y += pageHeight + PAGE_GAP;
       widest = Math.max(widest, pageWidth);
     }
-    canvas.setPrefSize(Math.max(width, widest + 2 * PAGE_GAP), y);
-    canvas.setMinHeight(y);
+    double canvasWidth = Math.max(width, widest + 2 * PAGE_GAP);
+    canvas.setPrefSize(canvasWidth, y);
+    canvas.setMinSize(canvasWidth, y);
     positionStamp();
     renderVisiblePages();
   }
@@ -258,9 +381,11 @@ final class DocumentCanvas extends ScrollPane {
       boolean visible =
           node.getLayoutY() + node.getPrefHeight() >= top && node.getLayoutY() <= bottom;
       int page = index + 1;
+      boolean sharp = renderedPages.contains(page) || pageImages.get(index).getImage() != null;
+      boolean zooming = sharpen.getStatus() == javafx.animation.Animation.Status.RUNNING;
       if (visible
           && document != null
-          && !renderedPages.contains(page)
+          && !(zooming ? sharp : renderedPages.contains(page))
           && !pendingPages.contains(page)) {
         renderPage(document, page);
       }
