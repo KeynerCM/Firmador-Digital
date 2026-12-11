@@ -1,8 +1,8 @@
 // Instaladores con jlink y jpackage (plan §10.1).
 //
 // 1. jlinkRuntime: Java recortado con solo los módulos del JDK que usa la aplicación.
-// 2. jpackageImage: carpeta de la aplicación con dos lanzadores: "Firmador" abre la ventana y
-//    "firmador-consola" es la línea de comandos (en Windows, con consola).
+// 2. jpackageImage: carpeta de la aplicación con dos lanzadores: "Firmador" abre la ventana (sin
+//    consola) y "firmador-consola" es la línea de comandos, sin accesos directos.
 // 3. jpackageInstaller: instalador del sistema actual (EXE o MSI en Windows con
 //    -PinstallerType=msi, DMG en macOS y DEB en Linux).
 //
@@ -173,7 +173,10 @@ val jpackageImage by
         .get()
         .asFile
         .writeText(
-          "win-console=true\ndescription=Firmador Digital (linea de comandos)\n",
+          // La línea de comandos no lleva accesos directos: desde el menú Inicio o el escritorio
+          // se abre solo la ventana, sin consola.
+          "win-console=true\nwin-shortcut=false\nwin-menu=false\nlinux-shortcut=false\n" +
+            "description=Firmador Digital (linea de comandos)\n",
           Charsets.UTF_8,
         )
     }
