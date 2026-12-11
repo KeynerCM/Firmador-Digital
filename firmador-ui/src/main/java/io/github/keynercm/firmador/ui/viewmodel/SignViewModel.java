@@ -44,6 +44,21 @@ public final class SignViewModel {
   /** Margen predeterminado del sello respecto del borde de la página, en puntos. */
   static final double DEFAULT_MARGIN = 36;
 
+  /** Ancho mínimo del sello, en puntos, para que siga siendo legible. */
+  public static final double MIN_STAMP_WIDTH = 60;
+
+  /** Posiciones rápidas del sello en la página. */
+  public enum StampCorner {
+    /** Abajo a la derecha, donde suelen ir las firmas. */
+    BOTTOM_RIGHT,
+    /** Abajo a la izquierda. */
+    BOTTOM_LEFT,
+    /** Arriba a la derecha. */
+    TOP_RIGHT,
+    /** Centrado en la página. */
+    CENTER
+  }
+
   private final UiServices services;
   private final UiExecutor executor;
 
@@ -188,6 +203,80 @@ public final class SignViewModel {
     double maxY = Math.max(0, page.height() - stampHeight());
     stampX.set(clamp(x, 0, maxX));
     stampY.set(clamp(y, 0, maxY));
+  }
+
+  /**
+   * Mueve el sello a otra página y posición, sin dejar que se salga de ella.
+   *
+   * @param page número de página, desde 1
+   * @param x distancia al borde izquierdo, en puntos
+   * @param y distancia al borde superior, en puntos
+   */
+  public void moveStampTo(int page, double x, double y) {
+    if (page >= 1 && page <= pages.size()) {
+      stampPage.set(page);
+      moveStamp(x, y);
+    }
+  }
+
+  /**
+   * Centra el sello en un punto de una página, por ejemplo donde el usuario hizo doble clic.
+   *
+   * @param page número de página, desde 1
+   * @param centerX centro horizontal deseado, en puntos
+   * @param centerY centro vertical deseado, en puntos
+   */
+  public void placeStampCenteredAt(int page, double centerX, double centerY) {
+    moveStampTo(page, centerX - stampWidth.get() / 2, centerY - stampHeight() / 2);
+  }
+
+  /**
+   * Coloca el sello en una posición rápida de su página actual.
+   *
+   * @param corner posición
+   */
+  public void placeStamp(StampCorner corner) {
+    PageSize page = pageSize(stampPage.get());
+    if (page == null) {
+      return;
+    }
+    double right = page.width() - stampWidth.get() - DEFAULT_MARGIN;
+    double bottom = page.height() - stampHeight() - DEFAULT_MARGIN;
+    switch (corner) {
+      case BOTTOM_RIGHT -> moveStamp(right, bottom);
+      case BOTTOM_LEFT -> moveStamp(DEFAULT_MARGIN, bottom);
+      case TOP_RIGHT -> moveStamp(right, DEFAULT_MARGIN);
+      case CENTER ->
+          moveStamp((page.width() - stampWidth.get()) / 2, (page.height() - stampHeight()) / 2);
+    }
+  }
+
+  /**
+   * Cambia el ancho del sello (el alto sigue la proporción de la plantilla), sin que se salga de la
+   * página ni quede ilegible.
+   *
+   * @param width ancho deseado, en puntos
+   */
+  public void resizeStamp(double width) {
+    PageSize page = pageSize(stampPage.get());
+    double max =
+        page == null
+            ? StampTemplate.MAX_SIZE
+            : Math.min(
+                Math.min(StampTemplate.MAX_SIZE, page.width()),
+                page.height() * template.get().aspectRatio());
+    stampWidth.set(clamp(width, MIN_STAMP_WIDTH, Math.max(MIN_STAMP_WIDTH, max)));
+    moveStamp(stampX.get(), stampY.get());
+  }
+
+  /** Cierra el documento para empezar de nuevo, conservando el certificado y la plantilla. */
+  public void closeDocument() {
+    documentPath.set(null);
+    document.set(null);
+    pages.clear();
+    currentPage.set(1);
+    lastSigned.set(null);
+    status.set(Status.idle());
   }
 
   /**
