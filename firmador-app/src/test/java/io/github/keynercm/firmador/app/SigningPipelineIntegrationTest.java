@@ -43,7 +43,8 @@ class SigningPipelineIntegrationTest {
             .sign(SignatureRequest.of(unsigned, pki.signingKey()), pki.token());
 
     assertThat(
-            new ValidateDocumentUseCase(new DssSignatureValidator(pki.trustServices()))
+            new ValidateDocumentUseCase(
+                    new DssSignatureValidator(pki.trustServices()), java.time.Clock.systemUTC())
                 .validate(once)
                 .signatures())
         .singleElement()

@@ -157,7 +157,7 @@ final class FakeUi {
             },
             CLOCK),
         new ListSigningKeysUseCase(CLOCK),
-        new ValidateDocumentUseCase(validator),
+        new ValidateDocumentUseCase(validator, CLOCK),
         preview,
         (stamp, values) -> {
           renderedValues.add(values);

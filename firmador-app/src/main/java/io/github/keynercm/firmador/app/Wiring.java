@@ -36,7 +36,7 @@ record Wiring(
         new SignDocumentUseCase(
             new DssPadesSigner(services), validator, new Java2dStampRenderer(), clock),
         new ListSigningKeysUseCase(clock),
-        new ValidateDocumentUseCase(validator),
+        new ValidateDocumentUseCase(validator, clock),
         clock);
   }
 
