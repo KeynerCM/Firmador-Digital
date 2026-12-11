@@ -97,4 +97,31 @@ class RelativeStampPositionTest {
     assertThatThrownBy(() -> new RelativeStampPosition(1, false, 0, 0, 0))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void anchoredPositionsKeepTheMarginOnLetterPages() {
+    StampPlacement bottomRight =
+        RelativeStampPosition.anchored(RelativeStampPosition.Anchor.BOTTOM_RIGHT, 1, true, 200, 50)
+            .placementIn(List.of(LETTER), template());
+    StampPlacement topLeft =
+        RelativeStampPosition.anchored(RelativeStampPosition.Anchor.TOP_LEFT, 1, false, 200, 50)
+            .placementIn(List.of(LETTER), template());
+    StampPlacement center =
+        RelativeStampPosition.anchored(RelativeStampPosition.Anchor.CENTER, 1, false, 200, 50)
+            .placementIn(List.of(LETTER), template());
+
+    assertThat(bottomRight.x()).isCloseTo(612 - 200 - 36, within(1e-9));
+    assertThat(bottomRight.y()).isCloseTo(792 - 50 - 36, within(1e-9));
+    assertThat(topLeft.x()).isCloseTo(36, within(1e-9));
+    assertThat(topLeft.y()).isCloseTo(36, within(1e-9));
+    assertThat(center.x()).isCloseTo(206, within(1e-9));
+  }
+
+  @Test
+  void anchoredPositionsHugTheEdgeWhenThereIsNoRoomForTheMargin() {
+    RelativeStampPosition wide =
+        RelativeStampPosition.anchored(RelativeStampPosition.Anchor.BOTTOM_LEFT, 1, false, 580, 50);
+
+    assertThat(wide.xRatio()).isZero();
+  }
 }

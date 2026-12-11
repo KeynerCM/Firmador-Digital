@@ -6,6 +6,7 @@ import io.github.keynercm.firmador.application.BatchSettings;
 import io.github.keynercm.firmador.application.SignBatchUseCase;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.RelativeStampPosition;
+import io.github.keynercm.firmador.domain.RelativeStampPosition.Anchor;
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.StampTemplate;
@@ -37,47 +38,27 @@ import picocli.CommandLine.Spec;
     })
 final class BatchCommand implements Callable<Integer> {
 
-  /** Margen del sello respecto del borde, en puntos, para las posiciones predefinidas. */
-  static final double MARGIN = 36;
-
-  /** Página de referencia (carta) para convertir el margen en una posición relativa. */
-  private static final double REFERENCE_WIDTH = 612;
-
-  private static final double REFERENCE_HEIGHT = 792;
-
   /** Formas aceptadas de pedir la última página. */
   private static final Set<String> LAST_PAGE =
       Set.of("ultima", "última", "Ultima", "Última", "ULTIMA", "ÚLTIMA");
 
-  /** Ubicación en un eje: junto al borde inicial, al centro o junto al borde final. */
-  enum Edge {
-    /** Izquierda o arriba. */
-    START,
-    /** Centro. */
-    MIDDLE,
-    /** Derecha o abajo. */
-    END
-  }
-
   /** Posiciones predefinidas del sello. */
   enum Corner {
     /** Abajo a la derecha. */
-    ABAJO_DERECHA(Edge.END, Edge.END),
+    ABAJO_DERECHA(Anchor.BOTTOM_RIGHT),
     /** Abajo a la izquierda. */
-    ABAJO_IZQUIERDA(Edge.START, Edge.END),
+    ABAJO_IZQUIERDA(Anchor.BOTTOM_LEFT),
     /** Arriba a la derecha. */
-    ARRIBA_DERECHA(Edge.END, Edge.START),
+    ARRIBA_DERECHA(Anchor.TOP_RIGHT),
     /** Arriba a la izquierda. */
-    ARRIBA_IZQUIERDA(Edge.START, Edge.START),
+    ARRIBA_IZQUIERDA(Anchor.TOP_LEFT),
     /** Centrado. */
-    CENTRO(Edge.MIDDLE, Edge.MIDDLE);
+    CENTRO(Anchor.CENTER);
 
-    private final Edge x;
-    private final Edge y;
+    private final Anchor anchor;
 
-    Corner(Edge x, Edge y) {
-      this.x = x;
-      this.y = y;
+    Corner(Anchor anchor) {
+      this.anchor = anchor;
     }
   }
 
@@ -228,21 +209,7 @@ final class BatchCommand implements Callable<Integer> {
       fromEnd = false;
     }
     double height = stampTemplate.map(t -> stampWidth / t.aspectRatio()).orElse(stampWidth / 3);
-    return new RelativeStampPosition(
-        pageNumber,
-        fromEnd,
-        ratio(corner.x, REFERENCE_WIDTH - stampWidth),
-        ratio(corner.y, REFERENCE_HEIGHT - height),
-        stampWidth);
-  }
-
-  /** Lleva una ubicación a una proporción que deja el margen en una hoja carta. */
-  static double ratio(Edge edge, double free) {
-    if (edge == Edge.MIDDLE) {
-      return 0.5;
-    }
-    double margin = free <= 2 * MARGIN ? 0 : MARGIN / free;
-    return edge == Edge.START ? margin : 1 - margin;
+    return RelativeStampPosition.anchored(corner.anchor, pageNumber, fromEnd, stampWidth, height);
   }
 
   static List<Path> expand(List<Path> inputs) throws IOException {

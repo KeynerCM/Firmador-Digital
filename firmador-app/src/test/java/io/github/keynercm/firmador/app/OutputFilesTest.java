@@ -2,7 +2,6 @@ package io.github.keynercm.firmador.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.within;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -76,16 +75,5 @@ class OutputFilesTest {
 
     assertThat(BatchCommand.expand(java.util.List.of(dir)))
         .containsExactly(dir.resolve("a.PDF"), dir.resolve("b.pdf"));
-  }
-
-  @Test
-  void presetPositionsKeepAMarginOnLetterPages() {
-    double free = 612 - 200;
-
-    assertThat(BatchCommand.ratio(BatchCommand.Edge.END, free) * free).isCloseTo(376, within(1e-9));
-    assertThat(BatchCommand.ratio(BatchCommand.Edge.START, free) * free)
-        .isCloseTo(36, within(1e-9));
-    assertThat(BatchCommand.ratio(BatchCommand.Edge.MIDDLE, free)).isEqualTo(0.5);
-    assertThat(BatchCommand.ratio(BatchCommand.Edge.END, 50)).isEqualTo(1);
   }
 }

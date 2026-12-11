@@ -30,6 +30,69 @@ public record RelativeStampPosition(
     }
   }
 
+  /** Margen de las posiciones predefinidas respecto del borde, en puntos. */
+  public static final double MARGIN = 36;
+
+  /** Posiciones predefinidas del sello. */
+  public enum Anchor {
+    /** Abajo a la derecha, donde suelen ir las firmas. */
+    BOTTOM_RIGHT(Edge.END, Edge.END),
+    /** Abajo a la izquierda. */
+    BOTTOM_LEFT(Edge.START, Edge.END),
+    /** Arriba a la derecha. */
+    TOP_RIGHT(Edge.END, Edge.START),
+    /** Arriba a la izquierda. */
+    TOP_LEFT(Edge.START, Edge.START),
+    /** Centrado en la página. */
+    CENTER(Edge.MIDDLE, Edge.MIDDLE);
+
+    private final Edge horizontal;
+    private final Edge vertical;
+
+    Anchor(Edge horizontal, Edge vertical) {
+      this.horizontal = horizontal;
+      this.vertical = vertical;
+    }
+  }
+
+  private enum Edge {
+    START,
+    MIDDLE,
+    END
+  }
+
+  /** Página de referencia (carta) con la que se convierte el margen en proporción. */
+  private static final PageSize REFERENCE = new PageSize(612, 792);
+
+  /**
+   * Posición predefinida con un margen de {@value #MARGIN} puntos en una hoja carta.
+   *
+   * @param anchor posición en la página
+   * @param page número de página, desde 1
+   * @param fromEnd si la página se cuenta desde el final
+   * @param width ancho del sello en puntos
+   * @param height alto del sello en puntos
+   * @return la posición relativa
+   */
+  public static RelativeStampPosition anchored(
+      Anchor anchor, int page, boolean fromEnd, double width, double height) {
+    Objects.requireNonNull(anchor, "anchor");
+    return new RelativeStampPosition(
+        page,
+        fromEnd,
+        edgeRatio(anchor.horizontal, REFERENCE.width() - width),
+        edgeRatio(anchor.vertical, REFERENCE.height() - height),
+        width);
+  }
+
+  private static double edgeRatio(Edge edge, double free) {
+    if (edge == Edge.MIDDLE) {
+      return 0.5;
+    }
+    double margin = free <= 2 * MARGIN ? 0 : MARGIN / free;
+    return edge == Edge.START ? margin : 1 - margin;
+  }
+
   /**
    * Toma la posición de un sello ya ubicado en una página, para repetirla en otros documentos.
    *
