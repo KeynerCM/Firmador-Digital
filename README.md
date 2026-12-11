@@ -88,6 +88,7 @@ Sin argumentos se abre la ventana, con tres secciones:
 
 - **Firmar:** arrastre un PDF, lea la tarjeta, arrastre el sello a donde quiera (o use las posiciones rápidas) y pulse **Firmar documento**.
 - **Lote:** arrastre varios PDF, elija la esquina y la página del sello y fírmelos todos. Cada fila muestra si se firmó o por qué no; el lote se detiene si la tarjeta falla, para no bloquear el PIN.
+- **Plantillas:** cree y edite sus sellos visualmente: textos con `{nombre}`, `{cedula}`, `{cargo}` y las demás variables, el logo o la firma escaneada y líneas de color. Se guardan en su equipo y se pueden exportar para compartirlas.
 - **Validar:** muestra cada firma con su detalle y permite exportar el informe en PDF o JSON. Si alguna firma no tiene validez a largo plazo, ofrece **ampliarla** y guarda una copia `-lta`.
 
 El diseño está documentado en [docs/diseno-ux.md](docs/diseno-ux.md).

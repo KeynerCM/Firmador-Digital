@@ -6,6 +6,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- Editor visual de plantillas (RF-03), en la nueva sección **Plantillas**: crear, editar, duplicar, borrar, importar y exportar plantillas de sello. Los elementos (textos con variables, imágenes y líneas) se eligen, arrastran y redimensionan sobre una vista previa grande. "Usar para firmar" envía la plantilla a Firmar y Lote.
+- Las plantillas del usuario se guardan en su carpeta de datos (`%APPDATA%\Firmador Digital\plantillas` en Windows).
+
 ## [0.5.0] - 2026-12-11
 
 Fase 5 (validador detallado con informe, ampliación a LTA y firma por lotes), validada con la tarjeta real en GAUDI, y primer paso de la fase 6: instaladores para Windows, macOS y Linux, con el de Windows probado por el autor.
