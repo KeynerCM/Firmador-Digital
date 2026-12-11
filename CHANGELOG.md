@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+Fase 4: interfaz gráfica JavaFX con documento continuo, sello arrastrable entre hojas y panel guiado, validada con la tarjeta real en GAUDI.
+
 ### Added
 
 - Interfaz gráfica JavaFX 25 (fase 4): `firmador` sin argumentos abre la ventana; con argumentos sigue la línea de comandos.
@@ -89,7 +93,8 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...dev
+[0.4.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KeynerCM/Firmador-Digital/releases/tag/v0.1.0
