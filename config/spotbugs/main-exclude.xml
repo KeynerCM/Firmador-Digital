@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Exclusiones de SpotBugs para el código de producción. Cada una está acotada a clases concretas
+  y justificada; cualquier exclusión nueva se revisa en el PR.
+-->
+<FindBugsFilter>
+  <!--
+    MVVM con JavaFX: los ViewModels publican sus propiedades observables para que las vistas se
+    enlacen a ellas (también en ambos sentidos). Exponerlas es el diseño, no una fuga de estado.
+  -->
+  <Match>
+    <Package name="io.github.keynercm.firmador.ui.viewmodel"/>
+    <Bug pattern="EI_EXPOSE_REP"/>
+  </Match>
+  <!--
+    UiServices transporta los casos de uso y servicios que inyecta la raíz de composición; guardar
+    y entregar esas referencias es su único propósito.
+  -->
+  <Match>
+    <Class name="io.github.keynercm.firmador.ui.UiServices"/>
+    <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+  </Match>
+</FindBugsFilter>
