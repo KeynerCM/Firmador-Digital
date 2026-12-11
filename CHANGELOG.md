@@ -14,6 +14,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Firma por lotes (RF-07) con posición relativa del sello (esquina y primera o última página), avance por documento y cancelación: sección Lote y comando `lote`.
 - Advertencia visible cuando un documento tuvo cambios sospechosos después de una firma.
 - ADR 0008, guía de aceptación de la fase 5 y amenazas T21 a T25.
+- Instaladores con jpackage (fase 6): EXE y MSI por usuario en Windows, DMG en macOS y DEB en Linux, con Java incluido, ícono propio y los lanzadores `Firmador` (ventana) y `firmador-consola` (línea de comandos). Tareas `jlinkRuntime`, `jpackageImage` y `jpackageInstaller` (ADR 0009).
+- Workflow `release.yml`: construye los instaladores y, con cada etiqueta, publica el release con SHA-256, SBOM y atestación de procedencia.
+- Ícono de la aplicación en la ventana y la barra de tareas.
 
 ### Security
 

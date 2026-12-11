@@ -84,6 +84,14 @@ Se usa [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), c
 
 ## Releases
 
+Los instaladores los construye el workflow `release.yml` (ADR 0009). Al crear la etiqueta `vX.Y.Z` en `main`, publica el release con los instaladores de Windows, macOS y Linux, sus SHA-256, el SBOM y la atestación de procedencia. Para probar el empaquetado en local:
+
+```bash
+./gradlew :firmador-app:jpackageImage   # build/jpackage/image/Firmador
+```
+
+Si cambia el logo, regenera los íconos con `java tools/icon/GenerateIcons.java`.
+
 1. PR de `dev` a `main` con el título `release: vX.Y.Z` y la sección del CHANGELOG movida de `Unreleased` a la nueva versión.
 2. Al integrarse, se etiqueta `vX.Y.Z` en `main`; el workflow de release genera los instaladores, el SBOM y las atestaciones de procedencia.
 

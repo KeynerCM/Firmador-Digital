@@ -10,3 +10,5 @@ gradlew text eol=lf
 *.cer binary
 *.crt binary
 *.ttf binary
+*.ico binary
+*.icns binary

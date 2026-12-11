@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Application;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 
 /**
@@ -50,6 +51,16 @@ public final class FirmadorFxApp extends Application {
                     FirmadorFxApp.class.getResource("/io/github/keynercm/firmador/ui/firmador.css"))
                 .toExternalForm());
     stage.setTitle("Firmador Digital");
+    for (int size : new int[] {16, 32, 64, 256}) {
+      stage
+          .getIcons()
+          .add(
+              new Image(
+                  Objects.requireNonNull(
+                          FirmadorFxApp.class.getResource(
+                              "/io/github/keynercm/firmador/ui/icono-" + size + ".png"))
+                      .toExternalForm()));
+    }
     stage.setMinWidth(980);
     stage.setMinHeight(640);
     stage.setScene(scene);
