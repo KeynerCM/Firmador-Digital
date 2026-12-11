@@ -1,6 +1,7 @@
 plugins {
   id("firmador.javafx-conventions")
   application
+  id("firmador.packaging-conventions")
 }
 
 description = "Punto de entrada y raíz de composición: conecta adaptadores con casos de uso."

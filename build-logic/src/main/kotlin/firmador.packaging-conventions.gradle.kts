@@ -1,0 +1,264 @@
+// Instaladores con jlink y jpackage (plan §10.1).
+//
+// 1. jlinkRuntime: Java recortado con solo los módulos del JDK que usa la aplicación.
+// 2. jpackageImage: carpeta de la aplicación con dos lanzadores: "Firmador" abre la ventana y
+//    "firmador-consola" es la línea de comandos (en Windows, con consola).
+// 3. jpackageInstaller: instalador del sistema actual (MSI en Windows, DMG en macOS, DEB en Linux).
+//
+// DSS se publica como módulos automáticos, que jlink no puede enlazar. Por eso el runtime solo
+// lleva módulos del JDK y los JAR de la aplicación van aparte, en el module path, igual que en el
+// script de installDist.
+
+plugins { application }
+
+val isWindows = System.getProperty("os.name").lowercase().contains("win")
+val isMac = System.getProperty("os.name").lowercase().contains("mac")
+
+/** Módulos del JDK: los que piden los JAR y los que se cargan por nombre (PKCS#11, MSCAPI). */
+val runtimeModules =
+  listOf(
+    "java.base",
+    "java.compiler",
+    "java.desktop",
+    "java.logging",
+    "java.naming",
+    "java.net.http",
+    "java.security.jgss",
+    "java.sql",
+    "java.sql.rowset",
+    "java.xml",
+    "jdk.charsets",
+    "jdk.crypto.cryptoki",
+    "jdk.jfr",
+    "jdk.localedata",
+    "jdk.net",
+    "jdk.unsupported",
+  ) + if (isWindows) listOf("jdk.crypto.mscapi") else emptyList()
+
+val appName = "Firmador"
+val vendorName = "KeynerCM"
+val appDescription = "Firma y validación de PDF con la firma digital de Costa Rica"
+val aboutUrl = "https://github.com/KeynerCM/Firmador-Digital"
+
+/** Identificador fijo para que cada versión nueva reemplace a la anterior en Windows. */
+val windowsUpgradeUuid = "9b1e0e35-bc9b-4aef-bbaa-092ade7852f4"
+
+// jpackage exige una versión numérica: 0.5.0-SNAPSHOT se empaqueta como 0.5.0.
+val packageVersion = provider { project.version.toString().substringBefore("-") }
+val packaging = layout.buildDirectory.dir("jpackage")
+val iconFile =
+  layout.projectDirectory.file(
+    when {
+      isWindows -> "src/packaging/windows/Firmador.ico"
+      isMac -> "src/packaging/macos/Firmador.icns"
+      else -> "src/packaging/linux/Firmador.png"
+    }
+  )
+val licenseFile = rootProject.layout.projectDirectory.file("LICENSE")
+val applicationMainClass = the<JavaApplication>().mainClass
+
+val toolchainHome =
+  the<JavaToolchainService>()
+    .launcherFor { languageVersion = the<JavaPluginExtension>().toolchain.languageVersion }
+    .map { it.metadata.installationPath }
+
+fun tool(name: String): Provider<String> =
+  toolchainHome.map { it.file("bin/$name${if (isWindows) ".exe" else ""}").asFile.absolutePath }
+
+val jlinkRuntime by
+  tasks.registering(Exec::class) {
+    group = "distribution"
+    description = "Crea el runtime de Java recortado para el instalador."
+    val output = packaging.map { it.dir("runtime") }
+    val modules = runtimeModules.joinToString(",")
+    inputs.property("modules", modules)
+    outputs.dir(output)
+    executable(tool("jlink").get())
+    argumentProviders.add(
+      CommandLineArgumentProvider {
+        listOf(
+          "--add-modules",
+          modules,
+          "--strip-debug",
+          "--no-header-files",
+          "--no-man-pages",
+          "--include-locales=es,en",
+          "--output",
+          output.get().asFile.absolutePath,
+        )
+      }
+    )
+    doFirst { PackagingFiles.deleteOutput(output.get().asFile) }
+  }
+
+val jpackageInput by
+  tasks.registering(Sync::class) {
+    description = "Reúne los JAR de la aplicación para jpackage."
+    from(tasks.named("jar"))
+    from(configurations.named("runtimeClasspath"))
+    into(packaging.map { it.dir("input") })
+  }
+
+val jpackageImage by
+  tasks.registering(Exec::class) {
+    group = "distribution"
+    description = "Crea la carpeta de la aplicación con su ejecutable (sin instalador)."
+    dependsOn(jlinkRuntime, jpackageInput)
+    val runtime = packaging.map { it.dir("runtime") }
+    val input = packaging.map { it.dir("input") }
+    val output = packaging.map { it.dir("image") }
+    val consoleLauncher = packaging.map { it.file("firmador-consola.properties") }
+    val mainJar = tasks.named<Jar>("jar").flatMap { it.archiveFileName }
+    val mainClass = applicationMainClass
+    val version = packageVersion
+    val icon = iconFile
+    val name = appName
+    val vendor = vendorName
+    val summary = appDescription
+    val mac = isMac
+    inputs.dir(runtime)
+    inputs.dir(input)
+    inputs.file(iconFile)
+    inputs.property("version", packageVersion)
+    outputs.dir(output)
+    executable(tool("jpackage").get())
+    argumentProviders.add(
+      CommandLineArgumentProvider {
+        listOf(
+          "--type",
+          "app-image",
+          "--name",
+          name,
+          "--app-version",
+          version.get(),
+          "--vendor",
+          vendor,
+          "--description",
+          summary,
+          "--copyright",
+          "Copyright 2026 KeynerCM. Licencia Apache 2.0.",
+          "--icon",
+          icon.asFile.absolutePath,
+          "--input",
+          input.get().asFile.absolutePath,
+          "--main-jar",
+          mainJar.get(),
+          "--main-class",
+          mainClass.get(),
+          "--runtime-image",
+          runtime.get().asFile.absolutePath,
+          // Los JAR van en el module path; el lanzador los resuelve desde su propia carpeta.
+          "--java-options",
+          "--module-path=\$APPDIR",
+          "--java-options",
+          "--add-modules=ALL-MODULE-PATH,jdk.net,java.naming",
+          "--java-options",
+          "--enable-native-access=javafx.graphics",
+          "--add-launcher",
+          "firmador-consola=${consoleLauncher.get().asFile.absolutePath}",
+          "--dest",
+          output.get().asFile.absolutePath,
+        ) + if (mac) listOf("--mac-package-identifier", "io.github.keynercm.firmador") else emptyList()
+      }
+    )
+    doFirst {
+      PackagingFiles.deleteOutput(output.get().asFile)
+      consoleLauncher
+        .get()
+        .asFile
+        .writeText(
+          "win-console=true\ndescription=Firmador Digital (linea de comandos)\n",
+          Charsets.UTF_8,
+        )
+    }
+  }
+
+val jpackageInstaller by
+  tasks.registering(Exec::class) {
+    group = "distribution"
+    description =
+      "Crea el instalador del sistema actual (MSI, DMG o DEB). En Windows necesita WiX Toolset."
+    dependsOn(jpackageImage)
+    val image = packaging.map { it.dir("image") }
+    val output = packaging.map { it.dir("installer") }
+    val type =
+      providers
+        .gradleProperty("installerType")
+        .orElse(
+          when {
+            isWindows -> "msi"
+            isMac -> "dmg"
+            else -> "deb"
+          }
+        )
+    val version = packageVersion
+    val name = appName
+    val vendor = vendorName
+    val summary = appDescription
+    val license = licenseFile
+    val url = aboutUrl
+    val upgradeUuid = windowsUpgradeUuid
+    val windows = isWindows
+    val mac = isMac
+    inputs.dir(image)
+    inputs.file(licenseFile)
+    inputs.property("type", type)
+    outputs.dir(output)
+    executable(tool("jpackage").get())
+    argumentProviders.add(
+      CommandLineArgumentProvider {
+        val common =
+          listOf(
+            "--type",
+            type.get(),
+            "--name",
+            name,
+            "--app-version",
+            version.get(),
+            "--vendor",
+            vendor,
+            "--description",
+            summary,
+            "--copyright",
+            "Copyright 2026 KeynerCM. Licencia Apache 2.0.",
+            "--app-image",
+            image.get().dir(if (mac) "$name.app" else name).asFile.absolutePath,
+            "--license-file",
+            license.asFile.absolutePath,
+            "--about-url",
+            url,
+            "--dest",
+            output.get().asFile.absolutePath,
+          )
+        val platform =
+          when {
+            windows ->
+              listOf(
+                // Instalación por usuario: no pide permisos de administrador.
+                "--win-per-user-install",
+                "--win-dir-chooser",
+                "--win-menu",
+                "--win-menu-group",
+                "Firmador Digital",
+                "--win-shortcut",
+                "--win-shortcut-prompt",
+                "--win-upgrade-uuid",
+                upgradeUuid,
+              )
+            mac -> listOf("--mac-package-name", "Firmador Digital")
+            else ->
+              listOf(
+                "--linux-package-name",
+                "firmador-digital",
+                "--linux-shortcut",
+                "--linux-menu-group",
+                "Office",
+                "--linux-app-category",
+                "office",
+              )
+          }
+        common + platform
+      }
+    )
+    doFirst { PackagingFiles.deleteOutput(output.get().asFile) }
+  }
