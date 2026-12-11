@@ -61,6 +61,12 @@ public final class FirmadorCli {
       if (type == ValidateCommand.class) {
         return type.cast(new ValidateCommand(wiring));
       }
+      if (type == ExtendCommand.class) {
+        return type.cast(new ExtendCommand(wiring));
+      }
+      if (type == BatchCommand.class) {
+        return type.cast(new BatchCommand(wiring));
+      }
       return fallback.create(type);
     }
   }

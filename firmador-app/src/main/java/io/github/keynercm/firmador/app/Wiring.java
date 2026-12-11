@@ -1,21 +1,28 @@
 package io.github.keynercm.firmador.app;
 
+import io.github.keynercm.firmador.adapter.dss.DssPadesExtender;
 import io.github.keynercm.firmador.adapter.dss.DssPadesSigner;
 import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
 import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
+import io.github.keynercm.firmador.adapter.infra.JsonValidationReportExporter;
 import io.github.keynercm.firmador.adapter.pdfbox.Java2dStampRenderer;
 import io.github.keynercm.firmador.adapter.pdfbox.PdfBoxPreview;
+import io.github.keynercm.firmador.adapter.pdfbox.PdfValidationReportExporter;
 import io.github.keynercm.firmador.adapter.token.DssSignatureToken;
+import io.github.keynercm.firmador.application.ExtendToLongTermUseCase;
 import io.github.keynercm.firmador.application.ListSigningKeysUseCase;
+import io.github.keynercm.firmador.application.SignBatchUseCase;
 import io.github.keynercm.firmador.application.SignDocumentUseCase;
 import io.github.keynercm.firmador.application.ValidateDocumentUseCase;
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
+import io.github.keynercm.firmador.domain.ValidationReportExporter;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.io.Console;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -25,19 +32,48 @@ record Wiring(
     SignDocumentUseCase signDocument,
     ListSigningKeysUseCase listSigningKeys,
     ValidateDocumentUseCase validateDocument,
+    ExtendToLongTermUseCase extendToLongTerm,
+    SignBatchUseCase signBatch,
+    List<ValidationReportExporter> reportExporters,
     Clock clock) {
+
+  /** Copia la lista de exportadores. */
+  Wiring {
+    reportExporters = List.copyOf(reportExporters);
+  }
 
   static Wiring production() {
     DssTrustServices services = DssTrustServices.costaRica();
     DssSignatureValidator validator = new DssSignatureValidator(services);
-    // La zona horaria del sistema es la que se muestra en {fecha} del sello.
+    // La zona horaria del sistema es la que se muestra en {fecha} del sello y en los informes.
     Clock clock = Clock.system(ZoneId.systemDefault());
-    return new Wiring(
+    String generator = "Firmador Digital " + VersionProvider.version();
+    SignDocumentUseCase signDocument =
         new SignDocumentUseCase(
-            new DssPadesSigner(services), validator, new Java2dStampRenderer(), clock),
+            new DssPadesSigner(services), validator, new Java2dStampRenderer(), clock);
+    return new Wiring(
+        signDocument,
         new ListSigningKeysUseCase(clock),
         new ValidateDocumentUseCase(validator, clock),
+        new ExtendToLongTermUseCase(new DssPadesExtender(services), validator),
+        new SignBatchUseCase(signDocument, new PdfBoxPreview()),
+        List.of(
+            new PdfValidationReportExporter(clock.getZone(), generator),
+            new JsonValidationReportExporter(generator)),
         clock);
+  }
+
+  /**
+   * Exportador de informes para un formato.
+   *
+   * @param format formato pedido
+   * @return el exportador
+   */
+  ValidationReportExporter exporter(ValidationReportExporter.ReportFormat format) {
+    return reportExporters.stream()
+        .filter(exporter -> exporter.format() == format)
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("Sin exportador para " + format));
   }
 
   /**
