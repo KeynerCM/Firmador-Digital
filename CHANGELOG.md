@@ -22,6 +22,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Fixed
 
 - El instalador creaba accesos directos también para `firmador-consola`, y al abrirlo salía una consola.
+- Un instalador de prueba con la misma versión que el ya instalado no hacía nada (Windows Installer, error 1638). Ahora cada compilación de prueba tiene una versión propia y creciente.
 - El zoom con el panel táctil saltaba un 10 % por evento: ahora es proporcional al gesto y se centra en el puntero. También hay zoom con pellizco y con Ctrl +, Ctrl − y Ctrl 0.
 - Al acercar no se podía mover el documento hacia los lados; ahora se desplaza con la rueda, el panel táctil, la barra o arrastrando la hoja.
 
