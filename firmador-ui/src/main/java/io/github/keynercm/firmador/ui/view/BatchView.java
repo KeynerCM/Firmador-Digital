@@ -322,12 +322,40 @@ final class BatchView extends StackPane {
   private Node detailsStep() {
     TextField reason = field("Motivo (opcional)", sign.reasonProperty());
     TextField location = field("Lugar (opcional)", sign.locationProperty());
+
+    Label saveTitle = new Label("Guardar los firmados en");
+    saveTitle.getStyleClass().add("muted");
+    Label folder = new Label();
+    folder.getStyleClass().add("strong");
+    folder.setWrapText(true);
+    folder
+        .textProperty()
+        .bind(
+            model
+                .destinationProperty()
+                .map(path -> String.valueOf(path.toAbsolutePath()))
+                .orElse("La misma carpeta de cada original"));
+    Button chooseFolder =
+        new Button("Elegir carpeta…", Icons.icon(Icons.FOLDER, 16, "icon-primary"));
+    chooseFolder.setOnAction(event ->
+        SaveDialogs.chooseFolder(
+                getScene().getWindow(),
+                "Carpeta para los documentos firmados",
+                model.destinationProperty().get())
+            .ifPresent(model.destinationProperty()::set));
+    Button beside = new Button("Junto a cada original");
+    beside.getStyleClass().add("link-button");
+    beside.setOnAction(event -> model.destinationProperty().set(null));
+    beside.visibleProperty().bind(model.destinationProperty().isNotNull());
+    beside.managedProperty().bind(beside.visibleProperty());
+
     return new StepCard(
         3,
-        "Detalles de las firmas",
+        "Detalles y destino",
         sign.reasonProperty().isNotEmpty().or(sign.locationProperty().isNotEmpty()),
         reason,
-        location);
+        location,
+        new VBox(4, saveTitle, folder, new HBox(6, chooseFolder, beside)));
   }
 
   private ToggleButton anchorButton(

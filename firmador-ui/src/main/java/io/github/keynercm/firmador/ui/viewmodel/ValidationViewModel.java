@@ -80,8 +80,34 @@ public final class ValidationViewModel {
    * documento ampliado, que se guarda junto al original con el sufijo {@code -lta}.
    */
   public void extend() {
+    extend(null);
+  }
+
+  /**
+   * Ruta sugerida para el documento ampliado: junto al original, con el sufijo {@code -lta}.
+   *
+   * @return la ruta sugerida, o {@code null} si no hay documento
+   */
+  public Path suggestedExtendedPath() {
+    Path source = documentPath.get();
+    return source == null ? null : services.files().extendedPathFor(source);
+  }
+
+  /**
+   * Amplía las firmas y guarda el resultado donde eligió el usuario.
+   *
+   * @param chosenTarget archivo elegido en el diálogo de guardar; {@code null} para guardarlo junto
+   *     al original con el sufijo -lta
+   */
+  public void extend(Path chosenTarget) {
     Path source = documentPath.get();
     if (!canExtend.get() || source == null) {
+      return;
+    }
+    if (SignViewModel.sameFile(chosenTarget, source)) {
+      status.set(
+          Status.error(
+              "Elija un nombre distinto del documento original: el original no se reemplaza."));
       return;
     }
     busy.set(true);
@@ -90,8 +116,13 @@ public final class ValidationViewModel {
     executor.run(
         () -> {
           PdfDocument extended = services.extendToLongTerm().extend(services.files().read(source));
-          Path target = services.files().extendedPathFor(source);
-          services.files().writeNew(target, extended);
+          Path target =
+              chosenTarget == null ? services.files().extendedPathFor(source) : chosenTarget;
+          if (chosenTarget == null) {
+            services.files().writeNew(target, extended);
+          } else {
+            services.files().writeChosen(target, extended);
+          }
           return new Extended(
               target,
               services

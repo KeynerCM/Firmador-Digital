@@ -115,6 +115,7 @@ public final class BatchViewModel {
       new SimpleObjectProperty<>(
           new Status(Status.Kind.IDLE, "Agregue los PDF que quiere firmar con el mismo sello."));
   private final ObjectProperty<Path> outputFolder = new SimpleObjectProperty<>();
+  private final ObjectProperty<Path> destination = new SimpleObjectProperty<>();
   private final AtomicBoolean cancelRequested = new AtomicBoolean(false);
   private final BooleanBinding canStart;
 
@@ -309,10 +310,19 @@ public final class BatchViewModel {
 
     @Override
     public String write(Entry item, PdfDocument signed) throws IOException {
-      Path target = services.files().signedPathFor(item.path());
+      Path folder = destination.get();
+      Path target =
+          folder == null
+              ? services.files().signedPathFor(item.path())
+              : services.files().signedPathIn(folder, item.path());
       services.files().writeNew(target, signed);
       return target.toString();
     }
+  }
+
+  /** {@return carpeta elegida para los firmados; vacía para guardarlos junto a cada original} */
+  public ObjectProperty<Path> destinationProperty() {
+    return destination;
   }
 
   /** {@return documentos del lote} */

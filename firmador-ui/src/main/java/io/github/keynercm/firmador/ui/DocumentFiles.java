@@ -44,6 +44,25 @@ public interface DocumentFiles {
   void writeReport(Path path, byte[] content) throws IOException;
 
   /**
+   * Ruta libre para el documento firmado dentro de una carpeta elegida por el usuario.
+   *
+   * @param folder carpeta de destino
+   * @param original documento original
+   * @return ruta libre en la carpeta, con el sufijo {@code -firmado}
+   */
+  Path signedPathIn(Path folder, Path original);
+
+  /**
+   * Guarda un documento en la ruta que eligió el usuario en el diálogo de guardar, que ya le
+   * preguntó si quería reemplazar el archivo. Nunca reemplaza el documento de origen.
+   *
+   * @param path destino elegido
+   * @param document documento
+   * @throws IOException si no se puede escribir
+   */
+  void writeChosen(Path path, PdfDocument document) throws IOException;
+
+  /**
    * Guarda el documento firmado sin reemplazar archivos existentes.
    *
    * @param path destino

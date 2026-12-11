@@ -17,6 +17,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Instaladores con jpackage (fase 6): EXE y MSI por usuario en Windows, DMG en macOS y DEB en Linux, con Java incluido, ícono propio y los lanzadores `Firmador` (ventana) y `firmador-consola` (línea de comandos). Tareas `jlinkRuntime`, `jpackageImage` y `jpackageInstaller` (ADR 0009).
 - Workflow `release.yml`: construye los instaladores y, con cada etiqueta, publica el release con SHA-256, SBOM y atestación de procedencia.
 - Ícono de la aplicación en la ventana y la barra de tareas.
+- Elegir dónde guardar: el documento firmado y el ampliado se guardan con el diálogo del sistema (con el nombre y la carpeta sugeridos), y el lote puede guardar en una carpeta elegida. El original nunca se reemplaza.
+
+### Fixed
+
+- El instalador creaba accesos directos también para `firmador-consola`, y al abrirlo salía una consola.
+- Un instalador de prueba con la misma versión que el ya instalado no hacía nada (Windows Installer, error 1638). Ahora cada compilación de prueba tiene una versión propia y creciente.
+- El zoom con el panel táctil saltaba un 10 % por evento: ahora es proporcional al gesto y se centra en el puntero. También hay zoom con pellizco y con Ctrl +, Ctrl − y Ctrl 0.
+- Al acercar no se podía mover el documento hacia los lados; ahora se desplaza con la rueda, el panel táctil, la barra o arrastrando la hoja.
 
 ### Security
 

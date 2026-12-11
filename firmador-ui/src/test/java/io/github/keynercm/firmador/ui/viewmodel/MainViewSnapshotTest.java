@@ -33,11 +33,13 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.stage.Stage;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
@@ -131,7 +133,8 @@ class MainViewSnapshotTest {
     });
     snapshot("03-sello.png");
 
-    run(signButton::fire);
+    // El botón abre el diálogo de guardar del sistema; aquí se firma con la ruta sugerida.
+    run(() -> sign.sign());
     assertThat(sign.statusProperty().get().kind()).isEqualTo(Status.Kind.SUCCESS);
     snapshot("04-firmado.png");
 
@@ -181,7 +184,7 @@ class MainViewSnapshotTest {
     assertThat(validation.canExtendBinding().get()).isTrue();
 
     run(() -> {
-      button("Ampliar a largo plazo").fire();
+      validation.extend();
       root().lookupAll(".detail-toggle").forEach(node -> ((ToggleButton) node).fire());
     });
     snapshot("09-validar-ampliado.png");
@@ -232,6 +235,59 @@ class MainViewSnapshotTest {
         check.level(),
         check.signingTime(),
         Optional.of(details));
+  }
+
+  /** Zoom con el panel táctil (llega como Ctrl + rueda) y desplazamiento lateral al acercar. */
+  @Test
+  void touchpadZoomKeepsThePointAndAllowsMovingSideways()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> sign.openDocument(FakeUi.INPUT));
+    double[] before = new double[1];
+    run(() -> {
+      ScrollPane canvas = (ScrollPane) root().lookup(".document-canvas");
+      before[0] = scaleOf(canvas);
+      Bounds view = canvas.localToScene(canvas.getBoundsInLocal());
+      for (int step = 0; step < 12; step++) {
+        Event.fireEvent(
+            canvas,
+            new ScrollEvent(
+                ScrollEvent.SCROLL,
+                view.getCenterX(),
+                view.getCenterY(),
+                view.getCenterX(),
+                view.getCenterY(),
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                0,
+                40,
+                0,
+                40,
+                ScrollEvent.HorizontalTextScrollUnits.NONE,
+                0,
+                ScrollEvent.VerticalTextScrollUnits.NONE,
+                0,
+                0,
+                null));
+      }
+    });
+    run(() -> {
+      ScrollPane canvas = (ScrollPane) root().lookup(".document-canvas");
+      assertThat(scaleOf(canvas)).isGreaterThan(before[0] * 1.5);
+      assertThat(canvas.getContent().getBoundsInLocal().getWidth())
+          .isGreaterThan(canvas.getViewportBounds().getWidth());
+      canvas.setHvalue(1);
+      assertThat(canvas.getHvalue()).isEqualTo(1);
+    });
+    snapshot("10-zoom.png");
+  }
+
+  private static double scaleOf(ScrollPane canvas) {
+    javafx.scene.Node page = canvas.getContent().lookup(".page-card");
+    return page.getBoundsInLocal().getWidth() / FakeUi.LETTER.width();
   }
 
   /** Regresión: el sello no se podía arrastrar (solo respondían sus píxeles opacos). */

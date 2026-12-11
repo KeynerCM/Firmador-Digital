@@ -150,4 +150,17 @@ class BatchViewModelTest {
     assertThat(batch.statusProperty().get().kind()).isEqualTo(Status.Kind.ERROR);
     assertThat(batch.busyProperty().get()).isFalse();
   }
+
+  @Test
+  void signedDocumentsCanGoToAChosenFolder() {
+    readyToSign();
+    Path folder = Path.of("firmados");
+    batch.destinationProperty().set(folder);
+
+    batch.start();
+
+    assertThat(fake.written)
+        .containsOnlyKeys(folder.resolve("a-firmado.pdf"), folder.resolve("b-firmado.pdf"));
+    assertThat(batch.outputFolderProperty().get()).isEqualTo(folder);
+  }
 }
