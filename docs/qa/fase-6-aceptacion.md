@@ -1,0 +1,32 @@
+# Pruebas de aceptación: fase 6 (instaladores y endurecimiento)
+
+La fase 6 termina cuando una persona instala Firmador desde el instalador, lo abre desde un ícono y firma un PDF que GAUDI reporta válido, y cuando el checklist de §8.2 del plan está completo.
+
+## Preparación
+
+Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, artefacto `instalador-Windows`). Se llaman `Firmador-X.Y.0-prueba.N.exe` y cada uno se instala sobre el anterior.
+
+## Casos
+
+| # | Caso | Pasos | Resultado esperado |
+|---|---|---|---|
+| 1 | Instalar | Ejecutar el `.exe` ("Más información → Ejecutar de todas formas" mientras no esté firmado) | Instala sin permisos de administrador; crea **Firmador** en el escritorio y en el menú Inicio, sin accesos de `firmador-consola` |
+| 2 | Abrir | Doble clic en **Firmador** | Abre la ventana con el ícono propio, **sin consola** |
+| 3 | Actualizar | Instalar una prueba más nueva encima | Reemplaza la anterior sin desinstalar |
+| 4 | Zoom con panel táctil | Pellizcar sobre el documento; Ctrl + rueda; Ctrl +, Ctrl − y Ctrl 0 | Zoom suave centrado en el puntero; Ctrl 0 ajusta al ancho |
+| 5 | Moverse en el documento | Con zoom, dos dedos hacia los lados y arrastrar la hoja | El documento se desplaza en ambas direcciones |
+| 6 | Elegir dónde guardar | Firmar y elegir otra carpeta en "Guardar como" | El firmado queda donde se eligió; el original no cambia |
+| 7 | Firmar instalado | Firmar con la tarjeta y subir a GAUDI | Firma válida, sin advertencia de validez en el tiempo |
+| 8 | Contenido activo | Abrir un PDF con JavaScript o adjuntos | Aviso ámbar bajo el documento; se puede firmar igual |
+| 9 | Línea de comandos | `"%LOCALAPPDATA%\Firmador\firmador-consola.exe" --version` | Muestra la versión |
+| 10 | Desinstalar | Configuración → Aplicaciones → Firmador → Desinstalar | Se quitan los archivos y los accesos directos |
+
+## Registro de resultados
+
+| Fecha | Versión o commit | Casos | Resultado | Notas |
+|---|---|---|---|---|
+| 2026-12-11 | Prueba 0.5.0 (PR #18) | 2 | ❌ Falló | Se abría una consola: el instalador también creaba accesos para `firmador-consola`. |
+| 2026-12-11 | Prueba 0.5.0 (PR #19) | 3 | ❌ Falló | El instalador no hacía nada: la misma versión ya estaba instalada (Windows Installer, error 1638). Se numeraron las pruebas. |
+| 2026-12-11 | Prueba 9 (PR #19) | 2 | ❌ Falló | Seguían los accesos de `firmador-consola`: con `--app-image`, jpackage pierde la configuración del lanzador. Se arma desde los JAR y la CI revisa los accesos del MSI. |
+| 2026-12-11 | Prueba 11 (PR #19) | 1–6 | ✅ Aprobado | Instalado y funcionando, según el autor. |
+| — | — | 7–10 | ⏳ Pendiente | |
