@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
+Fase 5 (validador detallado con informe, ampliación a LTA y firma por lotes), validada con la tarjeta real en GAUDI, y primer paso de la fase 6: instaladores para Windows, macOS y Linux, con el de Windows probado por el autor.
+
 ### Added
 
 - Validador detallado (RF-08): por firma, cadena de certificados y confianza, integridad, último estado de revocación, sellos de tiempo con su TSA, hora certificada, cambios posteriores y mensajes del motor, con un veredicto como el de GAUDI.
@@ -119,7 +123,8 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.5.0...dev
+[0.5.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.1.0...v0.2.0
