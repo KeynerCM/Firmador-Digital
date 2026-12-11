@@ -154,6 +154,12 @@ public final class PdfValidationReportExporter implements ValidationReportExport
     Optional<SignatureDetails> details = check.details();
     Optional<CertificateInfo> signer = details.flatMap(SignatureDetails::signer);
 
+    if (details.map(SignatureDetails::hasSuspiciousChanges).orElse(false)) {
+      layout.field(
+          "Atención",
+          "El documento tuvo cambios después de esta firma que pueden alterar lo que se ve. Revise"
+              + " los cambios posteriores.");
+    }
     layout.field("Firmante", clean(check.signerName()));
     signer.flatMap(CertificateInfo::holderId).ifPresent(id -> layout.field("Identificación", id));
     layout.field(

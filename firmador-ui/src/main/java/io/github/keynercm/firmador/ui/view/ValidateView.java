@@ -246,6 +246,16 @@ final class ValidateView extends StackPane {
     position.getStyleClass().add("muted-small");
 
     VBox texts = new VBox(4, name, verdict, line);
+    if (check.details().map(SignatureDetails::hasSuspiciousChanges).orElse(false)) {
+      Label warning =
+          new Label(
+              "Atención: el documento tuvo cambios después de esta firma que pueden alterar lo"
+                  + " que se ve. Revise el detalle.");
+      warning.getStyleClass().add("change-warning");
+      warning.setGraphic(Icons.icon(Icons.WARNING, 14, "icon-warn"));
+      warning.setWrapText(true);
+      texts.getChildren().add(warning);
+    }
     HBox.setHgrow(texts, Priority.ALWAYS);
     HBox header = new HBox(14, icon, texts, position);
     header.setAlignment(Pos.TOP_LEFT);

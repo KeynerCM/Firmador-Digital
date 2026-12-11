@@ -417,3 +417,12 @@
 }
 .progress-bar > .bar { -fx-background-color: -fd-blue-600; -fx-background-radius: 999; -fx-background-insets: 0; }
 .progress-bar > .track { -fx-background-color: #e3eafc; -fx-background-radius: 999; }
+.icon-warn { -fx-stroke: -fd-amber-700; }
+.change-warning {
+  -fx-background-color: -fd-amber-50;
+  -fx-background-radius: 8;
+  -fx-text-fill: #92400e;
+  -fx-padding: 6 10 6 10;
+  -fx-font-size: 12px;
+  -fx-graphic-text-gap: 6;
+}

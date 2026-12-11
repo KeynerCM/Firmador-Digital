@@ -127,6 +127,7 @@ class PdfValidationReportExporterTest {
         .contains("Sin sello de tiempo")
         .contains("El contenido firmado fue alterado o no se encontró")
         .contains("Hay cambios no clasificados")
+        .contains("Atención")
         .contains("The signature is not intact!")
         .contains("Página 1 de");
   }
