@@ -1,6 +1,6 @@
 name: Instaladores
 
-# Construye los instaladores de Windows (MSI), macOS (DMG) y Linux (DEB) con jpackage.
+# Construye los instaladores de Windows (EXE y MSI), macOS (DMG) y Linux (DEB) con jpackage.
 # - En cada PR que toca el empaquetado: los deja como artefactos para probarlos.
 # - Al crear una etiqueta vX.Y.Z: además publica el release con SHA-256, SBOM y la atestación
 #   de procedencia de GitHub (de qué commit y workflow salió cada archivo).
@@ -66,11 +66,18 @@ jobs:
           wix extension add -g "WixToolset.UI.wixext/$WIX_VERSION"
           wix --version
 
+      # En Windows se generan los dos formatos: .exe (doble clic) y .msi.
       - name: Build installer
-        run: ./gradlew :firmador-app:jpackageInstaller --console=plain
+        run: |
+          ./gradlew :firmador-app:jpackageInstaller --console=plain
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./gradlew :firmador-app:jpackageInstaller -PinstallerType=msi --console=plain
+          fi
+          mkdir -p dist
+          cp firmador-app/build/jpackage/installer/*/* dist/
 
       - name: Checksums
-        working-directory: firmador-app/build/jpackage/installer
+        working-directory: dist
         run: |
           ls -la
           if command -v sha256sum >/dev/null; then
@@ -84,7 +91,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: instalador-${{ runner.os }}
-          path: firmador-app/build/jpackage/installer/
+          path: dist/
           if-no-files-found: error
           retention-days: 14
 

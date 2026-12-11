@@ -3,7 +3,8 @@
 // 1. jlinkRuntime: Java recortado con solo los módulos del JDK que usa la aplicación.
 // 2. jpackageImage: carpeta de la aplicación con dos lanzadores: "Firmador" abre la ventana y
 //    "firmador-consola" es la línea de comandos (en Windows, con consola).
-// 3. jpackageInstaller: instalador del sistema actual (MSI en Windows, DMG en macOS, DEB en Linux).
+// 3. jpackageInstaller: instalador del sistema actual (EXE o MSI en Windows con
+//    -PinstallerType=msi, DMG en macOS y DEB en Linux).
 //
 // DSS se publica como módulos automáticos, que jlink no puede enlazar. Por eso el runtime solo
 // lleva módulos del JDK y los JAR de la aplicación van aparte, en el module path, igual que en el
@@ -177,20 +178,21 @@ val jpackageInstaller by
   tasks.registering(Exec::class) {
     group = "distribution"
     description =
-      "Crea el instalador del sistema actual (MSI, DMG o DEB). En Windows necesita WiX Toolset."
+      "Crea el instalador del sistema actual (EXE o MSI, DMG o DEB). En Windows necesita WiX."
     dependsOn(jpackageImage)
     val image = packaging.map { it.dir("image") }
-    val output = packaging.map { it.dir("installer") }
+    // Tipo de instalador: en Windows "exe" (por defecto) o "msi"; cada uno en su carpeta.
     val type =
       providers
         .gradleProperty("installerType")
         .orElse(
           when {
-            isWindows -> "msi"
+            isWindows -> "exe"
             isMac -> "dmg"
             else -> "deb"
           }
         )
+    val output = packaging.zip(type) { directory, kind -> directory.dir("installer/$kind") }
     val version = packageVersion
     val name = appName
     val vendor = vendorName

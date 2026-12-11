@@ -24,7 +24,7 @@ Para usar Firmador hoy hace falta compilar el repositorio y ejecutar un script. 
    - `jpackageInstaller` crea el instalador.
 2. DSS se publica como módulos automáticos, que jlink no puede enlazar. Por eso el runtime solo lleva módulos del JDK y los JAR de la aplicación van en el *module path*, junto al ejecutable, igual que en el script de `installDist`.
 3. **Dos lanzadores:** `Firmador` abre la ventana y `firmador-consola` es la línea de comandos (en Windows, con consola).
-4. **Windows:** MSI **por usuario**, que no pide permisos de administrador. Tiene acceso en el menú Inicio y en el escritorio, permite elegir la carpeta y usa un `upgrade-uuid` fijo para que cada versión reemplace a la anterior.
+4. **Windows:** instalador `.exe` (por defecto) y `.msi`, **por usuario**, que no pide permisos de administrador. Tiene acceso en el menú Inicio y en el escritorio, permite elegir la carpeta y usa un `upgrade-uuid` fijo para que cada versión reemplace a la anterior.
 5. **CI:** el workflow `release.yml` construye en Windows (con WiX 5 fijado), macOS y Linux. En cada PR que toca el empaquetado deja los instaladores como artefactos. Con una etiqueta `vX.Y.Z` publica el release con:
    - el SHA-256 de cada archivo;
    - el SBOM CycloneDX;
