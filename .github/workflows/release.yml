@@ -1,17 +1,19 @@
 name: Instaladores
 
 # Construye los instaladores de Windows (EXE y MSI), macOS (DMG) y Linux (DEB) con jpackage.
-# - En cada PR que toca el empaquetado: los deja como artefactos para probarlos.
+# - En cada PR que toca la aplicación o el empaquetado: los deja como artefactos para probarlos.
 # - Al crear una etiqueta vX.Y.Z: además publica el release con SHA-256, SBOM y la atestación
 #   de procedencia de GitHub (de qué commit y workflow salió cada archivo).
 
 on:
   push:
     tags: ["v*"]
+  # En los PR que cambian el código de la aplicación o el empaquetado, para probar el instalador
+  # antes de integrar (también en PR apilados sobre otra rama de trabajo).
   pull_request:
-    branches: [main, dev]
     paths:
       - "build-logic/**"
+      - "firmador-*/src/main/**"
       - "firmador-app/build.gradle.kts"
       - "firmador-app/src/packaging/**"
       - ".github/workflows/release.yml"
