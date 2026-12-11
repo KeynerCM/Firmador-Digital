@@ -67,7 +67,11 @@ jobs:
           wix --version
 
       # En Windows se generan los dos formatos: .exe (doble clic) y .msi.
+      # Las compilaciones de prueba (versión -SNAPSHOT) llevan este número para que cada una se
+      # instale sobre la anterior; los releases usan la versión exacta.
       - name: Build installer
+        env:
+          FIRMADOR_INSTALLER_BUILD: ${{ github.run_number }}
         run: |
           ./gradlew :firmador-app:jpackageInstaller --console=plain
           if [ "$RUNNER_OS" = "Windows" ]; then
