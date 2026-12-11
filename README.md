@@ -7,12 +7,15 @@
 
 Aplicación de escritorio para **firmar documentos PDF con la firma digital de Costa Rica** (tarjeta y lector), con un sello visual personalizable, sin suscripción y sin enviar documentos a ningún servidor.
 
-> **Estado:** en desarrollo, fase 4 (interfaz gráfica). La firma con sello visible ya funciona por línea de comandos y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
+> **Estado:** en desarrollo, fase 5 (validador detallado, ampliación a largo plazo y firma por lotes). La firma con sello visible funciona desde la interfaz gráfica y la línea de comandos, y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
 
 ## Objetivos
 
 - Firmas **PAdES Baseline LTA** (ETSI EN 319 142-1): sello de tiempo de la TSA SINPE, datos de validación a largo plazo (LTV) y sello de tiempo de documento, para que el validador **GAUDI** del BCCR las acepte con garantía de validez en el tiempo.
 - **Sello visual** fácil de diseñar: plantillas por cargo con logo, firma manuscrita escaneada, nombre y cargo, colocado arrastrando sobre la página.
+- **Validador detallado** con informe en PDF o JSON: firmante, hora certificada, nivel, revocación, integridad y cambios posteriores, como el de GAUDI.
+- **Ampliar a largo plazo** firmas que no lo tienen (por ejemplo, firmas de Adobe sin sello de tiempo), sin volver a firmar.
+- **Firma por lotes**: muchos PDF con el mismo sello, en la misma posición relativa.
 - **Privacidad**: los documentos nunca salen del equipo. Solo se envían hashes a la TSA y consultas de revocación (OCSP/CRL).
 - Más adelante: **editor de PDF** (páginas, anotaciones, formularios, redacción).
 
@@ -63,7 +66,13 @@ Requisitos: JDK 25. Gradle no hace falta instalarlo, porque el wrapper descarga 
 & ".\firmador-app\build\install\firmador\bin\firmador.bat"
 ```
 
-Sin argumentos se abre la ventana: arrastre un PDF, lea la tarjeta, arrastre el sello a donde quiera (o use las posiciones rápidas) y pulse **Firmar documento**. La sección **Validar** muestra el estado de cada firma de un PDF. El diseño está documentado en [docs/diseno-ux.md](docs/diseno-ux.md).
+Sin argumentos se abre la ventana, con tres secciones:
+
+- **Firmar:** arrastre un PDF, lea la tarjeta, arrastre el sello a donde quiera (o use las posiciones rápidas) y pulse **Firmar documento**.
+- **Lote:** arrastre varios PDF, elija la esquina y la página del sello y fírmelos todos. Cada fila muestra si se firmó o por qué no; el lote se detiene si la tarjeta falla, para no bloquear el PIN.
+- **Validar:** muestra cada firma con su detalle y permite exportar el informe en PDF o JSON. Si alguna firma no tiene validez a largo plazo, ofrece **ampliarla** y guarda una copia `-lta`.
+
+El diseño está documentado en [docs/diseno-ux.md](docs/diseno-ux.md).
 
 ### Línea de comandos
 
@@ -75,7 +84,9 @@ $firmador = ".\firmador-app\build\install\firmador\bin\firmador.bat"
 
 & $firmador certificados                                   # certificados de firma vigentes
 & $firmador firmar documento.pdf --motivo "Aprobación" --lugar "Limón"
-& $firmador validar documento-firmado.pdf
+& $firmador validar documento-firmado.pdf --informe informe.pdf   # o informe.json
+& $firmador ampliar firmado-sin-sello-de-tiempo.pdf                # crea …-lta.pdf
+& $firmador lote .\carpeta otro.pdf --sello predeterminado --posicion ABAJO_DERECHA --pagina ultima
 
 # Sello visible (medidas en puntos desde la esquina superior izquierda de la página)
 & $firmador sello ejemplo mi-sello.json                     # plantilla editable
@@ -87,6 +98,7 @@ $firmador = ".\firmador-app\build\install\firmador\bin\firmador.bat"
 - En Linux y macOS, o para forzar PKCS#11, use `--pkcs11 <ruta absoluta de la librería>`. Por ejemplo, `C:\Program Files\Smart Card Middleware\bin\idoPKCS.dll` en tarjetas IDEMIA; ahí el PIN se pide en la terminal sin mostrarlo.
 - El formato de las plantillas está en [docs/formato-plantilla-sello.md](docs/formato-plantilla-sello.md).
 - `firmar` solo guarda el documento si la firma nueva valida como **PAdES-BASELINE-LTA** (ADR 0003). Nunca sobrescribe un archivo existente salvo con `--sobrescribir`.
+- `ampliar` no usa la tarjeta: agrega sellos de tiempo y datos de validación, y solo guarda el resultado si todas las firmas quedan válidas a largo plazo. `lote` nunca reemplaza archivos (ADR 0008).
 
 ## Calidad y seguridad
 
@@ -112,8 +124,8 @@ Para reportar una vulnerabilidad lee [SECURITY.md](SECURITY.md).
 | 1 | Motor de firma por línea de comandos validado en GAUDI ✅ (`v0.2.0`) |
 | 2 | Núcleo hexagonal con PKI de prueba ✅ |
 | 3 | Sello visual con plantillas ✅ (`v0.3.0`) |
-| 4 | Interfaz JavaFX ← **actual** |
-| 5 | Validador y firmado por lotes |
+| 4 | Interfaz JavaFX ✅ (`v0.4.0`) |
+| 5 | Validador detallado, ampliación a LTA y firmado por lotes ← **actual** |
 | 6 | Endurecimiento y versión 1.0 |
 | 7 | Editor de PDF |
 

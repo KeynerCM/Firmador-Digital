@@ -15,7 +15,8 @@
 | Firmar | Miniaturas de las páginas a la izquierda; documento completo con desplazamiento continuo en el centro; panel de pasos a la derecha; barra flotante con página, zoom, "Ajustar" e "Ir al sello". |
 | Firmando | Capa con indicador y mensaje (recuerda revisar la ventana del PIN). |
 | Firmado | Tarjeta de éxito con el nombre del archivo y las acciones: abrir documento, mostrar carpeta y firmar otro. |
-| Validar | Zona para soltar el PDF, resumen y una tarjeta por firma con su veredicto. |
+| Lote | Zona para soltar varios PDF; después, la lista de documentos con el estado de cada uno (en espera, firmando, firmado o no firmado, con el motivo) y un panel con el certificado, la esquina y la página del sello, el cargo y los detalles. La barra de avance y "Cancelar el lote" reemplazan al botón de firma mientras trabaja. |
+| Validar | Barra del documento (nombre, SHA-256 abreviado y "Exportar informe"), resumen, aviso para ampliar a largo plazo cuando hace falta y una tarjeta por firma con su veredicto, la hora certificada y un detalle desplegable (identificación, certificado, cadena, integridad, revocación, sellos de tiempo y cambios posteriores). |
 
 ## Interacción con el sello
 
