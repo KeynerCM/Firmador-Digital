@@ -6,6 +6,36 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
+Fase 5 (validador detallado con informe, ampliación a LTA y firma por lotes), validada con la tarjeta real en GAUDI, y primer paso de la fase 6: instaladores para Windows, macOS y Linux, con el de Windows probado por el autor.
+
+### Added
+
+- Validador detallado (RF-08): por firma, cadena de certificados y confianza, integridad, último estado de revocación, sellos de tiempo con su TSA, hora certificada, cambios posteriores y mensajes del motor, con un veredicto como el de GAUDI.
+- Informe de validación exportable en PDF legible (PDFBox, en español) y en JSON versionado (`firmador-informe-validacion` v1); `validar --informe` en la línea de comandos.
+- Ampliación a PAdES-BASELINE-LTA de firmas existentes sin validez a largo plazo (RF-09), sin la tarjeta y con autoverificación: botón en Validar y comando `ampliar`.
+- Firma por lotes (RF-07) con posición relativa del sello (esquina y primera o última página), avance por documento y cancelación: sección Lote y comando `lote`.
+- Advertencia visible cuando un documento tuvo cambios sospechosos después de una firma.
+- ADR 0008, guía de aceptación de la fase 5 y amenazas T21 a T25.
+- Instaladores con jpackage (fase 6): EXE y MSI por usuario en Windows, DMG en macOS y DEB en Linux, con Java incluido, ícono propio y los lanzadores `Firmador` (ventana) y `firmador-consola` (línea de comandos). Tareas `jlinkRuntime`, `jpackageImage` y `jpackageInstaller` (ADR 0009).
+- Workflow `release.yml`: construye los instaladores y, con cada etiqueta, publica el release con SHA-256, SBOM y atestación de procedencia.
+- Ícono de la aplicación en la ventana y la barra de tareas.
+- Advertencia de contenido activo antes de firmar (JavaScript, archivos adjuntos, acciones que abren programas y formularios XFA), en la interfaz y en `firmar`. Se detecta leyendo la estructura del PDF, sin ejecutar nada.
+- Elegir dónde guardar: el documento firmado y el ampliado se guardan con el diálogo del sistema (con el nombre y la carpeta sugeridos), y el lote puede guardar en una carpeta elegida. El original nunca se reemplaza.
+
+### Fixed
+
+- El instalador creaba accesos directos también para `firmador-consola`, y al abrirlo salía una consola.
+- Un instalador de prueba con la misma versión que el ya instalado no hacía nada (Windows Installer, error 1638). Ahora cada compilación de prueba tiene una versión propia y creciente.
+- El zoom con el panel táctil saltaba un 10 % por evento: ahora es proporcional al gesto y se centra en el puntero. También hay zoom con pellizco y con Ctrl +, Ctrl − y Ctrl 0.
+- Al acercar no se podía mover el documento hacia los lados; ahora se desplaza con la rueda, el panel táctil, la barra o arrastrando la hoja.
+
+### Security
+
+- Un error de la tarjeta (`TokenException`) detiene el lote, para que un PIN incorrecto no se reintente hasta bloquearla.
+- La ampliación rechaza firmas inválidas, para no sellar en el tiempo un documento alterado.
+
 ## [0.4.0] - 2026-12-10
 
 Fase 4: interfaz gráfica JavaFX con documento continuo, sello arrastrable entre hojas y panel guiado, validada con la tarjeta real en GAUDI.
@@ -93,7 +123,8 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.5.0...dev
+[0.5.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.1.0...v0.2.0

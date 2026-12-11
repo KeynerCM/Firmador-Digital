@@ -1,18 +1,18 @@
 package io.github.keynercm.firmador.app;
 
+import io.github.keynercm.firmador.domain.ActiveContent;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureRequest;
 import io.github.keynercm.firmador.domain.SignatureToken;
-import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
@@ -88,12 +88,14 @@ final class SignCommand implements Callable<Integer> {
     Path target = output != null ? output : OutputFiles.defaultOutput(input);
     // Se valida el sello antes de abrir la tarjeta, para no pedir el PIN si la plantilla falla.
     Optional<VisibleStamp> visibleStamp = stamp.toVisibleStamp();
+    warnAboutActiveContent(out, wiring.contentInspector().inspect(document));
 
     try (SignatureToken token =
         Wiring.openToken(
             Optional.ofNullable(pkcs11Library),
             pkcs11Slot == null ? OptionalInt.empty() : OptionalInt.of(pkcs11Slot))) {
-      SigningKey key = chooseKey(wiring.listSigningKeys().usableKeys(token));
+      SigningKey key =
+          KeySelection.choose(wiring.listSigningKeys().usableKeys(token), certificateId);
       out.println("Firmando con: " + key.subjectName());
       out.println("Obteniendo sello de tiempo y datos de validación...");
       SignatureRequest request =
@@ -110,28 +112,15 @@ final class SignCommand implements Callable<Integer> {
     return 0;
   }
 
-  private SigningKey chooseKey(List<SigningKey> keys) {
-    if (keys.isEmpty()) {
-      throw new SigningException(
-          "No se encontraron certificados de firma vigentes. Verifique que la tarjeta esté"
-              + " insertada.");
+  static void warnAboutActiveContent(PrintWriter out, Set<ActiveContent> found) {
+    if (found.isEmpty()) {
+      return;
     }
-    if (certificateId != null) {
-      List<SigningKey> matches =
-          keys.stream().filter(key -> key.id().startsWith(certificateId)).toList();
-      if (matches.size() != 1) {
-        throw new SigningException(
-            "El id '" + certificateId + "' coincide con " + matches.size() + " certificados.");
-      }
-      return matches.getFirst();
+    out.println(
+        "Advertencia: este PDF tiene contenido activo que otros lectores podrían ejecutar:");
+    for (ActiveContent content : found) {
+      out.println("  - " + content.title() + ": " + content.explanation());
     }
-    if (keys.size() > 1) {
-      throw new SigningException(
-          "Hay "
-              + keys.size()
-              + " certificados de firma. Indique cuál usar con --certificado (vea el comando"
-              + " 'certificados').");
-    }
-    return keys.getFirst();
+    out.println("Firmador no lo ejecuta. Firme solo si confía en el origen del documento.");
   }
 }

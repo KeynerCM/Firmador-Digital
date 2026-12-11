@@ -8,4 +8,8 @@
   <Match>
     <Bug pattern="HARD_CODE_PASSWORD"/>
   </Match>
+  <!-- Los dobles de prueba lanzan excepciones a propósito para simular fallas de firma. -->
+  <Match>
+    <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
+  </Match>
 </FindBugsFilter>

@@ -1,5 +1,6 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import io.github.keynercm.firmador.domain.ActiveContent;
 import io.github.keynercm.firmador.domain.PageSize;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.RenderedStamp;
@@ -18,6 +19,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -65,6 +67,8 @@ public final class SignViewModel {
   private final ObjectProperty<Path> documentPath = new SimpleObjectProperty<>();
   private final ObjectProperty<PdfDocument> document = new SimpleObjectProperty<>();
   private final ObservableList<PageSize> pages = FXCollections.observableArrayList();
+  private final ObjectProperty<Set<ActiveContent>> activeContent =
+      new SimpleObjectProperty<>(Set.of());
   private final IntegerProperty currentPage = new SimpleIntegerProperty(1);
 
   private final ObservableList<SigningKey> keys = FXCollections.observableArrayList();
@@ -112,12 +116,16 @@ public final class SignViewModel {
     executor.run(
         () -> {
           PdfDocument loaded = services.files().read(path);
-          return new Opened(loaded, services.preview().pageSizes(loaded));
+          return new Opened(
+              loaded,
+              services.preview().pageSizes(loaded),
+              services.contentInspector().inspect(loaded));
         },
         opened -> {
           documentPath.set(path);
           document.set(opened.document());
           pages.setAll(opened.pages());
+          activeContent.set(opened.activeContent());
           currentPage.set(1);
           lastSigned.set(null);
           stampPage.set(opened.pages().size());
@@ -155,7 +163,33 @@ public final class SignViewModel {
 
   /** Firma el documento y lo guarda junto al original con el sufijo -firmado. */
   public void sign() {
+    sign(null);
+  }
+
+  /**
+   * Ruta sugerida para guardar el documento firmado: junto al original, con un nombre libre.
+   *
+   * @return la ruta sugerida, o {@code null} si no hay documento
+   */
+  public Path suggestedSignedPath() {
+    Path source = documentPath.get();
+    return source == null ? null : services.files().signedPathFor(source);
+  }
+
+  /**
+   * Firma el documento y lo guarda donde eligió el usuario.
+   *
+   * @param chosenTarget archivo elegido en el diálogo de guardar; {@code null} para guardarlo junto
+   *     al original con el sufijo -firmado
+   */
+  public void sign(Path chosenTarget) {
     if (!canSign.get()) {
+      return;
+    }
+    if (chosenTarget != null && sameFile(chosenTarget, documentPath.get())) {
+      status.set(
+          Status.error(
+              "Elija un nombre distinto del documento original: el original no se reemplaza."));
       return;
     }
     Path source = documentPath.get();
@@ -175,9 +209,13 @@ public final class SignViewModel {
             SigningKey key = sameKey(services.listSigningKeys().usableKeys(token), chosen);
             signed = services.signDocument().sign(withKey(request, key), token);
           }
-          Path target = services.files().signedPathFor(source);
-          services.files().writeNew(target, signed);
-          return target;
+          if (chosenTarget == null) {
+            Path target = services.files().signedPathFor(source);
+            services.files().writeNew(target, signed);
+            return target;
+          }
+          services.files().writeChosen(chosenTarget, signed);
+          return chosenTarget;
         },
         target -> {
           lastSigned.set(target);
@@ -274,6 +312,7 @@ public final class SignViewModel {
     documentPath.set(null);
     document.set(null);
     pages.clear();
+    activeContent.set(Set.of());
     currentPage.set(1);
     lastSigned.set(null);
     status.set(Status.idle());
@@ -345,6 +384,12 @@ public final class SignViewModel {
     return page >= 1 && page <= pages.size() ? pages.get(page - 1) : null;
   }
 
+  static boolean sameFile(Path first, Path second) {
+    return first != null
+        && second != null
+        && first.toAbsolutePath().normalize().equals(second.toAbsolutePath().normalize());
+  }
+
   private static SigningKey sameKey(List<SigningKey> available, SigningKey chosen) {
     return available.stream()
         .filter(key -> key.id().equals(chosen.id()))
@@ -381,7 +426,8 @@ public final class SignViewModel {
     return Math.max(min, Math.min(max, value));
   }
 
-  private record Opened(PdfDocument document, List<PageSize> pages) {}
+  private record Opened(
+      PdfDocument document, List<PageSize> pages, Set<ActiveContent> activeContent) {}
 
   // Propiedades para enlazar las vistas.
 
@@ -398,6 +444,11 @@ public final class SignViewModel {
   /** {@return tamaños de las páginas} */
   public ObservableList<PageSize> pages() {
     return pages;
+  }
+
+  /** {@return contenido activo del documento abierto (JavaScript, adjuntos…); vacío si no hay} */
+  public ObjectProperty<Set<ActiveContent>> activeContentProperty() {
+    return activeContent;
   }
 
   /** {@return página que se muestra, desde 1} */

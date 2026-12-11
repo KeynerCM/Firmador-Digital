@@ -2,12 +2,14 @@ package io.github.keynercm.firmador.ui.fx;
 
 import io.github.keynercm.firmador.ui.UiServices;
 import io.github.keynercm.firmador.ui.view.MainView;
+import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Application;
 import javafx.scene.Scene;
+import javafx.scene.image.Image;
 import javafx.stage.Stage;
 
 /**
@@ -31,9 +33,11 @@ public final class FirmadorFxApp extends Application {
     UiServices services =
         Objects.requireNonNull(SERVICES.get(), "La interfaz no se inició con FirmadorDesktop");
     executor = new FxExecutor();
+    SignViewModel sign = new SignViewModel(services, executor);
     MainView main =
         new MainView(
-            new SignViewModel(services, executor),
+            sign,
+            new BatchViewModel(services, executor, sign),
             new ValidationViewModel(services, executor),
             services.preview(),
             services.templates(),
@@ -47,6 +51,16 @@ public final class FirmadorFxApp extends Application {
                     FirmadorFxApp.class.getResource("/io/github/keynercm/firmador/ui/firmador.css"))
                 .toExternalForm());
     stage.setTitle("Firmador Digital");
+    for (int size : new int[] {16, 32, 64, 256}) {
+      stage
+          .getIcons()
+          .add(
+              new Image(
+                  Objects.requireNonNull(
+                          FirmadorFxApp.class.getResource(
+                              "/io/github/keynercm/firmador/ui/icono-" + size + ".png"))
+                      .toExternalForm()));
+    }
     stage.setMinWidth(980);
     stage.setMinHeight(640);
     stage.setScene(scene);

@@ -8,7 +8,6 @@ import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel.StampCorner;
 import io.github.keynercm.firmador.ui.viewmodel.Status;
-import java.io.File;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -31,7 +30,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
 
 /**
  * Pantalla de firma: miniaturas, documento completo con el sello arrastrable y panel guiado en
@@ -88,11 +86,11 @@ final class SignView extends StackPane {
   private Node zoomBar() {
     Button out = new Button("−");
     out.setAccessibleText("Alejar");
-    out.setTooltip(new Tooltip("Alejar (Ctrl + rueda del ratón)"));
+    out.setTooltip(new Tooltip("Alejar (Ctrl −, Ctrl + rueda o pellizcando en el panel táctil)"));
     out.setOnAction(event -> canvas.zoomBy(1 / 1.2));
     Button in = new Button("+");
     in.setAccessibleText("Acercar");
-    in.setTooltip(new Tooltip("Acercar (Ctrl + rueda del ratón)"));
+    in.setTooltip(new Tooltip("Acercar (Ctrl +, Ctrl + rueda o separando los dedos)"));
     in.setOnAction(event -> canvas.zoomBy(1.2));
     Label percent = new Label();
     percent.getStyleClass().add("zoom-label");
@@ -100,7 +98,7 @@ final class SignView extends StackPane {
         .textProperty()
         .bind(canvas.scaleProperty().map(scale -> Math.round(scale.doubleValue() * 100) + " %"));
     Button fit = new Button("Ajustar");
-    fit.setTooltip(new Tooltip("Ajustar al ancho de la ventana"));
+    fit.setTooltip(new Tooltip("Ajustar al ancho de la ventana (Ctrl 0)"));
     fit.setOnAction(event -> canvas.fitWidth());
     Label page = new Label();
     page.getStyleClass().add("zoom-label");
@@ -135,7 +133,10 @@ final class SignView extends StackPane {
     sign.setMaxWidth(Double.MAX_VALUE);
     sign.setDefaultButton(true);
     sign.disableProperty().bind(model.canSignBinding().not());
-    sign.setOnAction(event -> model.sign());
+    sign.setOnAction(event ->
+        SaveDialogs.choosePdf(
+                getScene().getWindow(), "Guardar el documento firmado", model.suggestedSignedPath())
+            .ifPresent(model::sign));
     Label hint = new Label("Sello de tiempo SINPE · PAdES-BASELINE-LTA");
     hint.getStyleClass().add("muted-small");
     hint.setGraphic(Icons.icon(Icons.SHIELD, 14, "icon-muted"));
@@ -173,7 +174,33 @@ final class SignView extends StackPane {
             spacer(),
             change);
     row.setAlignment(Pos.CENTER_LEFT);
-    return new StepCard(1, "Documento", model.documentProperty().isNotNull(), row);
+    return new StepCard(
+        1, "Documento", model.documentProperty().isNotNull(), row, activeContentWarning());
+  }
+
+  /** Aviso de contenido activo (JavaScript, adjuntos…) antes de firmar. */
+  private Node activeContentWarning() {
+    Label warning = new Label();
+    warning.getStyleClass().add("change-warning");
+    warning.setGraphic(Icons.icon(Icons.WARNING, 14, "icon-warn"));
+    warning.setWrapText(true);
+    warning
+        .textProperty()
+        .bind(
+            model
+                .activeContentProperty()
+                .map(found ->
+                    "Este PDF tiene contenido activo: "
+                        + String.join(
+                            ", ",
+                            found.stream()
+                                .map(content -> content.title().toLowerCase(Locale.ROOT))
+                                .toList())
+                        + ". Firmador no lo ejecuta, pero otros lectores podrían mostrar algo"
+                        + " distinto de lo que ve aquí. Firme solo si confía en el origen."));
+    warning.visibleProperty().bind(model.activeContentProperty().map(found -> !found.isEmpty()));
+    warning.managedProperty().bind(warning.visibleProperty());
+    return warning;
   }
 
   private Node certificateStep() {
@@ -256,7 +283,8 @@ final class SignView extends StackPane {
     Label tip =
         new Label(
             "Arrastre el sello sobre el documento (también a otra hoja), cámbielo de tamaño desde"
-                + " la esquina o haga doble clic donde quiera ubicarlo.");
+                + " la esquina o haga doble clic donde quiera ubicarlo. Para moverse, arrastre la"
+                + " hoja; para acercar, pellizque en el panel táctil o use Ctrl + rueda.");
     tip.getStyleClass().add("tip");
     tip.setWrapText(true);
 
@@ -290,25 +318,12 @@ final class SignView extends StackPane {
   }
 
   private void chooseTemplate() {
-    FileChooser chooser = new FileChooser();
-    chooser.setTitle("Elegir plantilla de sello");
-    chooser
-        .getExtensionFilters()
-        .add(new FileChooser.ExtensionFilter("Plantillas de sello", "*.json"));
-    File file = chooser.showOpenDialog(getScene().getWindow());
-    if (file == null) {
-      return;
-    }
-    executor.run(
-        () -> templates.load(file.toPath()),
+    TemplateChooser.choose(
+        getScene().getWindow(),
+        templates,
+        executor,
         model.templateProperty()::set,
-        error ->
-            model
-                .statusProperty()
-                .set(
-                    new Status(
-                        Status.Kind.ERROR,
-                        "No se pudo cargar la plantilla: " + error.getMessage())));
+        model.statusProperty());
   }
 
   private static TextField field(String prompt, StringProperty property) {

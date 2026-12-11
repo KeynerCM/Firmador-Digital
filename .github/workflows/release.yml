@@ -1,0 +1,191 @@
+name: Instaladores
+
+# Construye los instaladores de Windows (EXE y MSI), macOS (DMG) y Linux (DEB) con jpackage.
+# - En cada PR que toca la aplicación o el empaquetado: los deja como artefactos para probarlos.
+# - Al crear una etiqueta vX.Y.Z: además publica el release con SHA-256, SBOM y la atestación
+#   de procedencia de GitHub (de qué commit y workflow salió cada archivo).
+
+on:
+  push:
+    tags: ["v*"]
+  # En los PR que cambian el código de la aplicación o el empaquetado, para probar el instalador
+  # antes de integrar (también en PR apilados sobre otra rama de trabajo).
+  pull_request:
+    paths:
+      - "build-logic/**"
+      - "firmador-*/src/main/**"
+      - "firmador-app/build.gradle.kts"
+      - "firmador-app/src/packaging/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: instaladores-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # Versión fijada de WiX Toolset, que jpackage usa para crear el MSI.
+  WIX_VERSION: "5.0.2"
+
+jobs:
+  package:
+    name: Instalador (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Install WiX Toolset
+        if: runner.os == 'Windows'
+        run: |
+          dotnet tool install --global wix --version "$WIX_VERSION"
+          echo "$USERPROFILE\.dotnet\tools" >> "$GITHUB_PATH"
+          export PATH="$HOME/.dotnet/tools:$PATH"
+          wix extension add -g "WixToolset.Util.wixext/$WIX_VERSION"
+          wix extension add -g "WixToolset.UI.wixext/$WIX_VERSION"
+          wix --version
+
+      # En Windows se generan los dos formatos: .exe (doble clic) y .msi.
+      # Las compilaciones de prueba (versión -SNAPSHOT) llevan este número para que cada una se
+      # instale sobre la anterior; los releases usan la versión exacta.
+      - name: Build installer
+        env:
+          FIRMADOR_INSTALLER_BUILD: ${{ github.run_number }}
+        run: |
+          ./gradlew :firmador-app:jpackageInstaller --console=plain
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./gradlew :firmador-app:jpackageInstaller -PinstallerType=msi --console=plain
+          fi
+          mkdir -p dist
+          cp firmador-app/build/jpackage/installer/*/* dist/
+
+      # Regresión: el MSI solo debe crear accesos directos para "Firmador" (la ventana), nunca para
+      # la línea de comandos, que abre una consola.
+      - name: Check shortcuts in the MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem dist -Filter *.msi | Select-Object -First 1
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($msi.FullName, 0))
+          $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @('SELECT `Name` FROM `Shortcut`'))
+          $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
+          $names = @()
+          while ($record = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)) {
+            $names += $record.GetType().InvokeMember('StringData', 'GetProperty', $null, $record, 1)
+          }
+          Write-Host "Accesos directos: $($names -join ', ')"
+          if ($names.Count -eq 0) { throw 'El MSI no crea ningún acceso directo' }
+          if ($names | Where-Object { $_ -match 'consola' }) { throw 'El MSI crea accesos directos para firmador-consola' }
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          ls -la
+          if command -v sha256sum >/dev/null; then
+            sha256sum -- * > "SHA256SUMS-${RUNNER_OS}.txt"
+          else
+            shasum -a 256 -- * > "SHA256SUMS-${RUNNER_OS}.txt"
+          fi
+          cat "SHA256SUMS-${RUNNER_OS}.txt"
+
+      - name: Upload installer
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: instalador-${{ runner.os }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  release:
+    name: Publicar release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: SBOM
+        run: |
+          ./gradlew cyclonedxBom --console=plain
+          mkdir -p dist
+          cp build/reports/cyclonedx/bom.json "dist/firmador-${GITHUB_REF_NAME}-sbom.cdx.json"
+
+      - name: Download installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: instalador-*
+          path: dist
+          merge-multiple: true
+
+      - name: Attest provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: "dist/*"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          # Notas: la sección de esta versión en el CHANGELOG.
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "### Verificación"
+            echo
+            echo "Cada archivo tiene su SHA-256 en \`SHA256SUMS-*.txt\` y una atestación de procedencia:"
+            echo
+            echo '```'
+            echo "gh attestation verify <archivo> --repo ${GITHUB_REPOSITORY}"
+            echo '```'
+          } >> notes.md
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Firmador Digital $version" \
+            --notes-file notes.md \
+            --verify-tag

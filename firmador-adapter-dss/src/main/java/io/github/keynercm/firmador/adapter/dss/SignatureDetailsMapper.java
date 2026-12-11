@@ -1,0 +1,184 @@
+package io.github.keynercm.firmador.adapter.dss;
+
+import eu.europa.esig.dss.diagnostic.CertificateRevocationWrapper;
+import eu.europa.esig.dss.diagnostic.CertificateWrapper;
+import eu.europa.esig.dss.diagnostic.DiagnosticData;
+import eu.europa.esig.dss.diagnostic.SignatureWrapper;
+import eu.europa.esig.dss.diagnostic.TimestampWrapper;
+import eu.europa.esig.dss.diagnostic.jaxb.XmlDigestMatcher;
+import eu.europa.esig.dss.enumerations.CertificateStatus;
+import eu.europa.esig.dss.enumerations.TimestampType;
+import eu.europa.esig.dss.jaxb.object.Message;
+import eu.europa.esig.dss.simplereport.SimpleReport;
+import io.github.keynercm.firmador.domain.CertificateInfo;
+import io.github.keynercm.firmador.domain.LaterChange;
+import io.github.keynercm.firmador.domain.RevocationInfo;
+import io.github.keynercm.firmador.domain.SignatureDetails;
+import io.github.keynercm.firmador.domain.TimestampInfo;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Date;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+/** Traduce los datos de diagnóstico de DSS de una firma al detalle del dominio. */
+final class SignatureDetailsMapper {
+
+  private static final String UNKNOWN_NAME = "(desconocido)";
+
+  private SignatureDetailsMapper() {}
+
+  static SignatureDetails map(String signatureId, SimpleReport simple, DiagnosticData diagnostic) {
+    SignatureWrapper signature = diagnostic.getSignatureById(signatureId);
+    if (signature == null) {
+      return new SignatureDetails(
+          List.of(),
+          false,
+          false,
+          false,
+          RevocationInfo.unknown(),
+          List.of(),
+          Set.of(),
+          messages(simple.getAdESValidationErrors(signatureId)),
+          messages(simple.getAdESValidationWarnings(signatureId)));
+    }
+    return new SignatureDetails(
+        chain(signature.getCertificateChain()),
+        signature.isTrustedChain(),
+        signature.isSignatureIntact(),
+        dataIntact(signature.getDigestMatchers()),
+        revocation(diagnostic, signature.getSigningCertificate()),
+        signature.getTimestampList().stream().map(SignatureDetailsMapper::timestamp).toList(),
+        laterChanges(signature),
+        messages(simple.getAdESValidationErrors(signatureId)),
+        messages(simple.getAdESValidationWarnings(signatureId)));
+  }
+
+  static List<CertificateInfo> chain(List<CertificateWrapper> certificates) {
+    List<CertificateInfo> chain = new ArrayList<>();
+    for (int i = 0; i < certificates.size(); i++) {
+      CertificateWrapper certificate = certificates.get(i);
+      String issuer =
+          i + 1 < certificates.size()
+              ? nameOf(certificates.get(i + 1))
+              : certificate.isSelfSigned()
+                  ? nameOf(certificate)
+                  : Optional.ofNullable(certificate.getCertificateIssuerDN()).orElse(UNKNOWN_NAME);
+      chain.add(
+          new CertificateInfo(
+              nameOf(certificate),
+              Optional.ofNullable(certificate.getSubjectSerialNumber()).filter(s -> !s.isBlank()),
+              issuer,
+              Optional.ofNullable(certificate.getSerialNumber()).orElse(""),
+              instant(certificate.getNotBefore()),
+              instant(certificate.getNotAfter())));
+    }
+    return chain;
+  }
+
+  private static String nameOf(CertificateWrapper certificate) {
+    return Optional.ofNullable(certificate.getCommonName())
+        .filter(name -> !name.isBlank())
+        .orElse(UNKNOWN_NAME);
+  }
+
+  private static boolean dataIntact(List<XmlDigestMatcher> matchers) {
+    return !matchers.isEmpty()
+        && matchers.stream().allMatch(matcher -> matcher.isDataFound() && matcher.isDataIntact());
+  }
+
+  private static RevocationInfo revocation(
+      DiagnosticData diagnostic, CertificateWrapper signingCertificate) {
+    if (signingCertificate == null) {
+      return RevocationInfo.unknown();
+    }
+    CertificateRevocationWrapper latest =
+        diagnostic.getLatestRevocationDataForCertificate(signingCertificate);
+    if (latest == null) {
+      return RevocationInfo.unknown();
+    }
+    CertificateStatus status = latest.getStatus();
+    RevocationInfo.Status mapped =
+        status == null
+            ? RevocationInfo.Status.UNKNOWN
+            : status.isGood()
+                ? RevocationInfo.Status.GOOD
+                : status.isRevoked()
+                    ? RevocationInfo.Status.REVOKED
+                    : RevocationInfo.Status.UNKNOWN;
+    return new RevocationInfo(
+        mapped,
+        Optional.ofNullable(latest.getRevocationType()).map(Enum::name),
+        Optional.ofNullable(latest.getProductionDate()).map(Date::toInstant),
+        Optional.ofNullable(latest.getRevocationDate()).map(Date::toInstant));
+  }
+
+  private static TimestampInfo timestamp(TimestampWrapper timestamp) {
+    CertificateWrapper tsa = timestamp.getSigningCertificate();
+    boolean valid =
+        timestamp.isSignatureIntact()
+            && timestamp.isMessageImprintDataIntact()
+            && timestamp.isTrustedChain();
+    return new TimestampInfo(
+        kind(timestamp.getType()),
+        instant(timestamp.getProductionTime()),
+        tsa == null ? UNKNOWN_NAME : nameOf(tsa),
+        valid);
+  }
+
+  static TimestampInfo.Kind kind(TimestampType type) {
+    if (type == null) {
+      return TimestampInfo.Kind.OTHER;
+    }
+    if (type.isDocumentTimestamp() || type.isArchivalTimestamp()) {
+      return TimestampInfo.Kind.DOCUMENT;
+    }
+    if (type.isSignatureTimestamp()) {
+      return TimestampInfo.Kind.SIGNATURE;
+    }
+    if (type.isContentTimestamp()) {
+      return TimestampInfo.Kind.CONTENT;
+    }
+    return TimestampInfo.Kind.OTHER;
+  }
+
+  private static Set<LaterChange> laterChanges(SignatureWrapper signature) {
+    Set<LaterChange> changes = EnumSet.noneOf(LaterChange.class);
+    if (notEmpty(signature.getPdfSignatureOrFormFillChanges())) {
+      changes.add(LaterChange.SIGNATURES_OR_FORM_FILL);
+    }
+    if (notEmpty(signature.getPdfAnnotationChanges())
+        || notEmpty(signature.getPdfAnnotationsOverlapConcernedPages())) {
+      changes.add(LaterChange.ANNOTATIONS);
+    }
+    if (notEmpty(signature.getPdfUndefinedChanges())) {
+      changes.add(LaterChange.UNDEFINED);
+    }
+    if (notEmpty(signature.getPdfVisualDifferenceConcernedPages())
+        || notEmpty(signature.getPdfPageDifferenceConcernedPages())) {
+      changes.add(LaterChange.VISUAL_DIFFERENCE);
+    }
+    return changes;
+  }
+
+  private static boolean notEmpty(Collection<?> values) {
+    return values != null && !values.isEmpty();
+  }
+
+  private static List<String> messages(List<Message> messages) {
+    return messages == null
+        ? List.of()
+        : messages.stream()
+            .map(Message::getValue)
+            .filter(text -> text != null && !text.isBlank())
+            .distinct()
+            .toList();
+  }
+
+  private static Instant instant(Date date) {
+    return date == null ? Instant.EPOCH : date.toInstant();
+  }
+}

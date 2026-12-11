@@ -11,3 +11,5 @@ Cada decisión técnica relevante se documenta aquí con el formato [MADR](https
 | [0005](0005-acceso-a-la-tarjeta.md) | Almacén de Windows por defecto y PKCS#11 como alternativa | Aceptada |
 | [0006](0006-sello-visual-como-imagen.md) | Sello visual dibujado como imagen dentro de la firma | Aceptada |
 | [0007](0007-interfaz-javafx-mvvm.md) | Interfaz JavaFX con MVVM, vistas en código y servicios inyectados | Aceptada |
+| [0008](0008-validacion-detallada-ampliacion-y-lotes.md) | Validación detallada con informe, ampliación a LTA y firma por lotes | Aceptada |
+| [0009](0009-instaladores-con-jpackage.md) | Instaladores con jlink y jpackage | Aceptada |

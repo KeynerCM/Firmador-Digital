@@ -1,11 +1,11 @@
 # Modelo de amenazas
 
-- **Versión:** fase 4 (diciembre de 2026)
+- **Versión:** fase 5 (diciembre de 2026)
 - **Método:** STRIDE sobre el diagrama de flujo de datos, revisado en cada versión mayor y cuando cambia una frontera de confianza.
 
 ## Alcance
 
-Aplicación de escritorio que firma PDF con la tarjeta de firma digital de Costa Rica y valida firmas. Hoy funciona como línea de comandos; más adelante tendrá interfaz JavaFX y editor de PDF. No hay servidor propio, cuentas ni telemetría.
+Aplicación de escritorio (interfaz JavaFX y línea de comandos) que firma PDF con la tarjeta de firma digital de Costa Rica, de a uno o por lotes, valida firmas con informe exportable y amplía a largo plazo firmas existentes. Más adelante tendrá editor de PDF. No hay servidor propio, cuentas ni telemetría.
 
 ## Activos
 
@@ -23,7 +23,7 @@ Aplicación de escritorio que firma PDF con la tarjeta de firma digital de Costa
 ```mermaid
 flowchart LR
   subgraph usuario [Equipo del usuario]
-    U((Usuario)) -->|PDF, opciones| CLI[firmador CLI]
+    U((Usuario)) -->|PDF, opciones| CLI[firmador: interfaz y CLI]
     CLI --> UC[Casos de uso]
     UC --> DSS[Adaptador DSS]
     UC --> TOK[Adaptador de tarjeta]
@@ -59,7 +59,7 @@ flowchart LR
 | T6 | Raíz de confianza reemplazada o alterada | Suplantación | Raíz nacional empaquetada y fijada por SHA-256, cotejada con dos fuentes oficiales | ✅ `TrustAnchorsTest` |
 | T7 | Respuesta de TSA u OCSP falsificada (por ejemplo, por HTTP) | Suplantación / integridad | Los sellos y las respuestas OCSP/CRL están firmados; DSS los valida contra la raíz | ✅ `signatureFromAnotherPkiIsNotTrusted` |
 | T8 | Documento alterado después de firmarlo | Integridad | El validador detecta el cambio en el rango firmado (`TOTAL_FAILED`) | ✅ `detectsADocumentModifiedAfterSigning` |
-| T9 | *Shadow attacks* y guardados incrementales maliciosos (se firma o valida algo distinto de lo que se ve) | Integridad | DSS analiza las modificaciones posteriores a la firma; la interfaz muestra las páginas renderizadas desde los mismos bytes que se firman | ✅ Vista previa con PDFBox; ⏳ corpus de pdf-insecurity.org y advertencias de contenido activo (fase 6) |
+| T9 | *Shadow attacks* y guardados incrementales maliciosos (se firma o valida algo distinto de lo que se ve) | Integridad | DSS analiza las modificaciones posteriores a la firma; la interfaz muestra las páginas renderizadas desde los mismos bytes que se firman | ✅ Vista previa con PDFBox; ✅ advertencia de contenido activo (JavaScript, adjuntos, acciones de inicio y XFA) antes de firmar, `PdfBoxContentInspectorTest`; ⏳ corpus de pdf-insecurity.org (fase 6) |
 | T10 | PDF hostil que agota memoria o cuelga el proceso | Denegación de servicio | Límite de 100 MiB y validación de la cabecera antes de procesar | ✅ `PdfDocumentTest`; ⏳ fuzzing con Jazzer y límites de PDFBox (fase 6) |
 | T11 | Sobrescritura o corrupción del archivo de salida | Integridad | Escritura atómica; nunca sobrescribe sin `--sobrescribir` | ✅ `OutputFilesTest` |
 | T12 | Trazas o registros que exponen rutas, cédulas o detalles internos | Divulgación | Errores sin trazas; las causas solo con `--depurar`; DSS solo registra errores por defecto | ✅ `FirmadorCliTest` |
@@ -70,11 +70,17 @@ flowchart LR
 | T18 | El sello visible contradice la firma (por ejemplo, otro nombre o una fecha falsa) | Repudio | El nombre y la cédula salen del certificado, no los escribe el usuario; la fecha con valor legal es la del sello de tiempo y la muestra el validador | ✅ `SignDocumentUseCaseTest`; ⚠️ `{cargo}` lo indica el firmante |
 | T19 | PDF hostil abierto en la vista previa (agotar memoria o disco) | Denegación de servicio | Caché en archivos temporales, escala máxima del 400 % y límite de 64 megapíxeles por página; PDF con contraseña rechazados | ✅ `PdfBoxPreviewTest` |
 | T20 | La interfaz se bloquea o usa una llave distinta de la elegida | Integridad | Trabajo lento fuera del hilo de la interfaz; antes de firmar se vuelve a leer la tarjeta y se exige el mismo certificado | ✅ `SignViewModelTest` |
-| T15 | Instalador alterado después del build | Integridad | Releases solo desde CI, con SHA-256, SBOM y atestaciones de procedencia | ⏳ Workflow de release (fase 6) |
+| T21 | Un lote reintenta un PIN incorrecto documento tras documento hasta bloquear la tarjeta | Denegación de servicio | Los errores de la tarjeta (`TokenException`) detienen el lote; los documentos restantes no se intentan (ADR 0008) | ✅ `SignBatchUseCaseTest`, `BatchViewModelTest` |
+| T22 | Ampliar a LTA «lava» una firma inválida o un documento alterado con un sello de tiempo nuevo | Integridad / repudio | Se rechaza si alguna firma es `TOTAL_FAILED`; el resultado se valida y se descarta si alguna firma no queda LTA válida | ✅ `ExtendToLongTermUseCaseTest`, `DssPadesExtenderTest` |
+| T23 | Textos del PDF validado (nombres, mensajes) manipulados para engañar en el informe o romperlo | Manipulación | Se quitan los caracteres de control y se recortan antes de escribir el PDF; los controles de JavaFX no interpretan marcado | ✅ `PdfValidationReportExporterTest` |
+| T24 | Informe que muestra como válida una firma cuyo documento cambió después de forma sospechosa | Integridad | Los cambios no clasificados o con diferencias visuales se advierten siempre, aunque el resultado global sea válido | ✅ `SignatureDetailsTest`, `DssValidationDetailsTest`, `PdfValidationReportExporterTest` |
+| T25 | Un lote reemplaza archivos o vuelve a firmar resultados anteriores | Integridad | Nombres libres (`-firmado (2).pdf`), escritura atómica sin reemplazo y carpetas sin los `-firmado` | ✅ `OutputFilesTest`, `Phase5IntegrationTest` |
+| T15 | Instalador alterado después del build | Integridad | Releases solo desde CI, con SHA-256, SBOM y atestaciones de procedencia; firma Authenticode del instalador (ADR 0009) | ✅ `release.yml` (SHA-256, SBOM y atestación); ⏳ firma Authenticode |
 
 ## Riesgos aceptados
 
-- **Firmar requiere internet.** Sin la TSA y sin OCSP/CRL no se puede producir LTA; la aplicación falla en lugar de degradar el nivel.
+- **Firmar y ampliar requieren internet.** Sin la TSA y sin OCSP/CRL no se puede producir LTA; la aplicación falla en lugar de degradar el nivel.
+- **El informe de validación es técnico, no un dictamen legal.** Lo indica el propio informe, que remite al validador del BCCR para efectos oficiales.
 - **El sistema operativo es de confianza.** Un equipo ya comprometido (malware con privilegios) queda fuera del alcance, como indica SECURITY.md.
 - **El middleware de la tarjeta es de confianza.** Es software del fabricante, distribuido por el BCCR.
 

@@ -2,6 +2,15 @@ package io.github.keynercm.firmador.ui.viewmodel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.keynercm.firmador.domain.CertificateInfo;
+import io.github.keynercm.firmador.domain.Indication;
+import io.github.keynercm.firmador.domain.LaterChange;
+import io.github.keynercm.firmador.domain.RevocationInfo;
+import io.github.keynercm.firmador.domain.SignatureCheck;
+import io.github.keynercm.firmador.domain.SignatureDetails;
+import io.github.keynercm.firmador.domain.SignatureLevel;
+import io.github.keynercm.firmador.domain.SigningException;
+import io.github.keynercm.firmador.domain.TimestampInfo;
 import io.github.keynercm.firmador.domain.ValidationReport;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
@@ -11,8 +20,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeoutException;
 import javafx.event.Event;
@@ -21,11 +33,13 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.stage.Stage;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.AfterEach;
@@ -46,6 +60,7 @@ class MainViewSnapshotTest {
 
   private FakeUi fake;
   private SignViewModel sign;
+  private BatchViewModel batch;
   private ValidationViewModel validation;
   private Stage stage;
 
@@ -60,12 +75,14 @@ class MainViewSnapshotTest {
     fake = new FakeUi();
     UiServices services = fake.services();
     sign = new SignViewModel(services, UiExecutor.direct());
+    batch = new BatchViewModel(services, UiExecutor.direct(), sign);
     validation = new ValidationViewModel(services, UiExecutor.direct());
     stage =
         FxTestSupport.onFxThread(() -> {
           MainView main =
               new MainView(
                   sign,
+                  batch,
                   validation,
                   services.preview(),
                   services.templates(),
@@ -116,7 +133,8 @@ class MainViewSnapshotTest {
     });
     snapshot("03-sello.png");
 
-    run(signButton::fire);
+    // El botón abre el diálogo de guardar del sistema; aquí se firma con la ruta sugerida.
+    run(() -> sign.sign());
     assertThat(sign.statusProperty().get().kind()).isEqualTo(Status.Kind.SUCCESS);
     snapshot("04-firmado.png");
 
@@ -130,6 +148,146 @@ class MainViewSnapshotTest {
 
     assertThat(validation.signatures()).hasSize(2);
     assertThat(SNAPSHOTS.resolve("05-validar.png")).exists();
+  }
+
+  @Test
+  void batchAndDetailedValidationScreens()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    fake.failingDocuments.put("anexo.pdf", new SigningException("Sin sello de tiempo de la TSA"));
+    run(() -> {
+      toggle("Lote").fire();
+      sign.readCard();
+      batch.addFiles(
+          List.of(
+              Path.of("lote", "contrato.pdf"),
+              Path.of("lote", "anexo.pdf"),
+              Path.of("lote", "acta.pdf")));
+    });
+    snapshot("06-lote.png");
+    run(() -> button("Firmar 3 documentos").fire());
+    snapshot("07-lote-firmado.png");
+    assertThat(batch.doneProperty().get()).isEqualTo(3);
+
+    fake.validationReport =
+        new ValidationReport(
+            List.of(
+                detailed(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B), false)));
+    fake.extendedReport =
+        new ValidationReport(
+            List.of(
+                detailed(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_LTA), true)));
+    run(() -> {
+      toggle("Validar").fire();
+      validation.validate(Path.of("validar.pdf"));
+    });
+    snapshot("08-validar-sin-lta.png");
+    assertThat(validation.canExtendBinding().get()).isTrue();
+
+    run(() -> {
+      validation.extend();
+      root().lookupAll(".detail-toggle").forEach(node -> ((ToggleButton) node).fire());
+    });
+    snapshot("09-validar-ampliado.png");
+    assertThat(validation.signatures().getFirst().isValidLongTerm()).isTrue();
+  }
+
+  private static SignatureCheck detailed(SignatureCheck check, boolean longTerm) {
+    Instant signed = FakeUi.NOW;
+    SignatureDetails details =
+        new SignatureDetails(
+            List.of(
+                new CertificateInfo(
+                    check.signerName(),
+                    Optional.of("CPF-01-0234-0567"),
+                    "CA SINPE - PERSONA FISICA v2",
+                    "4f1a",
+                    signed.minusSeconds(86_400L * 400),
+                    signed.plusSeconds(86_400L * 700)),
+                new CertificateInfo(
+                    "CA SINPE - PERSONA FISICA v2",
+                    Optional.empty(),
+                    "CA POLITICA PERSONA FISICA - COSTA RICA v2",
+                    "11",
+                    signed.minusSeconds(86_400L * 3000),
+                    signed.plusSeconds(86_400L * 3000))),
+            true,
+            true,
+            true,
+            new RevocationInfo(
+                RevocationInfo.Status.GOOD,
+                Optional.of("OCSP"),
+                Optional.of(signed),
+                Optional.empty()),
+            longTerm
+                ? List.of(
+                    new TimestampInfo(TimestampInfo.Kind.SIGNATURE, signed, "TSA SINPE v3", true),
+                    new TimestampInfo(
+                        TimestampInfo.Kind.DOCUMENT, signed.plusSeconds(60), "TSA SINPE v3", true))
+                : List.of(),
+            longTerm ? Set.of() : Set.of(LaterChange.SIGNATURES_OR_FORM_FILL),
+            List.of(),
+            longTerm ? List.of() : List.of("The signature does not contain a time-stamp."));
+    return new SignatureCheck(
+        check.id(),
+        check.signerName(),
+        check.indication(),
+        check.subIndication(),
+        check.level(),
+        check.signingTime(),
+        Optional.of(details));
+  }
+
+  /** Zoom con el panel táctil (llega como Ctrl + rueda) y desplazamiento lateral al acercar. */
+  @Test
+  void touchpadZoomKeepsThePointAndAllowsMovingSideways()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> sign.openDocument(FakeUi.INPUT));
+    double[] before = new double[1];
+    run(() -> {
+      ScrollPane canvas = (ScrollPane) root().lookup(".document-canvas");
+      before[0] = scaleOf(canvas);
+      Bounds view = canvas.localToScene(canvas.getBoundsInLocal());
+      for (int step = 0; step < 12; step++) {
+        Event.fireEvent(
+            canvas,
+            new ScrollEvent(
+                ScrollEvent.SCROLL,
+                view.getCenterX(),
+                view.getCenterY(),
+                view.getCenterX(),
+                view.getCenterY(),
+                false,
+                true,
+                false,
+                false,
+                false,
+                false,
+                0,
+                40,
+                0,
+                40,
+                ScrollEvent.HorizontalTextScrollUnits.NONE,
+                0,
+                ScrollEvent.VerticalTextScrollUnits.NONE,
+                0,
+                0,
+                null));
+      }
+    });
+    run(() -> {
+      ScrollPane canvas = (ScrollPane) root().lookup(".document-canvas");
+      assertThat(scaleOf(canvas)).isGreaterThan(before[0] * 1.5);
+      assertThat(canvas.getContent().getBoundsInLocal().getWidth())
+          .isGreaterThan(canvas.getViewportBounds().getWidth());
+      canvas.setHvalue(1);
+      assertThat(canvas.getHvalue()).isEqualTo(1);
+    });
+    snapshot("10-zoom.png");
+  }
+
+  private static double scaleOf(ScrollPane canvas) {
+    javafx.scene.Node page = canvas.getContent().lookup(".page-card");
+    return page.getBoundsInLocal().getWidth() / FakeUi.LETTER.width();
   }
 
   /** Regresión: el sello no se podía arrastrar (solo respondían sus píxeles opacos). */

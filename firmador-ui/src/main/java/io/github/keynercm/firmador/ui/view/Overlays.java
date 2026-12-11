@@ -6,6 +6,8 @@ import java.nio.file.Path;
 import java.util.function.Consumer;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.value.ObservableBooleanValue;
+import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -22,19 +24,24 @@ final class Overlays {
 
   /** Capa translúcida con un indicador mientras se lee la tarjeta o se firma. */
   static StackPane busy(SignViewModel model) {
+    return busy(model.busyProperty(), model.statusProperty());
+  }
+
+  /** Capa translúcida con un indicador y el mensaje del trabajo en curso. */
+  static StackPane busy(ObservableBooleanValue working, ObservableValue<Status> status) {
     ProgressIndicator spinner = new ProgressIndicator();
     spinner.setMaxSize(56, 56);
     Label message = new Label();
     message.getStyleClass().add("overlay-message");
     message.setWrapText(true);
-    message.textProperty().bind(model.statusProperty().map(Status::message));
+    message.textProperty().bind(status.map(Status::message));
     VBox card = new VBox(16, spinner, message);
     card.getStyleClass().add("overlay-card");
     card.setAlignment(Pos.CENTER);
     card.setMaxSize(420, 220);
     StackPane overlay = new StackPane(card);
     overlay.getStyleClass().add("overlay");
-    overlay.visibleProperty().bind(model.busyProperty());
+    overlay.visibleProperty().bind(working);
     return overlay;
   }
 
@@ -96,7 +103,7 @@ final class Overlays {
     return Icons.icon(icon, 16, "primary".equals(style) ? "icon-on-accent" : "icon-primary");
   }
 
-  private static void openPath(Path path, boolean folder, Consumer<String> openUri) {
+  static void openPath(Path path, boolean folder, Consumer<String> openUri) {
     if (path == null) {
       return;
     }

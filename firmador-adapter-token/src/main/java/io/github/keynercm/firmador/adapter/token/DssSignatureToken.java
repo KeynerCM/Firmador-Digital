@@ -13,6 +13,7 @@ import io.github.keynercm.firmador.domain.EncodedCertificate;
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
+import io.github.keynercm.firmador.domain.TokenException;
 import java.nio.file.Path;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
@@ -90,7 +91,7 @@ public final class DssSignatureToken implements SignatureToken {
     try {
       keys = connection.getKeys();
     } catch (DSSException e) {
-      throw new SigningException(
+      throw new TokenException(
           "No se pudo leer la tarjeta. Verifique que el lector esté conectado y la tarjeta"
               + " insertada.",
           e);
@@ -117,7 +118,7 @@ public final class DssSignatureToken implements SignatureToken {
           connection.sign(new ToBeSigned(dataToSign), toDssDigest(digestAlgorithm), entry);
       return value.getValue();
     } catch (DSSException e) {
-      throw new SigningException(
+      throw new TokenException(
           "La tarjeta no pudo firmar. Verifique el PIN y que la tarjeta siga conectada.", e);
     }
   }

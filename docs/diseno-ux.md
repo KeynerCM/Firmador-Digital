@@ -14,8 +14,10 @@
 | Inicio | Zona grande para soltar el PDF, con una explicación de los pasos y la nota de privacidad ("sus documentos no salen del equipo"). |
 | Firmar | Miniaturas de las páginas a la izquierda; documento completo con desplazamiento continuo en el centro; panel de pasos a la derecha; barra flotante con página, zoom, "Ajustar" e "Ir al sello". |
 | Firmando | Capa con indicador y mensaje (recuerda revisar la ventana del PIN). |
+| Guardar | Diálogo del sistema con la carpeta del original y un nombre libre (`-firmado`, o `-lta` al ampliar). El original nunca se reemplaza; en el lote se elige una carpeta o se guarda junto a cada original. |
 | Firmado | Tarjeta de éxito con el nombre del archivo y las acciones: abrir documento, mostrar carpeta y firmar otro. |
-| Validar | Zona para soltar el PDF, resumen y una tarjeta por firma con su veredicto. |
+| Lote | Zona para soltar varios PDF; después, la lista de documentos con el estado de cada uno (en espera, firmando, firmado o no firmado, con el motivo) y un panel con el certificado, la esquina y la página del sello, el cargo y los detalles. La barra de avance y "Cancelar el lote" reemplazan al botón de firma mientras trabaja. |
+| Validar | Barra del documento (nombre, SHA-256 abreviado y "Exportar informe"), resumen, aviso para ampliar a largo plazo cuando hace falta y una tarjeta por firma con su veredicto, la hora certificada y un detalle desplegable (identificación, certificado, cadena, integridad, revocación, sellos de tiempo y cambios posteriores). |
 
 ## Interacción con el sello
 
@@ -26,7 +28,8 @@
 | Doble clic en una hoja | Centra el sello en ese punto. |
 | Flechas del teclado | Lo mueven 2 pt (10 pt con Mayús). |
 | Posición rápida | Abajo a la derecha, abajo a la izquierda, arriba a la derecha o centrado. |
-| Ctrl + rueda del ratón | Acerca o aleja el documento. |
+| Ctrl + rueda, pellizco en el panel táctil, Ctrl + / Ctrl − | Acerca o aleja el documento alrededor del puntero; el zoom es proporcional al gesto. Ctrl 0 ajusta al ancho. |
+| Arrastrar la hoja (fuera del sello), rueda o dos dedos en el panel táctil | Mueve el documento, también hacia los lados cuando está acercado. |
 
 ## Sistema de diseño
 

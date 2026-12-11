@@ -222,4 +222,42 @@ class SignViewModelTest {
     assertThat(viewModel.selectedKeyProperty().get()).isNotNull();
     assertThat(viewModel.statusProperty().get().kind()).isEqualTo(Status.Kind.IDLE);
   }
+
+  @Test
+  void signingSavesWhereTheUserChose() {
+    openAndReadCard();
+    Path chosen = Path.of("Escritorio", "contrato final.pdf");
+
+    assertThat(viewModel.suggestedSignedPath())
+        .isEqualTo(FakeUi.INPUT.resolveSibling("constancia-firmado.pdf"));
+    viewModel.sign(chosen);
+
+    assertThat(fake.written).containsOnlyKeys(chosen);
+    assertThat(viewModel.lastSignedProperty().get()).isEqualTo(chosen);
+  }
+
+  @Test
+  void theOriginalIsNeverReplaced() {
+    openAndReadCard();
+
+    viewModel.sign(FakeUi.INPUT.toAbsolutePath());
+
+    assertThat(fake.written).isEmpty();
+    assertThat(fake.signRequests).isEmpty();
+    assertThat(viewModel.statusProperty().get().message())
+        .contains("distinto del documento original");
+  }
+
+  @Test
+  void openingADocumentReportsItsActiveContentAndClosingClearsIt() {
+    fake.activeContent =
+        java.util.Set.of(io.github.keynercm.firmador.domain.ActiveContent.JAVASCRIPT);
+
+    viewModel.openDocument(FakeUi.INPUT);
+
+    assertThat(viewModel.activeContentProperty().get())
+        .containsExactly(io.github.keynercm.firmador.domain.ActiveContent.JAVASCRIPT);
+    viewModel.closeDocument();
+    assertThat(viewModel.activeContentProperty().get()).isEmpty();
+  }
 }
