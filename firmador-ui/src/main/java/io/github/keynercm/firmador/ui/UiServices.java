@@ -5,6 +5,7 @@ import io.github.keynercm.firmador.application.ListSigningKeysUseCase;
 import io.github.keynercm.firmador.application.SignBatchUseCase;
 import io.github.keynercm.firmador.application.SignDocumentUseCase;
 import io.github.keynercm.firmador.application.ValidateDocumentUseCase;
+import io.github.keynercm.firmador.domain.PdfContentInspector;
 import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.domain.StampRenderer;
 import io.github.keynercm.firmador.domain.ValidationReportExporter;
@@ -22,6 +23,7 @@ import java.util.Objects;
  * @param signBatch caso de uso de firma por lotes
  * @param reportExporters exportadores del informe de validación, uno por formato
  * @param preview vista previa de páginas
+ * @param contentInspector revisión de contenido activo antes de firmar
  * @param stampRenderer dibujo del sello, para previsualizarlo sobre la página
  * @param tokens apertura de la tarjeta
  * @param files lectura y escritura de documentos
@@ -36,6 +38,7 @@ public record UiServices(
     SignBatchUseCase signBatch,
     List<ValidationReportExporter> reportExporters,
     PdfPreview preview,
+    PdfContentInspector contentInspector,
     StampRenderer stampRenderer,
     TokenProvider tokens,
     DocumentFiles files,
@@ -51,6 +54,7 @@ public record UiServices(
     Objects.requireNonNull(signBatch, "signBatch");
     reportExporters = List.copyOf(reportExporters);
     Objects.requireNonNull(preview, "preview");
+    Objects.requireNonNull(contentInspector, "contentInspector");
     Objects.requireNonNull(stampRenderer, "stampRenderer");
     Objects.requireNonNull(tokens, "tokens");
     Objects.requireNonNull(files, "files");

@@ -6,6 +6,7 @@ import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
 import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
 import io.github.keynercm.firmador.adapter.infra.JsonValidationReportExporter;
 import io.github.keynercm.firmador.adapter.pdfbox.Java2dStampRenderer;
+import io.github.keynercm.firmador.adapter.pdfbox.PdfBoxContentInspector;
 import io.github.keynercm.firmador.adapter.pdfbox.PdfBoxPreview;
 import io.github.keynercm.firmador.adapter.pdfbox.PdfValidationReportExporter;
 import io.github.keynercm.firmador.adapter.token.DssSignatureToken;
@@ -14,6 +15,7 @@ import io.github.keynercm.firmador.application.ListSigningKeysUseCase;
 import io.github.keynercm.firmador.application.SignBatchUseCase;
 import io.github.keynercm.firmador.application.SignDocumentUseCase;
 import io.github.keynercm.firmador.application.ValidateDocumentUseCase;
+import io.github.keynercm.firmador.domain.PdfContentInspector;
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.ValidationReportExporter;
@@ -35,6 +37,7 @@ record Wiring(
     ExtendToLongTermUseCase extendToLongTerm,
     SignBatchUseCase signBatch,
     List<ValidationReportExporter> reportExporters,
+    PdfContentInspector contentInspector,
     Clock clock) {
 
   /** Copia la lista de exportadores. */
@@ -60,6 +63,7 @@ record Wiring(
         List.of(
             new PdfValidationReportExporter(clock.getZone(), generator),
             new JsonValidationReportExporter(generator)),
+        new PdfBoxContentInspector(),
         clock);
   }
 
@@ -89,6 +93,7 @@ record Wiring(
         signBatch,
         reportExporters,
         new PdfBoxPreview(),
+        contentInspector,
         new Java2dStampRenderer(),
         () -> openToken(Optional.empty(), OptionalInt.empty()),
         new DesktopAdapters.DiskDocuments(),

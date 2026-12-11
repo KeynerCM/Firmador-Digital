@@ -17,6 +17,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Instaladores con jpackage (fase 6): EXE y MSI por usuario en Windows, DMG en macOS y DEB en Linux, con Java incluido, ícono propio y los lanzadores `Firmador` (ventana) y `firmador-consola` (línea de comandos). Tareas `jlinkRuntime`, `jpackageImage` y `jpackageInstaller` (ADR 0009).
 - Workflow `release.yml`: construye los instaladores y, con cada etiqueta, publica el release con SHA-256, SBOM y atestación de procedencia.
 - Ícono de la aplicación en la ventana y la barra de tareas.
+- Advertencia de contenido activo antes de firmar (JavaScript, archivos adjuntos, acciones que abren programas y formularios XFA), en la interfaz y en `firmar`. Se detecta leyendo la estructura del PDF, sin ejecutar nada.
 - Elegir dónde guardar: el documento firmado y el ampliado se guardan con el diálogo del sistema (con el nombre y la carpeta sugeridos), y el lote puede guardar en una carpeta elegida. El original nunca se reemplaza.
 
 ### Fixed
