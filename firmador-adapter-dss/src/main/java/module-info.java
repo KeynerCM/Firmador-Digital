@@ -2,7 +2,11 @@
 module io.github.keynercm.firmador.adapter.dss {
   requires transitive io.github.keynercm.firmador.domain;
   requires jpms_dss_alert;
+  // Anotaciones de las clases JAXB de los informes de DSS; solo hacen falta al compilar.
+  requires static jakarta.xml.bind;
+  requires jpms_dss_diagnostic_data;
   requires jpms_dss_enumerations;
+  requires jpms_dss_jaxb_common;
   requires transitive jpms_dss_model;
   requires jpms_dss_pades;
   requires jpms_dss_service;
