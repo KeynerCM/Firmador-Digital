@@ -25,6 +25,25 @@ public interface DocumentFiles {
   Path signedPathFor(Path original);
 
   /**
+   * Ruta para guardar el documento con las firmas ampliadas a largo plazo, sin reemplazar ningún
+   * archivo existente.
+   *
+   * @param original documento original
+   * @return ruta libre junto al original, con el sufijo {@code -lta}
+   */
+  Path extendedPathFor(Path original);
+
+  /**
+   * Guarda un informe en la ruta que eligió el usuario en el diálogo de guardar, que ya le preguntó
+   * si quería reemplazar el archivo.
+   *
+   * @param path destino
+   * @param content contenido del informe
+   * @throws IOException si no se puede escribir
+   */
+  void writeReport(Path path, byte[] content) throws IOException;
+
+  /**
    * Guarda el documento firmado sin reemplazar archivos existentes.
    *
    * @param path destino

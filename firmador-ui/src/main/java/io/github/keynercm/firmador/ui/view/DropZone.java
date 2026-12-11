@@ -15,10 +15,14 @@ import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
-/** Zona para soltar un PDF o elegirlo con el diálogo de archivos. */
+/** Zona para soltar uno o varios PDF, o elegirlos con el diálogo de archivos. */
 final class DropZone extends StackPane {
 
   DropZone(String title, String subtitle, Consumer<Path> onFile) {
+    this(title, subtitle, false, files -> onFile.accept(files.getFirst()));
+  }
+
+  DropZone(String title, String subtitle, boolean multiple, Consumer<List<Path>> onFiles) {
     getStyleClass().add("drop-area");
 
     StackPane icon = new StackPane(Icons.icon(Icons.UPLOAD, 34, "icon-on-accent"));
@@ -30,9 +34,18 @@ final class DropZone extends StackPane {
     Label subtitleLabel = new Label(subtitle);
     subtitleLabel.getStyleClass().add("drop-subtitle");
     subtitleLabel.setWrapText(true);
-    Button open = new Button("_Elegir un PDF…", Icons.icon(Icons.DOCUMENT, 18, "icon-on-accent"));
+    Button open =
+        new Button(
+            multiple ? "_Elegir los PDF…" : "_Elegir un PDF…",
+            Icons.icon(Icons.DOCUMENT, 18, "icon-on-accent"));
     open.getStyleClass().addAll("primary", "large");
-    open.setOnAction(event -> choosePdf(getScene().getWindow(), onFile));
+    open.setOnAction(event -> {
+      if (multiple) {
+        choosePdfs(getScene().getWindow(), onFiles);
+      } else {
+        choosePdf(getScene().getWindow(), file -> onFiles.accept(List.of(file)));
+      }
+    });
     Label formats =
         new Label("Solo archivos PDF de hasta 100 MB · Sus documentos no salen del equipo");
     formats.getStyleClass().add("muted-small");
@@ -44,7 +57,7 @@ final class DropZone extends StackPane {
     getChildren().add(card);
 
     setOnDragOver(event -> {
-      if (pdfFrom(event) != null) {
+      if (!pdfsFrom(event, multiple).isEmpty()) {
         event.acceptTransferModes(TransferMode.COPY);
         if (!card.getStyleClass().contains("drop-hover")) {
           card.getStyleClass().add("drop-hover");
@@ -54,11 +67,11 @@ final class DropZone extends StackPane {
     });
     setOnDragExited(event -> card.getStyleClass().remove("drop-hover"));
     setOnDragDropped(event -> {
-      File file = pdfFrom(event);
-      if (file != null) {
-        onFile.accept(file.toPath());
+      List<Path> files = pdfsFrom(event, multiple);
+      if (!files.isEmpty()) {
+        onFiles.accept(files);
       }
-      event.setDropCompleted(file != null);
+      event.setDropCompleted(!files.isEmpty());
       card.getStyleClass().remove("drop-hover");
       event.consume();
     });
@@ -74,12 +87,25 @@ final class DropZone extends StackPane {
     }
   }
 
-  private static File pdfFrom(DragEvent event) {
-    List<File> files = event.getDragboard().getFiles();
-    if (files == null || files.size() != 1) {
-      return null;
+  static void choosePdfs(Window owner, Consumer<List<Path>> onFiles) {
+    FileChooser chooser = new FileChooser();
+    chooser.setTitle("Elegir documentos PDF");
+    chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Documentos PDF", "*.pdf"));
+    List<File> files = chooser.showOpenMultipleDialog(owner);
+    if (files != null && !files.isEmpty()) {
+      onFiles.accept(files.stream().map(File::toPath).toList());
     }
-    File file = files.getFirst();
-    return file.getName().toLowerCase(Locale.ROOT).endsWith(".pdf") ? file : null;
+  }
+
+  /** PDF arrastrados: uno solo, o varios si la zona los admite. */
+  static List<Path> pdfsFrom(DragEvent event, boolean multiple) {
+    List<File> files = event.getDragboard().getFiles();
+    if (files == null || files.isEmpty() || (!multiple && files.size() != 1)) {
+      return List.of();
+    }
+    return files.stream()
+        .filter(file -> file.getName().toLowerCase(Locale.ROOT).endsWith(".pdf"))
+        .map(File::toPath)
+        .toList();
   }
 }

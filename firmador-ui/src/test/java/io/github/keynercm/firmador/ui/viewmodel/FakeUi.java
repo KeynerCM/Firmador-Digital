@@ -1,6 +1,8 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import io.github.keynercm.firmador.application.ExtendToLongTermUseCase;
 import io.github.keynercm.firmador.application.ListSigningKeysUseCase;
+import io.github.keynercm.firmador.application.SignBatchUseCase;
 import io.github.keynercm.firmador.application.SignDocumentUseCase;
 import io.github.keynercm.firmador.application.ValidateDocumentUseCase;
 import io.github.keynercm.firmador.domain.DigestAlgorithm;
@@ -23,6 +25,8 @@ import io.github.keynercm.firmador.domain.StampElement;
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.domain.ValidationReport;
+import io.github.keynercm.firmador.domain.ValidationReportExporter;
+import io.github.keynercm.firmador.domain.ValidationReportExporter.ReportFormat;
 import io.github.keynercm.firmador.ui.DocumentFiles;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiServices;
@@ -49,9 +53,13 @@ final class FakeUi {
   final Map<Path, PdfDocument> written = new HashMap<>();
   final List<SignatureRequest> signRequests = new ArrayList<>();
   final List<StampValues> renderedValues = new ArrayList<>();
+  final List<io.github.keynercm.firmador.domain.StampPlacement> stampPlacements = new ArrayList<>();
   List<PageSize> pages = List.of(LETTER, LETTER);
   RuntimeException signerFailure;
+  final Map<String, RuntimeException> failingDocuments = new HashMap<>();
   ValidationReport validationReport = new ValidationReport(List.of());
+  ValidationReport extendedReport = new ValidationReport(List.of());
+  final Map<Path, byte[]> reports = new HashMap<>();
 
   static SigningKey key(String id, String name) {
     return new SigningKey(
@@ -77,6 +85,16 @@ final class FakeUi {
     return PdfDocument.of(name, ("%PDF-1.7 " + name).getBytes(StandardCharsets.US_ASCII));
   }
 
+  static SignatureCheck check(String id, Indication indication, SignatureLevel level) {
+    return new SignatureCheck(
+        id,
+        "ANA PÉREZ (FIRMA)",
+        indication,
+        Optional.empty(),
+        Optional.of(level),
+        Optional.of(NOW));
+  }
+
   static SignatureCheck check(String id, boolean valid) {
     return new SignatureCheck(
         id,
@@ -93,6 +111,10 @@ final class FakeUi {
           if (signerFailure != null) {
             throw signerFailure;
           }
+          RuntimeException failure = failingDocuments.get(request.document().name());
+          if (failure != null) {
+            throw failure;
+          }
           signRequests.add(request);
           return pdf("firmado");
         };
@@ -103,7 +125,9 @@ final class FakeUi {
                 ? afterSigning
                 : document.name().equals("validar.pdf")
                     ? validationReport
-                    : new ValidationReport(List.of());
+                    : document.name().equals("validar-lta.pdf")
+                        ? extendedReport
+                        : new ValidationReport(List.of());
     PdfPreview preview =
         new PdfPreview() {
           @Override
@@ -127,7 +151,19 @@ final class FakeUi {
 
           @Override
           public Path signedPathFor(Path original) {
-            return original.resolveSibling("constancia-firmado.pdf");
+            String name = String.valueOf(original.getFileName());
+            return original.resolveSibling(name.replace(".pdf", "") + "-firmado.pdf");
+          }
+
+          @Override
+          public Path extendedPathFor(Path original) {
+            String name = String.valueOf(original.getFileName());
+            return original.resolveSibling(name.replace(".pdf", "") + "-lta.pdf");
+          }
+
+          @Override
+          public void writeReport(Path path, byte[] content) {
+            reports.put(path, content.clone());
           }
 
           @Override
@@ -147,17 +183,23 @@ final class FakeUi {
             return template("Cargada", 100, 50);
           }
         };
-    return new UiServices(
+    SignDocumentUseCase signDocument =
         new SignDocumentUseCase(
             signer,
             validator,
             (stamp, values) -> {
               renderedValues.add(values);
+              stampPlacements.add(stamp.placement());
               return new RenderedStamp(new byte[] {1}, stamp.placement(), 10);
             },
-            CLOCK),
+            CLOCK);
+    return new UiServices(
+        signDocument,
         new ListSigningKeysUseCase(CLOCK),
-        new ValidateDocumentUseCase(validator),
+        new ValidateDocumentUseCase(validator, CLOCK),
+        new ExtendToLongTermUseCase((document, level) -> pdf("validar-lta.pdf"), validator),
+        new SignBatchUseCase(signDocument, preview),
+        List.of(exporter(ReportFormat.PDF, "%PDF-informe"), exporter(ReportFormat.JSON, "{}")),
         preview,
         (stamp, values) -> {
           renderedValues.add(values);
@@ -170,6 +212,20 @@ final class FakeUi {
         files,
         templates,
         CLOCK);
+  }
+
+  private static ValidationReportExporter exporter(ReportFormat format, String content) {
+    return new ValidationReportExporter() {
+      @Override
+      public ReportFormat format() {
+        return format;
+      }
+
+      @Override
+      public byte[] export(io.github.keynercm.firmador.domain.DocumentValidation validation) {
+        return (content + " " + validation.documentName()).getBytes(StandardCharsets.UTF_8);
+      }
+    };
   }
 
   /** Página blanca con unas líneas grises que imitan texto. */

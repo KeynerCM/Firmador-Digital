@@ -6,6 +6,20 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- Validador detallado (RF-08): por firma, cadena de certificados y confianza, integridad, último estado de revocación, sellos de tiempo con su TSA, hora certificada, cambios posteriores y mensajes del motor, con un veredicto como el de GAUDI.
+- Informe de validación exportable en PDF legible (PDFBox, en español) y en JSON versionado (`firmador-informe-validacion` v1); `validar --informe` en la línea de comandos.
+- Ampliación a PAdES-BASELINE-LTA de firmas existentes sin validez a largo plazo (RF-09), sin la tarjeta y con autoverificación: botón en Validar y comando `ampliar`.
+- Firma por lotes (RF-07) con posición relativa del sello (esquina y primera o última página), avance por documento y cancelación: sección Lote y comando `lote`.
+- Advertencia visible cuando un documento tuvo cambios sospechosos después de una firma.
+- ADR 0008, guía de aceptación de la fase 5 y amenazas T21 a T25.
+
+### Security
+
+- Un error de la tarjeta (`TokenException`) detiene el lote, para que un PIN incorrecto no se reintente hasta bloquearla.
+- La ampliación rechaza firmas inválidas, para no sellar en el tiempo un documento alterado.
+
 ## [0.4.0] - 2026-12-10
 
 Fase 4: interfaz gráfica JavaFX con documento continuo, sello arrastrable entre hojas y panel guiado, validada con la tarjeta real en GAUDI.

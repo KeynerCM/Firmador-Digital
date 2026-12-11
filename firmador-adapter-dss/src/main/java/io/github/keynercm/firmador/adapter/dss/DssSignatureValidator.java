@@ -1,5 +1,6 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import eu.europa.esig.dss.diagnostic.DiagnosticData;
 import eu.europa.esig.dss.model.InMemoryDocument;
 import eu.europa.esig.dss.pades.validation.PDFDocumentValidator;
 import eu.europa.esig.dss.simplereport.SimpleReport;
@@ -36,7 +37,7 @@ public final class DssSignatureValidator implements SignatureValidator {
           new PDFDocumentValidator(new InMemoryDocument(document.content()));
       validator.setCertificateVerifier(CertificateVerifiers.forValidation(services));
       Reports reports = validator.validateDocument();
-      return toReport(reports.getSimpleReport());
+      return toReport(reports.getSimpleReport(), reports.getDiagnosticData());
     } catch (SigningException e) {
       throw e;
     } catch (RuntimeException e) {
@@ -44,7 +45,7 @@ public final class DssSignatureValidator implements SignatureValidator {
     }
   }
 
-  private static ValidationReport toReport(SimpleReport report) {
+  private static ValidationReport toReport(SimpleReport report, DiagnosticData diagnostic) {
     List<SignatureCheck> checks =
         report.getSignatureIdList().stream()
             .map(id ->
@@ -54,7 +55,8 @@ public final class DssSignatureValidator implements SignatureValidator {
                     LevelMapping.fromDss(report.getIndication(id)),
                     Optional.ofNullable(report.getSubIndication(id)).map(Enum::name),
                     LevelMapping.fromDss(report.getSignatureFormat(id)),
-                    Optional.ofNullable(report.getSigningTime(id)).map(Date::toInstant)))
+                    Optional.ofNullable(report.getSigningTime(id)).map(Date::toInstant),
+                    Optional.of(SignatureDetailsMapper.map(id, report, diagnostic))))
             .toList();
     return new ValidationReport(checks);
   }

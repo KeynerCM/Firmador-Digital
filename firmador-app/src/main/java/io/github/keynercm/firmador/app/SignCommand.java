@@ -3,14 +3,12 @@ package io.github.keynercm.firmador.app;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureRequest;
 import io.github.keynercm.firmador.domain.SignatureToken;
-import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.Callable;
@@ -93,7 +91,8 @@ final class SignCommand implements Callable<Integer> {
         Wiring.openToken(
             Optional.ofNullable(pkcs11Library),
             pkcs11Slot == null ? OptionalInt.empty() : OptionalInt.of(pkcs11Slot))) {
-      SigningKey key = chooseKey(wiring.listSigningKeys().usableKeys(token));
+      SigningKey key =
+          KeySelection.choose(wiring.listSigningKeys().usableKeys(token), certificateId);
       out.println("Firmando con: " + key.subjectName());
       out.println("Obteniendo sello de tiempo y datos de validación...");
       SignatureRequest request =
@@ -108,30 +107,5 @@ final class SignCommand implements Callable<Integer> {
     }
     out.println("Documento firmado (PAdES-BASELINE-LTA verificado): " + target.toAbsolutePath());
     return 0;
-  }
-
-  private SigningKey chooseKey(List<SigningKey> keys) {
-    if (keys.isEmpty()) {
-      throw new SigningException(
-          "No se encontraron certificados de firma vigentes. Verifique que la tarjeta esté"
-              + " insertada.");
-    }
-    if (certificateId != null) {
-      List<SigningKey> matches =
-          keys.stream().filter(key -> key.id().startsWith(certificateId)).toList();
-      if (matches.size() != 1) {
-        throw new SigningException(
-            "El id '" + certificateId + "' coincide con " + matches.size() + " certificados.");
-      }
-      return matches.getFirst();
-    }
-    if (keys.size() > 1) {
-      throw new SigningException(
-          "Hay "
-              + keys.size()
-              + " certificados de firma. Indique cuál usar con --certificado (vea el comando"
-              + " 'certificados').");
-    }
-    return keys.getFirst();
   }
 }

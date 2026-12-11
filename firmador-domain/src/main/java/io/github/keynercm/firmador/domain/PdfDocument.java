@@ -1,6 +1,9 @@
 package io.github.keynercm.firmador.domain;
 
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Objects;
 
 /**
@@ -64,6 +67,19 @@ public final class PdfDocument {
    */
   public byte[] content() {
     return content.clone();
+  }
+
+  /**
+   * Resumen SHA-256 del contenido, para identificar el documento en un informe.
+   *
+   * @return resumen en hexadecimal, en minúsculas
+   */
+  public String sha256() {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(content));
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException("La plataforma Java no ofrece SHA-256", e);
+    }
   }
 
   /**

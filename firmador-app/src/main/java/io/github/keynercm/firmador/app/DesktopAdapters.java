@@ -12,9 +12,6 @@ import java.nio.file.Path;
 /** Implementaciones de los puertos de la interfaz sobre el sistema de archivos. */
 final class DesktopAdapters {
 
-  /** Cantidad máxima de nombres alternativos que se prueban para no sobrescribir. */
-  static final int MAX_ALTERNATIVE_NAMES = 99;
-
   private DesktopAdapters() {}
 
   /** Lee y guarda documentos sin reemplazar nunca un archivo existente. */
@@ -30,13 +27,17 @@ final class DesktopAdapters {
 
     @Override
     public Path signedPathFor(Path original) {
-      Path candidate = OutputFiles.defaultOutput(original);
-      String name = String.valueOf(candidate.getFileName());
-      String base = name.substring(0, name.length() - ".pdf".length());
-      for (int index = 2; Files.exists(candidate) && index <= MAX_ALTERNATIVE_NAMES; index++) {
-        candidate = candidate.resolveSibling(base + " (" + index + ").pdf");
-      }
-      return candidate;
+      return OutputFiles.freePath(OutputFiles.defaultOutput(original));
+    }
+
+    @Override
+    public Path extendedPathFor(Path original) {
+      return OutputFiles.freePath(OutputFiles.withSuffix(original, OutputFiles.LONG_TERM_SUFFIX));
+    }
+
+    @Override
+    public void writeReport(Path path, byte[] content) throws IOException {
+      OutputFiles.writeAtomically(path, content, true);
     }
 
     @Override

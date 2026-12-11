@@ -30,6 +30,11 @@ final class FxExecutor implements UiExecutor, AutoCloseable {
   }
 
   @Override
+  public void onUi(Runnable action) {
+    Platform.runLater(action);
+  }
+
+  @Override
   public void close() {
     background.shutdownNow();
   }

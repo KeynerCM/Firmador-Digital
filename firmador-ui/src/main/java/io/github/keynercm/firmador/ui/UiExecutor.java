@@ -20,6 +20,14 @@ public interface UiExecutor {
   <T> void run(Callable<T> work, Consumer<T> onSuccess, Consumer<Throwable> onError);
 
   /**
+   * Ejecuta una acción en el hilo de la interfaz, por ejemplo para informar el avance de un trabajo
+   * largo desde el hilo de fondo.
+   *
+   * @param action acción a ejecutar
+   */
+  void onUi(Runnable action);
+
+  /**
    * Ejecutor que corre todo en el hilo actual, para pruebas.
    *
    * @return el ejecutor síncrono
@@ -36,6 +44,11 @@ public interface UiExecutor {
           return;
         }
         onSuccess.accept(result);
+      }
+
+      @Override
+      public void onUi(Runnable action) {
+        action.run();
       }
     };
   }

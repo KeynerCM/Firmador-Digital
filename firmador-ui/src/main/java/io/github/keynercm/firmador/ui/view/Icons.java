@@ -20,6 +20,10 @@ final class Icons {
   static final String LOCK = "M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4";
   static final String REFRESH = "M20 12a8 8 0 1 1-2.3-5.7 M20 4v4h-4";
   static final String STAMP = "M9 4h6v6l3 3H6l3-3z M5 16h14v3H5z";
+  static final String LAYERS = "M12 3l9 5-9 5-9-5z M3 13l9 5 9-5";
+  static final String DOWNLOAD = "M12 4v11 M7 10l5 5 5-5 M5 19h14";
+  static final String CLOCK = "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 7v5l3 3";
+  static final String CHEVRON_DOWN = "M6 9l6 6 6-6";
 
   private Icons() {}
 

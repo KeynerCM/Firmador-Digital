@@ -1,0 +1,107 @@
+package io.github.keynercm.firmador.application;
+
+import io.github.keynercm.firmador.domain.Indication;
+import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.SignatureCheck;
+import io.github.keynercm.firmador.domain.SignatureExtender;
+import io.github.keynercm.firmador.domain.SignatureLevel;
+import io.github.keynercm.firmador.domain.SignatureValidator;
+import io.github.keynercm.firmador.domain.SigningException;
+import io.github.keynercm.firmador.domain.ValidationReport;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Amplía a PAdES-BASELINE-LTA las firmas de un documento que no tienen validez a largo plazo
+ * (RF-09), por ejemplo las hechas sin sello de tiempo, que GAUDI marca «sin garantía de validez en
+ * el tiempo».
+ *
+ * <p>Igual que al firmar (ADR 0003), el resultado se valida antes de entregarlo: si alguna firma no
+ * queda válida a largo plazo, se descarta y se informa el motivo.
+ */
+public final class ExtendToLongTermUseCase {
+
+  private final SignatureExtender extender;
+  private final SignatureValidator validator;
+
+  /**
+   * Crea el caso de uso.
+   *
+   * @param extender puerto que amplía las firmas
+   * @param validator puerto que valida antes y después
+   */
+  public ExtendToLongTermUseCase(SignatureExtender extender, SignatureValidator validator) {
+    this.extender = Objects.requireNonNull(extender, "extender");
+    this.validator = Objects.requireNonNull(validator, "validator");
+  }
+
+  /**
+   * Indica si conviene ampliar el documento: tiene firmas, ninguna es inválida y alguna no es
+   * válida a largo plazo.
+   *
+   * @param report validación del documento
+   * @return {@code true} si la ampliación tiene sentido
+   */
+  public static boolean canExtend(ValidationReport report) {
+    List<SignatureCheck> signatures = report.signatures();
+    return !signatures.isEmpty()
+        && signatures.stream().noneMatch(check -> check.indication() == Indication.TOTAL_FAILED)
+        && !signatures.stream().allMatch(SignatureCheck::isValidLongTerm);
+  }
+
+  /**
+   * Amplía las firmas del documento.
+   *
+   * @param document documento firmado
+   * @return documento con todas sus firmas válidas a largo plazo, verificado
+   * @throws SigningException si no hay nada que ampliar, alguna firma es inválida o el resultado no
+   *     alcanza el nivel exigido
+   */
+  public PdfDocument extend(PdfDocument document) {
+    Objects.requireNonNull(document, "document");
+    ValidationReport before = validator.validate(document);
+    if (before.signatures().isEmpty()) {
+      throw new SigningException("El documento no tiene firmas que ampliar.");
+    }
+    for (SignatureCheck check : before.signatures()) {
+      if (check.indication() == Indication.TOTAL_FAILED) {
+        throw new SigningException(
+            "La firma de "
+                + check.signerName()
+                + " no es válida"
+                + check.subIndication().map(sub -> " (" + sub + ")").orElse("")
+                + "; no se puede ampliar una firma inválida.");
+      }
+    }
+    if (before.signatures().stream().allMatch(SignatureCheck::isValidLongTerm)) {
+      throw new SigningException(
+          "Todas las firmas ya son válidas a largo plazo; no hace falta ampliarlas.");
+    }
+
+    PdfDocument extended = extender.extend(document, SignatureLevel.MINIMUM_ACCEPTED);
+    ValidationReport after = validator.validate(extended);
+    requireAllLongTerm(before, after);
+    return extended;
+  }
+
+  private static void requireAllLongTerm(ValidationReport before, ValidationReport after) {
+    if (!after.signatureIds().containsAll(before.signatureIds())) {
+      throw new SigningException(
+          "Las firmas del documento ampliado no coinciden con las originales. El documento no se"
+              + " guardó.");
+    }
+    for (SignatureCheck check : after.signatures()) {
+      if (!check.isValidLongTerm()) {
+        throw new SigningException(
+            "La firma de "
+                + check.signerName()
+                + " no alcanzó el nivel PAdES-BASELINE-LTA (nivel: "
+                + check.level().map(Enum::name).orElse("desconocido")
+                + ", resultado: "
+                + check.indication()
+                + check.subIndication().map(sub -> " / " + sub).orElse("")
+                + "). El documento no se guardó.");
+      }
+    }
+  }
+}

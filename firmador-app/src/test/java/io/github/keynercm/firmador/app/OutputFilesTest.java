@@ -50,4 +50,30 @@ class OutputFilesTest {
   private static byte[] bytes(String text) {
     return text.getBytes(StandardCharsets.UTF_8);
   }
+
+  @Test
+  void suffixesAndFreeNamesNeverReplaceFiles() throws IOException {
+    Path input = dir.resolve("Acta.pdf");
+    assertThat(OutputFiles.withSuffix(input, OutputFiles.LONG_TERM_SUFFIX))
+        .isEqualTo(dir.resolve("Acta-lta.pdf"));
+    Path wanted = dir.resolve("Acta-firmado.pdf");
+    assertThat(OutputFiles.freePath(wanted)).isEqualTo(wanted);
+
+    Files.writeString(wanted, "x");
+    Files.writeString(dir.resolve("Acta-firmado (2).pdf"), "x");
+
+    assertThat(OutputFiles.freePath(wanted)).isEqualTo(dir.resolve("Acta-firmado (3).pdf"));
+  }
+
+  @Test
+  void batchFoldersSkipPreviousResultsAndOtherFiles() throws IOException {
+    Files.writeString(dir.resolve("b.pdf"), "x");
+    Files.writeString(dir.resolve("a.PDF"), "x");
+    Files.writeString(dir.resolve("a-firmado.pdf"), "x");
+    Files.writeString(dir.resolve("a-firmado (2).pdf"), "x");
+    Files.writeString(dir.resolve("notas.txt"), "x");
+
+    assertThat(BatchCommand.expand(java.util.List.of(dir)))
+        .containsExactly(dir.resolve("a.PDF"), dir.resolve("b.pdf"));
+  }
 }

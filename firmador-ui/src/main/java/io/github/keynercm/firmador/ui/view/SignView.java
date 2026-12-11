@@ -8,7 +8,6 @@ import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel.StampCorner;
 import io.github.keynercm.firmador.ui.viewmodel.Status;
-import java.io.File;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -31,7 +30,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
 
 /**
  * Pantalla de firma: miniaturas, documento completo con el sello arrastrable y panel guiado en
@@ -290,25 +288,12 @@ final class SignView extends StackPane {
   }
 
   private void chooseTemplate() {
-    FileChooser chooser = new FileChooser();
-    chooser.setTitle("Elegir plantilla de sello");
-    chooser
-        .getExtensionFilters()
-        .add(new FileChooser.ExtensionFilter("Plantillas de sello", "*.json"));
-    File file = chooser.showOpenDialog(getScene().getWindow());
-    if (file == null) {
-      return;
-    }
-    executor.run(
-        () -> templates.load(file.toPath()),
+    TemplateChooser.choose(
+        getScene().getWindow(),
+        templates,
+        executor,
         model.templateProperty()::set,
-        error ->
-            model
-                .statusProperty()
-                .set(
-                    new Status(
-                        Status.Kind.ERROR,
-                        "No se pudo cargar la plantilla: " + error.getMessage())));
+        model.statusProperty());
   }
 
   private static TextField field(String prompt, StringProperty property) {

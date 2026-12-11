@@ -1,0 +1,75 @@
+package io.github.keynercm.firmador.adapter.dss;
+
+import eu.europa.esig.dss.model.DSSDocument;
+import eu.europa.esig.dss.model.InMemoryDocument;
+import eu.europa.esig.dss.pades.PAdESSignatureParameters;
+import eu.europa.esig.dss.pades.signature.PAdESService;
+import eu.europa.esig.dss.spi.DSSUtils;
+import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.SignatureExtender;
+import io.github.keynercm.firmador.domain.SignatureLevel;
+import io.github.keynercm.firmador.domain.SigningException;
+import java.util.Locale;
+import java.util.Objects;
+
+/**
+ * Amplía firmas PAdES existentes con EU DSS (RF-09): agrega, según haga falta, el sello de tiempo
+ * de la firma, los datos de validación (certificados, OCSP y CRL) y el sello de tiempo de documento
+ * que da validez a largo plazo.
+ */
+public final class DssPadesExtender implements SignatureExtender {
+
+  private final DssTrustServices services;
+
+  /**
+   * Crea el ampliador.
+   *
+   * @param services anclas de confianza, TSA y fuentes de revocación
+   */
+  public DssPadesExtender(DssTrustServices services) {
+    this.services = Objects.requireNonNull(services, "services");
+  }
+
+  @Override
+  public PdfDocument extend(PdfDocument document, SignatureLevel level) {
+    Objects.requireNonNull(document, "document");
+    Objects.requireNonNull(level, "level");
+    if (!level.hasTrustedTime()) {
+      throw new IllegalArgumentException("Solo se puede ampliar a B-T o a un nivel superior");
+    }
+    if (services.timestampSource().isEmpty()) {
+      throw new SigningException("No hay una autoridad de sellado de tiempo configurada.");
+    }
+    PAdESService service = new PAdESService(CertificateVerifiers.forSigning(services));
+    services.timestampSource().ifPresent(service::setTspSource);
+    PAdESSignatureParameters parameters = new PAdESSignatureParameters();
+    parameters.setSignatureLevel(LevelMapping.toDss(level));
+    try {
+      DSSDocument extended =
+          service.extendDocument(new InMemoryDocument(document.content()), parameters);
+      return PdfDocument.of(document.name(), DSSUtils.toByteArray(extended));
+    } catch (RuntimeException e) {
+      throw new SigningException(describe(e), e);
+    }
+  }
+
+  private static String describe(RuntimeException e) {
+    String detail = String.valueOf(e.getMessage());
+    String lower = detail.toLowerCase(Locale.ROOT);
+    if (lower.contains("timestamp") || lower.contains("tsp")) {
+      return "No se pudo obtener el sello de tiempo de la TSA SINPE. Verifique la conexión a"
+          + " internet e intente de nuevo. Detalle: "
+          + detail;
+    }
+    if (lower.contains("revocation") || lower.contains("ocsp") || lower.contains("crl")) {
+      return "No se pudieron obtener los datos de revocación (OCSP/CRL) de algún certificado."
+          + " Verifique la conexión a internet. Detalle: "
+          + detail;
+    }
+    if (lower.contains("revoked")) {
+      return "Algún certificado de las firmas está revocado; no se puede ampliar. Detalle: "
+          + detail;
+    }
+    return "No se pudieron ampliar las firmas del documento. Detalle: " + detail;
+  }
+}

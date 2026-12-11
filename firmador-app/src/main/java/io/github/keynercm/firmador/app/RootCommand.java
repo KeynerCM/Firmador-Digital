@@ -12,6 +12,8 @@ import picocli.CommandLine.Command;
       ListCertificatesCommand.class,
       SignCommand.class,
       ValidateCommand.class,
+      ExtendCommand.class,
+      BatchCommand.class,
       StampCommand.class
     })
 final class RootCommand {}

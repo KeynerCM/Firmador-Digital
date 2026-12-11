@@ -4,6 +4,7 @@ import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
+import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
 import java.util.function.Consumer;
@@ -27,6 +28,7 @@ public final class MainView extends BorderPane {
    * Crea la ventana principal.
    *
    * @param sign ViewModel de firma
+   * @param batch ViewModel de firma por lotes
    * @param validation ViewModel de validación
    * @param preview vista previa de páginas
    * @param templates plantillas de sello
@@ -35,6 +37,7 @@ public final class MainView extends BorderPane {
    */
   public MainView(
       SignViewModel sign,
+      BatchViewModel batch,
       ValidationViewModel validation,
       PdfPreview preview,
       TemplateCatalog templates,
@@ -42,11 +45,13 @@ public final class MainView extends BorderPane {
       Consumer<String> openUri) {
     getStyleClass().add("main");
     SignView signView = new SignView(sign, preview, templates, executor, openUri);
-    ValidateView validateView = new ValidateView(validation);
-    StackPane content = new StackPane(signView, validateView);
+    BatchView batchView = new BatchView(batch, templates, executor, openUri);
+    ValidateView validateView = new ValidateView(validation, openUri);
+    StackPane content = new StackPane(signView, batchView, validateView);
 
     ToggleGroup sections = new ToggleGroup();
     ToggleButton signTab = section("Firmar", Icons.PEN, sections);
+    ToggleButton batchTab = section("Lote", Icons.LAYERS, sections);
     ToggleButton validateTab = section("Validar", Icons.SHIELD, sections);
     signTab.setSelected(true);
     sections
@@ -57,8 +62,9 @@ public final class MainView extends BorderPane {
           }
         });
     signView.visibleProperty().bind(signTab.selectedProperty());
+    batchView.visibleProperty().bind(batchTab.selectedProperty());
     validateView.visibleProperty().bind(validateTab.selectedProperty());
-    HBox nav = new HBox(4, signTab, validateTab);
+    HBox nav = new HBox(4, signTab, batchTab, validateTab);
     nav.getStyleClass().add("segmented");
 
     setTop(header(sign, nav));
