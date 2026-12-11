@@ -171,13 +171,18 @@ final class ValidateView extends StackPane {
         new Label(
             "Puede ampliarlas a largo plazo (PAdES-BASELINE-LTA) sin usar su tarjeta: se agregan"
                 + " sellos de tiempo de la TSA SINPE y los datos de validación. Se guarda una copia"
-                + " con el sufijo -lta y el original no cambia.");
+                + " donde usted elija (por defecto con el sufijo -lta) y el original no cambia.");
     text.getStyleClass().add("muted");
     text.setWrapText(true);
     Button extend =
         new Button("Ampliar a largo plazo", Icons.icon(Icons.SHIELD, 16, "icon-on-accent"));
     extend.getStyleClass().add("primary");
-    extend.setOnAction(event -> model.extend());
+    extend.setOnAction(event ->
+        SaveDialogs.choosePdf(
+                getScene().getWindow(),
+                "Guardar el documento ampliado a largo plazo",
+                model.suggestedExtendedPath())
+            .ifPresent(model::extend));
     extend.setMinWidth(Region.USE_PREF_SIZE);
     VBox texts = new VBox(4, title, text);
     HBox.setHgrow(texts, Priority.ALWAYS);

@@ -150,4 +150,27 @@ class ValidationViewModelTest {
     assertThat(viewModel.suggestedReportName(ReportFormat.JSON))
         .isEqualTo("documento-informe.json");
   }
+
+  @Test
+  void theExtendedCopyCanBeSavedWhereTheUserChose() {
+    FakeUi fake = new FakeUi();
+    fake.validationReport =
+        new ValidationReport(
+            List.of(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B)));
+    fake.extendedReport =
+        new ValidationReport(
+            List.of(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)));
+    ValidationViewModel viewModel = viewModel(fake);
+    viewModel.validate(FILE);
+    Path chosen = Path.of("archivo", "validar-lta.pdf");
+
+    assertThat(viewModel.suggestedExtendedPath()).isEqualTo(Path.of("validar-lta.pdf"));
+    viewModel.extend(FILE);
+    assertThat(fake.written).isEmpty();
+
+    viewModel.extend(chosen);
+
+    assertThat(fake.written).containsOnlyKeys(chosen);
+    assertThat(viewModel.documentPathProperty().get()).isEqualTo(chosen);
+  }
 }

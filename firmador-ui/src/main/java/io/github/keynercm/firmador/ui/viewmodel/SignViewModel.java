@@ -155,7 +155,33 @@ public final class SignViewModel {
 
   /** Firma el documento y lo guarda junto al original con el sufijo -firmado. */
   public void sign() {
+    sign(null);
+  }
+
+  /**
+   * Ruta sugerida para guardar el documento firmado: junto al original, con un nombre libre.
+   *
+   * @return la ruta sugerida, o {@code null} si no hay documento
+   */
+  public Path suggestedSignedPath() {
+    Path source = documentPath.get();
+    return source == null ? null : services.files().signedPathFor(source);
+  }
+
+  /**
+   * Firma el documento y lo guarda donde eligió el usuario.
+   *
+   * @param chosenTarget archivo elegido en el diálogo de guardar; {@code null} para guardarlo junto
+   *     al original con el sufijo -firmado
+   */
+  public void sign(Path chosenTarget) {
     if (!canSign.get()) {
+      return;
+    }
+    if (chosenTarget != null && sameFile(chosenTarget, documentPath.get())) {
+      status.set(
+          Status.error(
+              "Elija un nombre distinto del documento original: el original no se reemplaza."));
       return;
     }
     Path source = documentPath.get();
@@ -175,9 +201,13 @@ public final class SignViewModel {
             SigningKey key = sameKey(services.listSigningKeys().usableKeys(token), chosen);
             signed = services.signDocument().sign(withKey(request, key), token);
           }
-          Path target = services.files().signedPathFor(source);
-          services.files().writeNew(target, signed);
-          return target;
+          if (chosenTarget == null) {
+            Path target = services.files().signedPathFor(source);
+            services.files().writeNew(target, signed);
+            return target;
+          }
+          services.files().writeChosen(chosenTarget, signed);
+          return chosenTarget;
         },
         target -> {
           lastSigned.set(target);
@@ -343,6 +373,12 @@ public final class SignViewModel {
 
   private PageSize pageSize(int page) {
     return page >= 1 && page <= pages.size() ? pages.get(page - 1) : null;
+  }
+
+  static boolean sameFile(Path first, Path second) {
+    return first != null
+        && second != null
+        && first.toAbsolutePath().normalize().equals(second.toAbsolutePath().normalize());
   }
 
   private static SigningKey sameKey(List<SigningKey> available, SigningKey chosen) {

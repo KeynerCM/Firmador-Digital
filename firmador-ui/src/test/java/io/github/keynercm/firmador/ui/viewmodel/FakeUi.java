@@ -156,6 +156,17 @@ final class FakeUi {
           }
 
           @Override
+          public Path signedPathIn(Path folder, Path original) {
+            String name = String.valueOf(original.getFileName());
+            return folder.resolve(name.replace(".pdf", "") + "-firmado.pdf");
+          }
+
+          @Override
+          public void writeChosen(Path path, PdfDocument document) {
+            written.put(path, document);
+          }
+
+          @Override
           public Path extendedPathFor(Path original) {
             String name = String.valueOf(original.getFileName());
             return original.resolveSibling(name.replace(".pdf", "") + "-lta.pdf");

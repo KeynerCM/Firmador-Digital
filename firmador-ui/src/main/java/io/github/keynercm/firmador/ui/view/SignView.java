@@ -86,11 +86,11 @@ final class SignView extends StackPane {
   private Node zoomBar() {
     Button out = new Button("−");
     out.setAccessibleText("Alejar");
-    out.setTooltip(new Tooltip("Alejar (Ctrl + rueda del ratón)"));
+    out.setTooltip(new Tooltip("Alejar (Ctrl −, Ctrl + rueda o pellizcando en el panel táctil)"));
     out.setOnAction(event -> canvas.zoomBy(1 / 1.2));
     Button in = new Button("+");
     in.setAccessibleText("Acercar");
-    in.setTooltip(new Tooltip("Acercar (Ctrl + rueda del ratón)"));
+    in.setTooltip(new Tooltip("Acercar (Ctrl +, Ctrl + rueda o separando los dedos)"));
     in.setOnAction(event -> canvas.zoomBy(1.2));
     Label percent = new Label();
     percent.getStyleClass().add("zoom-label");
@@ -98,7 +98,7 @@ final class SignView extends StackPane {
         .textProperty()
         .bind(canvas.scaleProperty().map(scale -> Math.round(scale.doubleValue() * 100) + " %"));
     Button fit = new Button("Ajustar");
-    fit.setTooltip(new Tooltip("Ajustar al ancho de la ventana"));
+    fit.setTooltip(new Tooltip("Ajustar al ancho de la ventana (Ctrl 0)"));
     fit.setOnAction(event -> canvas.fitWidth());
     Label page = new Label();
     page.getStyleClass().add("zoom-label");
@@ -133,7 +133,10 @@ final class SignView extends StackPane {
     sign.setMaxWidth(Double.MAX_VALUE);
     sign.setDefaultButton(true);
     sign.disableProperty().bind(model.canSignBinding().not());
-    sign.setOnAction(event -> model.sign());
+    sign.setOnAction(event ->
+        SaveDialogs.choosePdf(
+                getScene().getWindow(), "Guardar el documento firmado", model.suggestedSignedPath())
+            .ifPresent(model::sign));
     Label hint = new Label("Sello de tiempo SINPE · PAdES-BASELINE-LTA");
     hint.getStyleClass().add("muted-small");
     hint.setGraphic(Icons.icon(Icons.SHIELD, 14, "icon-muted"));
@@ -254,7 +257,8 @@ final class SignView extends StackPane {
     Label tip =
         new Label(
             "Arrastre el sello sobre el documento (también a otra hoja), cámbielo de tamaño desde"
-                + " la esquina o haga doble clic donde quiera ubicarlo.");
+                + " la esquina o haga doble clic donde quiera ubicarlo. Para moverse, arrastre la"
+                + " hoja; para acercar, pellizque en el panel táctil o use Ctrl + rueda.");
     tip.getStyleClass().add("tip");
     tip.setWrapText(true);
 

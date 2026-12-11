@@ -31,6 +31,17 @@ final class DesktopAdapters {
     }
 
     @Override
+    public Path signedPathIn(Path folder, Path original) {
+      return OutputFiles.freePath(
+          folder.resolve(String.valueOf(OutputFiles.defaultOutput(original).getFileName())));
+    }
+
+    @Override
+    public void writeChosen(Path path, PdfDocument document) throws IOException {
+      OutputFiles.writeAtomically(path, document.content(), true);
+    }
+
+    @Override
     public Path extendedPathFor(Path original) {
       return OutputFiles.freePath(OutputFiles.withSuffix(original, OutputFiles.LONG_TERM_SUFFIX));
     }
