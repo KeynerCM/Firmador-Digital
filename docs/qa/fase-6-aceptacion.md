@@ -28,5 +28,5 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 2026-12-11 | Prueba 0.5.0 (PR #18) | 2 | ❌ Falló | Se abría una consola: el instalador también creaba accesos para `firmador-consola`. |
 | 2026-12-11 | Prueba 0.5.0 (PR #19) | 3 | ❌ Falló | El instalador no hacía nada: la misma versión ya estaba instalada (Windows Installer, error 1638). Se numeraron las pruebas. |
 | 2026-12-11 | Prueba 9 (PR #19) | 2 | ❌ Falló | Seguían los accesos de `firmador-consola`: con `--app-image`, jpackage pierde la configuración del lanzador. Se arma desde los JAR y la CI revisa los accesos del MSI. |
-| 2026-12-11 | Prueba 11 (PR #19) | 1–6 | ✅ Aprobado | Instalado y funcionando, según el autor. |
-| — | — | 7–10 | ⏳ Pendiente | |
+| 2026-12-11 | Prueba 11 (PR #19) | 1–3 | ✅ Aprobado | Instalado sobre la prueba 9 y abre sin consola, según el autor ("ya lo instalé y funciona"). |
+| — | — | 4–10 | ⏳ Pendiente | El autor reportó que funciona en general; falta el registro caso por caso. |
