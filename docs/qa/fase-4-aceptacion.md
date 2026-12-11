@@ -16,8 +16,10 @@ Sin argumentos se abre la ventana; con argumentos funciona la línea de comandos
 | # | Caso | Pasos | Resultado esperado |
 |---|---|---|---|
 | 1 | Abrir un PDF | Arrastrar un PDF a la zona central (o "Abrir PDF…") | Se ve la página 1, "Página 1 de N" y el indicador "Sello en la página N" |
-| 2 | Ir al sello | "Ir al sello" | Se muestra la última página, desplazada hasta el sello |
-| 3 | Mover el sello | Arrastrar el sello | Se mueve con el ratón y no se sale de la página |
+| 2 | Ir al sello | "Ir al sello" en la barra flotante | La vista se desplaza hasta el sello |
+| 3 | Mover el sello | Arrastrar el sello desde cualquier parte, también a otra hoja | Se mueve con el ratón y no se sale de la página |
+| 3b | Tamaño y doble clic | Arrastrar la esquina del sello; doble clic en otra hoja | Cambia de tamaño; el sello se centra donde se hizo doble clic |
+| 3c | Hojas | Desplazarse con la rueda y hacer clic en las miniaturas | Las hojas se ven seguidas; la miniatura de la hoja actual se resalta y la del sello tiene la marca "Sello" |
 | 4 | Leer la tarjeta | "Leer tarjeta" | Aparece solo el certificado de firma, con su fecha de vencimiento |
 | 5 | Firmar | Escribir el cargo y pulsar "Firmar documento" | Windows pide el PIN; mensaje "Documento firmado (PAdES-BASELINE-LTA verificado)" y enlace a la carpeta |
 | 6 | No sobrescribir | Firmar otra vez el mismo PDF | Se crea `…-firmado (2).pdf`; el primero no cambia |
