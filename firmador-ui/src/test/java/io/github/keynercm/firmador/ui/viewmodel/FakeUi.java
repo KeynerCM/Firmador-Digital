@@ -60,6 +60,8 @@ final class FakeUi {
   ValidationReport validationReport = new ValidationReport(List.of());
   ValidationReport extendedReport = new ValidationReport(List.of());
   final Map<Path, byte[]> reports = new HashMap<>();
+  java.util.Set<io.github.keynercm.firmador.domain.ActiveContent> activeContent =
+      java.util.Set.of();
 
   static SigningKey key(String id, String name) {
     return new SigningKey(
@@ -212,6 +214,7 @@ final class FakeUi {
         new SignBatchUseCase(signDocument, preview),
         List.of(exporter(ReportFormat.PDF, "%PDF-informe"), exporter(ReportFormat.JSON, "{}")),
         preview,
+        document -> activeContent,
         (stamp, values) -> {
           renderedValues.add(values);
           return new RenderedStamp(

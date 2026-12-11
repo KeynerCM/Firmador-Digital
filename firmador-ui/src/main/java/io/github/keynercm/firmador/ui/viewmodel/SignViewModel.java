@@ -1,5 +1,6 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import io.github.keynercm.firmador.domain.ActiveContent;
 import io.github.keynercm.firmador.domain.PageSize;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.RenderedStamp;
@@ -18,6 +19,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -65,6 +67,8 @@ public final class SignViewModel {
   private final ObjectProperty<Path> documentPath = new SimpleObjectProperty<>();
   private final ObjectProperty<PdfDocument> document = new SimpleObjectProperty<>();
   private final ObservableList<PageSize> pages = FXCollections.observableArrayList();
+  private final ObjectProperty<Set<ActiveContent>> activeContent =
+      new SimpleObjectProperty<>(Set.of());
   private final IntegerProperty currentPage = new SimpleIntegerProperty(1);
 
   private final ObservableList<SigningKey> keys = FXCollections.observableArrayList();
@@ -112,12 +116,16 @@ public final class SignViewModel {
     executor.run(
         () -> {
           PdfDocument loaded = services.files().read(path);
-          return new Opened(loaded, services.preview().pageSizes(loaded));
+          return new Opened(
+              loaded,
+              services.preview().pageSizes(loaded),
+              services.contentInspector().inspect(loaded));
         },
         opened -> {
           documentPath.set(path);
           document.set(opened.document());
           pages.setAll(opened.pages());
+          activeContent.set(opened.activeContent());
           currentPage.set(1);
           lastSigned.set(null);
           stampPage.set(opened.pages().size());
@@ -304,6 +312,7 @@ public final class SignViewModel {
     documentPath.set(null);
     document.set(null);
     pages.clear();
+    activeContent.set(Set.of());
     currentPage.set(1);
     lastSigned.set(null);
     status.set(Status.idle());
@@ -417,7 +426,8 @@ public final class SignViewModel {
     return Math.max(min, Math.min(max, value));
   }
 
-  private record Opened(PdfDocument document, List<PageSize> pages) {}
+  private record Opened(
+      PdfDocument document, List<PageSize> pages, Set<ActiveContent> activeContent) {}
 
   // Propiedades para enlazar las vistas.
 
@@ -434,6 +444,11 @@ public final class SignViewModel {
   /** {@return tamaños de las páginas} */
   public ObservableList<PageSize> pages() {
     return pages;
+  }
+
+  /** {@return contenido activo del documento abierto (JavaScript, adjuntos…); vacío si no hay} */
+  public ObjectProperty<Set<ActiveContent>> activeContentProperty() {
+    return activeContent;
   }
 
   /** {@return página que se muestra, desde 1} */

@@ -174,7 +174,33 @@ final class SignView extends StackPane {
             spacer(),
             change);
     row.setAlignment(Pos.CENTER_LEFT);
-    return new StepCard(1, "Documento", model.documentProperty().isNotNull(), row);
+    return new StepCard(
+        1, "Documento", model.documentProperty().isNotNull(), row, activeContentWarning());
+  }
+
+  /** Aviso de contenido activo (JavaScript, adjuntos…) antes de firmar. */
+  private Node activeContentWarning() {
+    Label warning = new Label();
+    warning.getStyleClass().add("change-warning");
+    warning.setGraphic(Icons.icon(Icons.WARNING, 14, "icon-warn"));
+    warning.setWrapText(true);
+    warning
+        .textProperty()
+        .bind(
+            model
+                .activeContentProperty()
+                .map(found ->
+                    "Este PDF tiene contenido activo: "
+                        + String.join(
+                            ", ",
+                            found.stream()
+                                .map(content -> content.title().toLowerCase(Locale.ROOT))
+                                .toList())
+                        + ". Firmador no lo ejecuta, pero otros lectores podrían mostrar algo"
+                        + " distinto de lo que ve aquí. Firme solo si confía en el origen."));
+    warning.visibleProperty().bind(model.activeContentProperty().map(found -> !found.isEmpty()));
+    warning.managedProperty().bind(warning.visibleProperty());
+    return warning;
   }
 
   private Node certificateStep() {

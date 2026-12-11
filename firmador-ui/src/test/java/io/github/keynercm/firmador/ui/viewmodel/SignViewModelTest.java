@@ -247,4 +247,17 @@ class SignViewModelTest {
     assertThat(viewModel.statusProperty().get().message())
         .contains("distinto del documento original");
   }
+
+  @Test
+  void openingADocumentReportsItsActiveContentAndClosingClearsIt() {
+    fake.activeContent =
+        java.util.Set.of(io.github.keynercm.firmador.domain.ActiveContent.JAVASCRIPT);
+
+    viewModel.openDocument(FakeUi.INPUT);
+
+    assertThat(viewModel.activeContentProperty().get())
+        .containsExactly(io.github.keynercm.firmador.domain.ActiveContent.JAVASCRIPT);
+    viewModel.closeDocument();
+    assertThat(viewModel.activeContentProperty().get()).isEmpty();
+  }
 }

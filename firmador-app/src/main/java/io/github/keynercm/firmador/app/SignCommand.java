@@ -1,5 +1,6 @@
 package io.github.keynercm.firmador.app;
 
+import io.github.keynercm.firmador.domain.ActiveContent;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureRequest;
 import io.github.keynercm.firmador.domain.SignatureToken;
@@ -11,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
@@ -86,6 +88,7 @@ final class SignCommand implements Callable<Integer> {
     Path target = output != null ? output : OutputFiles.defaultOutput(input);
     // Se valida el sello antes de abrir la tarjeta, para no pedir el PIN si la plantilla falla.
     Optional<VisibleStamp> visibleStamp = stamp.toVisibleStamp();
+    warnAboutActiveContent(out, wiring.contentInspector().inspect(document));
 
     try (SignatureToken token =
         Wiring.openToken(
@@ -107,5 +110,17 @@ final class SignCommand implements Callable<Integer> {
     }
     out.println("Documento firmado (PAdES-BASELINE-LTA verificado): " + target.toAbsolutePath());
     return 0;
+  }
+
+  static void warnAboutActiveContent(PrintWriter out, Set<ActiveContent> found) {
+    if (found.isEmpty()) {
+      return;
+    }
+    out.println(
+        "Advertencia: este PDF tiene contenido activo que otros lectores podrían ejecutar:");
+    for (ActiveContent content : found) {
+      out.println("  - " + content.title() + ": " + content.explanation());
+    }
+    out.println("Firmador no lo ejecuta. Firme solo si confía en el origen del documento.");
   }
 }

@@ -108,4 +108,24 @@ class FirmadorCliTest {
     assertThat(run("validar", text.toString())).isEqualTo(1);
     assertThat(err.toString()).contains("no es un documento PDF");
   }
+
+  @Test
+  void signingWarnsAboutActiveContent() {
+    StringWriter text = new StringWriter();
+    PrintWriter writer = new PrintWriter(text, true);
+
+    SignCommand.warnAboutActiveContent(writer, java.util.Set.of());
+    assertThat(text.toString()).isEmpty();
+
+    SignCommand.warnAboutActiveContent(
+        writer,
+        java.util.EnumSet.of(
+            io.github.keynercm.firmador.domain.ActiveContent.JAVASCRIPT,
+            io.github.keynercm.firmador.domain.ActiveContent.EMBEDDED_FILES));
+    assertThat(text.toString())
+        .contains("Advertencia: este PDF tiene contenido activo")
+        .contains("JavaScript")
+        .contains("Archivos adjuntos")
+        .contains("Firme solo si confía en el origen");
+  }
 }
