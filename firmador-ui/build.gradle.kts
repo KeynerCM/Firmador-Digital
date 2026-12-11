@@ -1,4 +1,4 @@
-plugins { id("firmador.java-conventions") }
+plugins { id("firmador.javafx-conventions") }
 
 description = "Interfaz gráfica JavaFX (patrón MVVM)."
 

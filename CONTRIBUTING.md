@@ -69,10 +69,10 @@ Se usa [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), c
 
    ```bash
    ./gradlew :<modulo>:dependencies --write-locks
-   ./gradlew --write-verification-metadata sha256 --no-configuration-cache --refresh-dependencies help build cyclonedxBom
+   ./gradlew --write-verification-metadata sha256 --no-configuration-cache --refresh-dependencies help build installDist cyclonedxBom resolveJavafxAllPlatforms
    ```
 
-3. Revisa en el diff de `gradle/verification-metadata.xml` que solo aparezcan los artefactos esperados.
+3. Revisa en el diff de `gradle/verification-metadata.xml` que solo aparezcan los artefactos esperados. `resolveJavafxAllPlatforms` agrega los JAR de JavaFX de Windows, Linux y macOS, necesarios para que la CI funcione en los tres sistemas.
 
 ## Definición de terminado
 

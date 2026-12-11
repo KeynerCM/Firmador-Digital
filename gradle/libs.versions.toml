@@ -15,6 +15,10 @@ slf4j = "2.0.20"
 # Alineada con la versión que trae EU DSS 6.5.1
 bouncycastle = "1.86"
 jackson = "3.3.0"
+javafx = "25.0.5.1"
+# Alineada con la versión que trae EU DSS 6.5.1
+pdfbox = "3.0.8"
+testfx = "4.0.18"
 spotlessPlugin = "8.12.0"
 errorpronePlugin = "5.2.0"
 spotbugsPlugin = "6.5.15"
@@ -46,6 +50,8 @@ dss-policy-jaxb = { module = "eu.europa.ec.joinup.sd-dss:dss-policy-jaxb" }
 picocli = { module = "info.picocli:picocli", version.ref = "picocli" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+pdfbox = { module = "org.apache.pdfbox:pdfbox", version.ref = "pdfbox" }
+testfx-junit5 = { module = "org.testfx:testfx-junit5", version.ref = "testfx" }
 slf4j-simple = { module = "org.slf4j:slf4j-simple", version.ref = "slf4j" }
 
 # Gradle plugins consumed by build-logic (convention plugins)

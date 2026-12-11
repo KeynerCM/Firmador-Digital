@@ -1,6 +1,6 @@
 # Modelo de amenazas
 
-- **Versión:** fase 3 (diciembre de 2026)
+- **Versión:** fase 4 (diciembre de 2026)
 - **Método:** STRIDE sobre el diagrama de flujo de datos, revisado en cada versión mayor y cuando cambia una frontera de confianza.
 
 ## Alcance
@@ -59,7 +59,7 @@ flowchart LR
 | T6 | Raíz de confianza reemplazada o alterada | Suplantación | Raíz nacional empaquetada y fijada por SHA-256, cotejada con dos fuentes oficiales | ✅ `TrustAnchorsTest` |
 | T7 | Respuesta de TSA u OCSP falsificada (por ejemplo, por HTTP) | Suplantación / integridad | Los sellos y las respuestas OCSP/CRL están firmados; DSS los valida contra la raíz | ✅ `signatureFromAnotherPkiIsNotTrusted` |
 | T8 | Documento alterado después de firmarlo | Integridad | El validador detecta el cambio en el rango firmado (`TOTAL_FAILED`) | ✅ `detectsADocumentModifiedAfterSigning` |
-| T9 | *Shadow attacks* y guardados incrementales maliciosos (se firma o valida algo distinto de lo que se ve) | Integridad | DSS analiza las modificaciones posteriores a la firma | ⏳ Corpus de pdf-insecurity.org y advertencias en la UI (fases 4 y 6) |
+| T9 | *Shadow attacks* y guardados incrementales maliciosos (se firma o valida algo distinto de lo que se ve) | Integridad | DSS analiza las modificaciones posteriores a la firma; la interfaz muestra las páginas renderizadas desde los mismos bytes que se firman | ✅ Vista previa con PDFBox; ⏳ corpus de pdf-insecurity.org y advertencias de contenido activo (fase 6) |
 | T10 | PDF hostil que agota memoria o cuelga el proceso | Denegación de servicio | Límite de 100 MiB y validación de la cabecera antes de procesar | ✅ `PdfDocumentTest`; ⏳ fuzzing con Jazzer y límites de PDFBox (fase 6) |
 | T11 | Sobrescritura o corrupción del archivo de salida | Integridad | Escritura atómica; nunca sobrescribe sin `--sobrescribir` | ✅ `OutputFilesTest` |
 | T12 | Trazas o registros que exponen rutas, cédulas o detalles internos | Divulgación | Errores sin trazas; las causas solo con `--depurar`; DSS solo registra errores por defecto | ✅ `FirmadorCliTest` |
@@ -68,6 +68,8 @@ flowchart LR
 | T16 | Plantilla de sello manipulada para atacar el lector JSON (gadgets de deserialización, archivos enormes) | Manipulación / denegación de servicio | Lectura como árbol JSON sin enlace de clases, campos y versiones desconocidos rechazados, límite de 8 MiB | ✅ `StampTemplateJsonTest` |
 | T17 | Imagen del sello manipulada (bomba de descompresión, formato engañoso) | Denegación de servicio | Firma de archivo PNG/JPEG, máximo 2 MiB y 4096 px por lado, comprobados antes de decodificar | ✅ `StampModelTest`, `Java2dStampRendererTest` |
 | T18 | El sello visible contradice la firma (por ejemplo, otro nombre o una fecha falsa) | Repudio | El nombre y la cédula salen del certificado, no los escribe el usuario; la fecha con valor legal es la del sello de tiempo y la muestra el validador | ✅ `SignDocumentUseCaseTest`; ⚠️ `{cargo}` lo indica el firmante |
+| T19 | PDF hostil abierto en la vista previa (agotar memoria o disco) | Denegación de servicio | Caché en archivos temporales, escala máxima del 400 % y límite de 64 megapíxeles por página; PDF con contraseña rechazados | ✅ `PdfBoxPreviewTest` |
+| T20 | La interfaz se bloquea o usa una llave distinta de la elegida | Integridad | Trabajo lento fuera del hilo de la interfaz; antes de firmar se vuelve a leer la tarjeta y se exige el mismo certificado | ✅ `SignViewModelTest` |
 | T15 | Instalador alterado después del build | Integridad | Releases solo desde CI, con SHA-256, SBOM y atestaciones de procedencia | ⏳ Workflow de release (fase 6) |
 
 ## Riesgos aceptados
@@ -78,4 +80,4 @@ flowchart LR
 
 ## Próxima revisión
 
-Al iniciar la fase 4 (interfaz gráfica), porque agrega la vista previa del documento: la frontera más sensible para "lo que ves es lo que firmas" (T9).
+Al iniciar la fase 6 (endurecimiento), con el corpus de ataques a PDF y el fuzzing.

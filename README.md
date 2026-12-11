@@ -7,7 +7,7 @@
 
 Aplicación de escritorio para **firmar documentos PDF con la firma digital de Costa Rica** (tarjeta y lector), con un sello visual personalizable, sin suscripción y sin enviar documentos a ningún servidor.
 
-> **Estado:** en desarrollo, fase 3 (sello visual). La firma por línea de comandos ya funciona y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
+> **Estado:** en desarrollo, fase 4 (interfaz gráfica). La firma con sello visible ya funciona por línea de comandos y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
 
 ## Objetivos
 
@@ -54,7 +54,18 @@ Requisitos: JDK 25. Gradle no hace falta instalarlo, porque el wrapper descarga 
 ./gradlew cyclonedxBom   # genera el SBOM en build/reports/cyclonedx
 ```
 
-## Uso (fase 1: línea de comandos)
+## Uso
+
+### Interfaz gráfica
+
+```powershell
+./gradlew :firmador-app:installDist
+& ".\firmador-app\build\install\firmador\bin\firmador.bat"
+```
+
+Sin argumentos se abre la ventana: arrastre un PDF, lea la tarjeta, arrastre el sello a donde quiera (o use las posiciones rápidas) y pulse **Firmar documento**. La sección **Validar** muestra el estado de cada firma de un PDF. El diseño está documentado en [docs/diseno-ux.md](docs/diseno-ux.md).
+
+### Línea de comandos
 
 Requisitos: lector de tarjetas con el middleware de la tarjeta instalado y conexión a internet (TSA SINPE y OCSP/CRL).
 
@@ -100,8 +111,8 @@ Para reportar una vulnerabilidad lee [SECURITY.md](SECURITY.md).
 | 0 | Fundaciones: estructura, build, calidad, CI y documentación ✅ (`v0.1.0`) |
 | 1 | Motor de firma por línea de comandos validado en GAUDI ✅ (`v0.2.0`) |
 | 2 | Núcleo hexagonal con PKI de prueba ✅ |
-| 3 | Sello visual con plantillas ← **actual** |
-| 4 | Interfaz JavaFX |
+| 3 | Sello visual con plantillas ✅ (`v0.3.0`) |
+| 4 | Interfaz JavaFX ← **actual** |
 | 5 | Validador y firmado por lotes |
 | 6 | Endurecimiento y versión 1.0 |
 | 7 | Editor de PDF |

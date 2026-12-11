@@ -1,0 +1,100 @@
+package io.github.keynercm.firmador.adapter.pdfbox;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.keynercm.firmador.domain.PageImage;
+import io.github.keynercm.firmador.domain.PageSize;
+import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.SigningException;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import javax.imageio.ImageIO;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
+import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+
+class PdfBoxPreviewTest {
+
+  private static final PdfBoxPreview PREVIEW = new PdfBoxPreview();
+  private static PdfDocument twoPages;
+
+  @BeforeAll
+  static void createDocument() throws IOException {
+    try (PDDocument document = new PDDocument()) {
+      document.addPage(new PDPage(PDRectangle.LETTER));
+      PDPage landscape = new PDPage(PDRectangle.A4);
+      landscape.setRotation(90);
+      document.addPage(landscape);
+      twoPages = PdfDocument.of("dos-paginas.pdf", save(document));
+    }
+  }
+
+  private static byte[] save(PDDocument document) throws IOException {
+    try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      document.save(out);
+      return out.toByteArray();
+    }
+  }
+
+  @Test
+  void reportsVisiblePageSizesIncludingRotation() {
+    assertThat(PREVIEW.pageSizes(twoPages))
+        .containsExactly(
+            new PageSize(PDRectangle.LETTER.getWidth(), PDRectangle.LETTER.getHeight()),
+            new PageSize(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth()));
+  }
+
+  @Test
+  void rendersAPageAtTheRequestedScale() throws IOException {
+    PageImage image = PREVIEW.renderPage(twoPages, 1, 1.0);
+
+    assertThat(image.widthPixels()).isEqualTo(612);
+    assertThat(image.heightPixels()).isEqualTo(792);
+    assertThat(ImageIO.read(new ByteArrayInputStream(image.png())).getWidth()).isEqualTo(612);
+    assertThat(PREVIEW.renderPage(twoPages, 1, 0.5).widthPixels()).isEqualTo(306);
+  }
+
+  @Test
+  void rejectsPagesThatDoNotExistAndInvalidScales() {
+    assertThatThrownBy(() -> PREVIEW.renderPage(twoPages, 3, 1.0))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("no existe");
+    assertThatThrownBy(() -> PREVIEW.renderPage(twoPages, 1, 4.5))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> PREVIEW.renderPage(twoPages, 1, 0))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void explainsThatPasswordProtectedDocumentsCannotBeOpened() throws IOException {
+    PdfDocument protectedDocument;
+    try (PDDocument document = new PDDocument()) {
+      document.addPage(new PDPage());
+      StandardProtectionPolicy policy =
+          new StandardProtectionPolicy("propietario", "usuario", new AccessPermission());
+      policy.setEncryptionKeyLength(256);
+      document.protect(policy);
+      protectedDocument = PdfDocument.of("protegido.pdf", save(document));
+    }
+
+    assertThatThrownBy(() -> PREVIEW.pageSizes(protectedDocument))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("contraseña");
+  }
+
+  @Test
+  void reportsDamagedDocuments() {
+    PdfDocument damaged =
+        PdfDocument.of(
+            "danado.pdf", "%PDF-1.7\nesto no es un PDF".getBytes(StandardCharsets.US_ASCII));
+
+    assertThatThrownBy(() -> PREVIEW.pageSizes(damaged)).isInstanceOf(SigningException.class);
+  }
+}

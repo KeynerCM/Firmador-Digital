@@ -6,6 +6,31 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-10
+
+Fase 4: interfaz gráfica JavaFX con documento continuo, sello arrastrable entre hojas y panel guiado, validada con la tarjeta real en GAUDI.
+
+### Added
+
+- Interfaz gráfica JavaFX 25 (fase 4): `firmador` sin argumentos abre la ventana; con argumentos sigue la línea de comandos.
+- Documento con desplazamiento continuo y miniaturas, panel guiado en cuatro pasos (documento, certificado, sello y detalles), capa de progreso y tarjeta de éxito con acciones.
+- Sello directo sobre el documento: se arrastra desde cualquier parte (también entre hojas), se redimensiona desde la esquina, se ubica con doble clic, se mueve con las flechas y tiene posiciones rápidas.
+- Validación con resumen y una tarjeta por firma con su veredicto.
+- Puerto `PdfPreview` implementado con PDFBox, con límites ante PDF hostiles.
+- Pruebas de ViewModels sin pantalla y prueba de ventana con capturas y arrastre del sello, ejecutadas en CI (Xvfb en Linux).
+- ADR 0007, `docs/diseno-ux.md` y guía de aceptación de la fase 4.
+
+### Fixed
+
+- El sello no se podía arrastrar con el ratón: solo respondían sus píxeles opacos.
+- Etiquetas que JavaFX pintaba en blanco sobre fondos transparentes.
+- Las entradas de la fase 4 que faltaban en este CHANGELOG.
+
+### Changed
+
+- Gradle descarga primero del espejo de Maven Central de Google; la integridad la siguen garantizando las sumas SHA-256.
+- La instalación de SoftHSM en CI reintenta las descargas de apt.
+
 ## [0.3.0] - 2026-12-10
 
 Fases 2 y 3: núcleo probado sin red (PKI de prueba, firma LTA de punta a punta, PKCS#11 con SoftHSM, modelo de amenazas) y sello visible personalizable dentro de la firma, validado con la tarjeta real en GAUDI.
@@ -68,7 +93,8 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...dev
+[0.4.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/KeynerCM/Firmador-Digital/releases/tag/v0.1.0

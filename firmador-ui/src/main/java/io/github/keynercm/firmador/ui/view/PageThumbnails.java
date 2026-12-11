@@ -1,0 +1,136 @@
+package io.github.keynercm.firmador.ui.view;
+
+import io.github.keynercm.firmador.domain.PageImage;
+import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.PdfPreview;
+import io.github.keynercm.firmador.ui.UiExecutor;
+import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
+import java.io.ByteArrayInputStream;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.IntConsumer;
+import java.util.stream.IntStream;
+import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+
+/** Miniaturas de las páginas; un clic lleva a la página y una marca indica dónde está el sello. */
+final class PageThumbnails extends ListView<Integer> {
+
+  private static final double THUMB_WIDTH = 112;
+
+  private final SignViewModel model;
+  private final PdfPreview preview;
+  private final UiExecutor executor;
+  private final Map<Integer, Image> cache = new HashMap<>();
+  private final ObservableList<Integer> pageNumbers = FXCollections.observableArrayList();
+  private boolean syncing;
+  private int generation;
+
+  PageThumbnails(
+      SignViewModel model, PdfPreview preview, UiExecutor executor, IntConsumer onSelect) {
+    this.model = model;
+    this.preview = preview;
+    this.executor = executor;
+    getStyleClass().add("thumbnails");
+    setItems(pageNumbers);
+    setPrefWidth(156);
+    setMinWidth(156);
+    setCellFactory(list -> new ThumbnailCell());
+
+    model
+        .pages()
+        .addListener((ListChangeListener.Change<?> change) -> {
+          generation++;
+          cache.clear();
+          pageNumbers.setAll(IntStream.rangeClosed(1, model.pages().size()).boxed().toList());
+          syncing = true;
+          getSelectionModel().select(Integer.valueOf(model.currentPageProperty().get()));
+          syncing = false;
+        });
+    getSelectionModel()
+        .selectedItemProperty()
+        .addListener((observable, previous, page) -> {
+          if (page != null && !syncing) {
+            onSelect.accept(page);
+          }
+        });
+    model
+        .currentPageProperty()
+        .addListener((observable, previous, page) -> {
+          syncing = true;
+          getSelectionModel().select(Integer.valueOf(page.intValue()));
+          scrollTo(Math.max(0, page.intValue() - 2));
+          syncing = false;
+        });
+    model.stampPageProperty().addListener(observable -> refresh());
+    model.visibleStampProperty().addListener(observable -> refresh());
+  }
+
+  /** Celda con la miniatura, el número de página y la marca del sello. */
+  private final class ThumbnailCell extends ListCell<Integer> {
+    private final ImageView image = new ImageView();
+    private final Label number = new Label();
+    private final Label stampBadge = new Label("Sello");
+    private final StackPane frame = new StackPane(image, stampBadge);
+    private final VBox content = new VBox(6, frame, number);
+
+    ThumbnailCell() {
+      image.setPreserveRatio(true);
+      image.setFitWidth(THUMB_WIDTH);
+      frame.getStyleClass().add("thumb-frame");
+      stampBadge.getStyleClass().add("thumb-badge");
+      StackPane.setAlignment(stampBadge, Pos.BOTTOM_RIGHT);
+      number.getStyleClass().add("thumb-number");
+      content.setAlignment(Pos.CENTER);
+      setGraphic(null);
+    }
+
+    @Override
+    protected void updateItem(Integer page, boolean empty) {
+      super.updateItem(page, empty);
+      if (empty || page == null) {
+        setGraphic(null);
+        return;
+      }
+      number.setText(String.valueOf(page));
+      stampBadge.setVisible(
+          model.visibleStampProperty().get() && model.stampPageProperty().get() == page);
+      double ratio = model.pages().get(page - 1).height() / model.pages().get(page - 1).width();
+      frame.setMinHeight(THUMB_WIDTH * ratio);
+      image.setImage(cache.get(page));
+      if (!cache.containsKey(page)) {
+        load(page, this);
+      }
+      setGraphic(content);
+      setAccessibleText("Página " + page);
+    }
+  }
+
+  private void load(int page, ThumbnailCell cell) {
+    PdfDocument document = model.documentProperty().get();
+    if (document == null) {
+      return;
+    }
+    int requestedIn = generation;
+    executor.run(
+        () -> preview.renderPage(document, page, 0.3),
+        (PageImage rendered) -> {
+          if (requestedIn == generation) {
+            cache.put(page, new Image(new ByteArrayInputStream(rendered.png())));
+            if (cell.getItem() != null && cell.getItem() == page) {
+              cell.updateItem(page, false);
+            }
+          }
+        },
+        error -> {});
+  }
+}
