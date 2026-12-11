@@ -47,6 +47,22 @@ flowchart TB
   dss & token & pdfbox & infra --> domain
 ```
 
+## Instalar
+
+En [Releases](https://github.com/KeynerCM/Firmador-Digital/releases) está el instalador de cada sistema. No hace falta instalar Java: va incluido.
+
+- **Windows:** `Firmador-X.Y.Z.msi`. Se instala para el usuario actual, sin permisos de administrador, y crea los accesos **Firmador** en el menú Inicio y en el escritorio. Mientras el instalador no esté firmado, SmartScreen muestra una advertencia: elija "Más información" y "Ejecutar de todas formas".
+- **macOS:** `Firmador-X.Y.Z.dmg`.
+- **Linux:** `firmador-digital_X.Y.Z_amd64.deb`.
+
+Para la línea de comandos, el instalador también trae `firmador-consola`. Hace falta el middleware de la tarjeta, que distribuye el BCCR.
+
+Cada archivo del release tiene su SHA-256 y una atestación de procedencia:
+
+```bash
+gh attestation verify Firmador-X.Y.Z.msi --repo KeynerCM/Firmador-Digital
+```
+
 ## Compilar
 
 Requisitos: JDK 25. Gradle no hace falta instalarlo, porque el wrapper descarga la versión exacta y verifica su suma SHA-256.
@@ -55,6 +71,8 @@ Requisitos: JDK 25. Gradle no hace falta instalarlo, porque el wrapper descarga 
 ./gradlew build          # compila, analiza, prueba y verifica cobertura
 ./gradlew spotlessApply  # formatea el código (google-java-format)
 ./gradlew cyclonedxBom   # genera el SBOM en build/reports/cyclonedx
+./gradlew :firmador-app:jpackageImage      # carpeta con Firmador.exe y Java incluido
+./gradlew :firmador-app:jpackageInstaller  # instalador del sistema actual (en Windows requiere WiX)
 ```
 
 ## Uso

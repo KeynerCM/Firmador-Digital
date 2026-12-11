@@ -75,7 +75,7 @@ flowchart LR
 | T23 | Textos del PDF validado (nombres, mensajes) manipulados para engañar en el informe o romperlo | Manipulación | Se quitan los caracteres de control y se recortan antes de escribir el PDF; los controles de JavaFX no interpretan marcado | ✅ `PdfValidationReportExporterTest` |
 | T24 | Informe que muestra como válida una firma cuyo documento cambió después de forma sospechosa | Integridad | Los cambios no clasificados o con diferencias visuales se advierten siempre, aunque el resultado global sea válido | ✅ `SignatureDetailsTest`, `DssValidationDetailsTest`, `PdfValidationReportExporterTest` |
 | T25 | Un lote reemplaza archivos o vuelve a firmar resultados anteriores | Integridad | Nombres libres (`-firmado (2).pdf`), escritura atómica sin reemplazo y carpetas sin los `-firmado` | ✅ `OutputFilesTest`, `Phase5IntegrationTest` |
-| T15 | Instalador alterado después del build | Integridad | Releases solo desde CI, con SHA-256, SBOM y atestaciones de procedencia | ⏳ Workflow de release (fase 6) |
+| T15 | Instalador alterado después del build | Integridad | Releases solo desde CI, con SHA-256, SBOM y atestaciones de procedencia; firma Authenticode del instalador (ADR 0009) | ✅ `release.yml` (SHA-256, SBOM y atestación); ⏳ firma Authenticode |
 
 ## Riesgos aceptados
 
