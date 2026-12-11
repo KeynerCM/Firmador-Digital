@@ -80,6 +80,25 @@ jobs:
           mkdir -p dist
           cp firmador-app/build/jpackage/installer/*/* dist/
 
+      # Regresión: el MSI solo debe crear accesos directos para "Firmador" (la ventana), nunca para
+      # la línea de comandos, que abre una consola.
+      - name: Check shortcuts in the MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem dist -Filter *.msi | Select-Object -First 1
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($msi.FullName, 0))
+          $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @('SELECT `Name` FROM `Shortcut`'))
+          $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
+          $names = @()
+          while ($record = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)) {
+            $names += $record.GetType().InvokeMember('StringData', 'GetProperty', $null, $record, 1)
+          }
+          Write-Host "Accesos directos: $($names -join ', ')"
+          if ($names.Count -eq 0) { throw 'El MSI no crea ningún acceso directo' }
+          if ($names | Where-Object { $_ -match 'consola' }) { throw 'El MSI crea accesos directos para firmador-consola' }
+
       - name: Checksums
         working-directory: dist
         run: |

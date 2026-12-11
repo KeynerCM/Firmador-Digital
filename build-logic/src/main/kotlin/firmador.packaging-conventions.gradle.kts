@@ -196,8 +196,16 @@ val jpackageInstaller by
     group = "distribution"
     description =
       "Crea el instalador del sistema actual (EXE o MSI, DMG o DEB). En Windows necesita WiX."
+    // Se construye desde los JAR y el runtime, no desde la carpeta de jpackageImage: con
+    // --app-image, jpackage pierde la configuración de cada lanzador y crea accesos directos
+    // también para firmador-consola. jpackageImage deja escrito el archivo de ese lanzador.
     dependsOn(jpackageImage)
-    val image = packaging.map { it.dir("image") }
+    val runtime = packaging.map { it.dir("runtime") }
+    val input = packaging.map { it.dir("input") }
+    val consoleLauncher = packaging.map { it.file("firmador-consola.properties") }
+    val mainJar = tasks.named<Jar>("jar").flatMap { it.archiveFileName }
+    val mainClass = applicationMainClass
+    val icon = iconFile
     // Tipo de instalador: en Windows "exe" (por defecto) o "msi"; cada uno en su carpeta.
     val type =
       providers
@@ -219,7 +227,10 @@ val jpackageInstaller by
     val upgradeUuid = windowsUpgradeUuid
     val windows = isWindows
     val mac = isMac
-    inputs.dir(image)
+    inputs.dir(runtime)
+    inputs.dir(input)
+    inputs.file(consoleLauncher)
+    inputs.file(iconFile)
     inputs.file(licenseFile)
     inputs.property("type", type)
     outputs.dir(output)
@@ -240,8 +251,24 @@ val jpackageInstaller by
             summary,
             "--copyright",
             "Copyright 2026 KeynerCM. Licencia Apache 2.0.",
-            "--app-image",
-            image.get().dir(if (mac) "$name.app" else name).asFile.absolutePath,
+            "--icon",
+            icon.asFile.absolutePath,
+            "--input",
+            input.get().asFile.absolutePath,
+            "--main-jar",
+            mainJar.get(),
+            "--main-class",
+            mainClass.get(),
+            "--runtime-image",
+            runtime.get().asFile.absolutePath,
+            "--java-options",
+            "--module-path=\$APPDIR",
+            "--java-options",
+            "--add-modules=ALL-MODULE-PATH,jdk.net,java.naming",
+            "--java-options",
+            "--enable-native-access=javafx.graphics",
+            "--add-launcher",
+            "firmador-consola=${consoleLauncher.get().asFile.absolutePath}",
             "--license-file",
             license.asFile.absolutePath,
             "--about-url",
@@ -264,7 +291,13 @@ val jpackageInstaller by
                 "--win-upgrade-uuid",
                 upgradeUuid,
               )
-            mac -> listOf("--mac-package-name", "Firmador Digital")
+            mac ->
+              listOf(
+                "--mac-package-name",
+                "Firmador Digital",
+                "--mac-package-identifier",
+                "io.github.keynercm.firmador",
+              )
             else ->
               listOf(
                 "--linux-package-name",
