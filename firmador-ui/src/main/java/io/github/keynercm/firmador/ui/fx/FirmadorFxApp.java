@@ -4,6 +4,7 @@ import io.github.keynercm.firmador.ui.UiServices;
 import io.github.keynercm.firmador.ui.view.MainView;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
+import io.github.keynercm.firmador.ui.viewmodel.TemplateEditorViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
@@ -39,6 +40,7 @@ public final class FirmadorFxApp extends Application {
             sign,
             new BatchViewModel(services, executor, sign),
             new ValidationViewModel(services, executor),
+            new TemplateEditorViewModel(services, executor),
             services.preview(),
             services.templates(),
             executor,
