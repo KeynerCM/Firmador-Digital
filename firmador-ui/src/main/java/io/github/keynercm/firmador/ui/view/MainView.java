@@ -1,6 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
 import io.github.keynercm.firmador.domain.PdfPreview;
+import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
@@ -8,15 +9,18 @@ import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
 import java.util.function.Consumer;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
-/** Ventana principal: encabezado y pestañas de firma y validación. */
+/** Ventana principal: encabezado con la identidad, navegación y estado de la tarjeta. */
 public final class MainView extends BorderPane {
 
   /**
@@ -37,28 +41,66 @@ public final class MainView extends BorderPane {
       UiExecutor executor,
       Consumer<String> openUri) {
     getStyleClass().add("main");
+    SignView signView = new SignView(sign, preview, templates, executor, openUri);
+    ValidateView validateView = new ValidateView(validation);
+    StackPane content = new StackPane(signView, validateView);
 
+    ToggleGroup sections = new ToggleGroup();
+    ToggleButton signTab = section("Firmar", Icons.PEN, sections);
+    ToggleButton validateTab = section("Validar", Icons.SHIELD, sections);
+    signTab.setSelected(true);
+    sections
+        .selectedToggleProperty()
+        .addListener((observable, previous, next) -> {
+          if (next == null) {
+            previous.setSelected(true);
+          }
+        });
+    signView.visibleProperty().bind(signTab.selectedProperty());
+    validateView.visibleProperty().bind(validateTab.selectedProperty());
+    HBox nav = new HBox(4, signTab, validateTab);
+    nav.getStyleClass().add("segmented");
+
+    setTop(header(sign, nav));
+    setCenter(content);
+  }
+
+  private static Node header(SignViewModel sign, Node nav) {
+    StackPane logo = new StackPane(Icons.icon(Icons.PEN, 22, "icon-on-accent"));
+    logo.getStyleClass().add("logo");
+    logo.setMinSize(40, 40);
+    logo.setMaxSize(40, 40);
     Label title = new Label("Firmador Digital");
     title.getStyleClass().add("app-title");
-    Label subtitle = new Label("Firma digital de Costa Rica · PAdES-BASELINE-LTA");
+    Label subtitle = new Label("Firma digital de Costa Rica");
     subtitle.getStyleClass().add("app-subtitle");
-    Region spacer = new Region();
-    HBox.setHgrow(spacer, Priority.ALWAYS);
+    HBox brand = new HBox(12, logo, new VBox(0, title, subtitle));
+    brand.setAlignment(Pos.CENTER_LEFT);
+
     Label card = new Label();
-    card.getStyleClass().add("card-chip");
-    card.textProperty().bind(sign.cardSummary());
-    HBox header = new HBox(12, title, subtitle, spacer, card);
+    card.getStyleClass().add("card-pill");
+    card.setGraphic(Icons.icon(Icons.CARD, 16, "icon-on-dark"));
+    card.textProperty()
+        .bind(
+            sign.selectedKeyProperty()
+                .map(key -> StampValues.displayName(key.subjectName()))
+                .orElse("Tarjeta sin leer"));
+
+    Region left = new Region();
+    Region right = new Region();
+    HBox.setHgrow(left, Priority.ALWAYS);
+    HBox.setHgrow(right, Priority.ALWAYS);
+    HBox header = new HBox(16, brand, left, nav, right, card);
     header.setAlignment(Pos.CENTER_LEFT);
-    header.setPadding(new Insets(14, 20, 14, 20));
+    header.setPadding(new Insets(12, 22, 12, 22));
     header.getStyleClass().add("app-header");
+    return header;
+  }
 
-    Tab signTab = new Tab("Firmar", new SignView(sign, preview, templates, executor, openUri));
-    Tab validateTab = new Tab("Validar", new ValidateView(validation));
-    signTab.setClosable(false);
-    validateTab.setClosable(false);
-    TabPane tabs = new TabPane(signTab, validateTab);
-
-    setTop(header);
-    setCenter(tabs);
+  private static ToggleButton section(String text, String icon, ToggleGroup group) {
+    ToggleButton button = new ToggleButton(text, Icons.icon(icon, 16, "icon-on-dark"));
+    button.setToggleGroup(group);
+    button.getStyleClass().add("segment");
+    return button;
   }
 }

@@ -1,68 +1,51 @@
 package io.github.keynercm.firmador.ui.view;
 
-import io.github.keynercm.firmador.domain.PageImage;
-import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.PdfPreview;
-import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
-import java.io.ByteArrayInputStream;
+import io.github.keynercm.firmador.ui.viewmodel.SignViewModel.StampCorner;
+import io.github.keynercm.firmador.ui.viewmodel.Status;
 import java.io.File;
-import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 import java.util.function.Consumer;
-import javafx.beans.Observable;
 import javafx.beans.binding.Bindings;
+import javafx.beans.binding.BooleanBinding;
+import javafx.beans.property.StringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
-import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.Separator;
-import javafx.scene.control.Slider;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
-import javafx.scene.image.Image;
-import javafx.scene.image.ImageView;
-import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
-/** Pantalla de firma: visor del documento con el sello arrastrable y panel de opciones. */
-final class SignView extends BorderPane {
+/**
+ * Pantalla de firma: miniaturas, documento completo con el sello arrastrable y panel guiado en
+ * cuatro pasos (documento, certificado, sello y detalles) con el botón de firma siempre a la vista.
+ */
+final class SignView extends StackPane {
 
   private static final DateTimeFormatter EXPIRY =
       DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT).withZone(ZoneId.systemDefault());
 
-  private static final double PAGE_PADDING = 24;
-
   private final SignViewModel model;
-  private final PdfPreview preview;
   private final TemplateCatalog templates;
   private final UiExecutor executor;
-
-  private final ImageView page = new ImageView();
-  private final ImageView stamp = new ImageView();
-  private final Pane pageLayer = new Pane();
-  private final ComboBox<Integer> zoom = new ComboBox<>();
-  private final ScrollPane scroll = new ScrollPane();
-  private double dragOffsetX;
-  private double dragOffsetY;
+  private final DocumentCanvas canvas;
 
   SignView(
       SignViewModel model,
@@ -71,301 +54,239 @@ final class SignView extends BorderPane {
       UiExecutor executor,
       Consumer<String> openUri) {
     this.model = model;
-    this.preview = preview;
     this.templates = templates;
     this.executor = executor;
+    this.canvas = new DocumentCanvas(model, preview, executor);
     getStyleClass().add("sign-view");
 
-    DropZone dropZone = new DropZone("Firme un documento", model::openDocument);
-    StackPane viewer = buildViewer();
-    StackPane center = new StackPane(dropZone, viewer);
-    viewer.visibleProperty().bind(model.documentProperty().isNotNull());
-    dropZone.visibleProperty().bind(model.documentProperty().isNull());
+    DropZone empty =
+        new DropZone(
+            "Firme un documento PDF",
+            "Arrastre el archivo aquí o elíjalo desde su equipo. Después lea su tarjeta,"
+                + " ubique el sello y firme.",
+            model::openDocument);
+    empty.visibleProperty().bind(model.documentProperty().isNull());
 
-    setTop(buildToolbar(dropZone));
-    setCenter(center);
-    setRight(buildPanel(openUri));
+    PageThumbnails thumbnails = new PageThumbnails(model, preview, executor, canvas::scrollToPage);
+    Node zoomBar = zoomBar();
+    StackPane documentArea = new StackPane(canvas, zoomBar);
+    StackPane.setAlignment(zoomBar, Pos.BOTTOM_CENTER);
+    HBox.setHgrow(documentArea, Priority.ALWAYS);
+    HBox workspace = new HBox(thumbnails, documentArea, sidePanel());
+    workspace.visibleProperty().bind(model.documentProperty().isNotNull());
 
-    Observable[] pageInputs = {
-      model.documentProperty(), model.currentPageProperty(), zoom.valueProperty()
-    };
-    for (Observable input : pageInputs) {
-      input.addListener(observable -> renderPage());
-    }
-    Observable[] stampInputs = {
-      model.selectedKeyProperty(),
-      model.templateProperty(),
-      model.positionProperty(),
-      model.reasonProperty(),
-      model.locationProperty(),
-      model.stampWidthProperty(),
-      model.documentProperty()
-    };
-    for (Observable input : stampInputs) {
-      input.addListener(observable -> renderStamp());
-    }
+    getChildren().addAll(empty, workspace, Overlays.busy(model), Overlays.success(model, openUri));
   }
 
-  private HBox buildToolbar(DropZone dropZone) {
-    Button open = new Button("Abrir…");
-    open.setOnAction(event -> dropZone.choosePdf(model::openDocument));
+  /** Muestra la página del sello y lo centra en la vista. */
+  void goToStamp() {
+    canvas.scrollToPage(model.stampPageProperty().get());
+    canvas.layout();
+    canvas.scrollToStamp();
+  }
 
-    Button previous = new Button("◀");
-    previous.setTooltip(new Tooltip("Página anterior"));
-    previous.setAccessibleText("Página anterior");
-    previous.setOnAction(
-        event -> model.currentPageProperty().set(model.currentPageProperty().get() - 1));
-    previous.disableProperty().bind(model.currentPageProperty().lessThanOrEqualTo(1));
-
-    Button next = new Button("▶");
-    next.setTooltip(new Tooltip("Página siguiente"));
-    next.setAccessibleText("Página siguiente");
-    next.setOnAction(
-        event -> model.currentPageProperty().set(model.currentPageProperty().get() + 1));
-    next.disableProperty()
-        .bind(model.currentPageProperty().greaterThanOrEqualTo(Bindings.size(model.pages())));
-
-    Label pageLabel = new Label();
-    pageLabel
+  private Node zoomBar() {
+    Button out = new Button("−");
+    out.setAccessibleText("Alejar");
+    out.setTooltip(new Tooltip("Alejar (Ctrl + rueda del ratón)"));
+    out.setOnAction(event -> canvas.zoomBy(1 / 1.2));
+    Button in = new Button("+");
+    in.setAccessibleText("Acercar");
+    in.setTooltip(new Tooltip("Acercar (Ctrl + rueda del ratón)"));
+    in.setOnAction(event -> canvas.zoomBy(1.2));
+    Label percent = new Label();
+    percent.getStyleClass().add("zoom-label");
+    percent
         .textProperty()
+        .bind(canvas.scaleProperty().map(scale -> Math.round(scale.doubleValue() * 100) + " %"));
+    Button fit = new Button("Ajustar");
+    fit.setTooltip(new Tooltip("Ajustar al ancho de la ventana"));
+    fit.setOnAction(event -> canvas.fitWidth());
+    Label page = new Label();
+    page.getStyleClass().add("zoom-label");
+    page.textProperty()
         .bind(
             Bindings.createStringBinding(
-                () ->
-                    model.pages().isEmpty()
-                        ? ""
-                        : "Página "
-                            + model.currentPageProperty().get()
-                            + " de "
-                            + model.pages().size(),
+                () -> "Página " + model.currentPageProperty().get() + " de " + model.pages().size(),
                 model.currentPageProperty(),
                 model.pages()));
-
-    zoom.getItems().setAll(50, 75, 100, 125, 150, 200);
-    zoom.setValue(100);
-    zoom.setAccessibleText("Zoom");
-    zoom.setButtonCell(zoomCell());
-    zoom.setCellFactory(list -> zoomCell());
-
-    // El sello empieza en la última página; se indica dónde está para que no se pierda de vista.
-    Label stampLocation = new Label();
-    stampLocation.getStyleClass().add("stamp-chip");
-    stampLocation
-        .textProperty()
-        .bind(
-            Bindings.createStringBinding(
-                () -> "Sello en la página " + model.stampPageProperty().get(),
-                model.stampPageProperty()));
-    stampLocation
-        .visibleProperty()
-        .bind(model.documentProperty().isNotNull().and(model.visibleStampProperty()));
-    stampLocation.managedProperty().bind(stampLocation.visibleProperty());
-
-    Button goToStamp = new Button("Ir al sello");
-    goToStamp.setOnAction(event -> goToStamp());
-    goToStamp
-        .visibleProperty()
-        .bind(
-            stampLocation
-                .visibleProperty()
-                .and(model.stampPageProperty().isNotEqualTo(model.currentPageProperty())));
-    goToStamp.managedProperty().bind(goToStamp.visibleProperty());
-
-    Button stampHere = new Button("Llevar el sello a esta página");
-    stampHere.setOnAction(event -> model.moveStampToPage(model.currentPageProperty().get()));
-    stampHere.visibleProperty().bind(goToStamp.visibleProperty());
-    stampHere.managedProperty().bind(stampHere.visibleProperty());
-
-    Region spacer = new Region();
-    HBox.setHgrow(spacer, Priority.ALWAYS);
-    HBox toolbar =
-        new HBox(
-            8,
-            open,
-            verticalSeparator(),
-            previous,
-            pageLabel,
-            next,
-            verticalSeparator(),
-            zoom,
-            spacer,
-            stampLocation,
-            goToStamp,
-            stampHere);
-    toolbar.setAlignment(Pos.CENTER_LEFT);
-    toolbar.setPadding(new Insets(8, 12, 8, 12));
-    toolbar.getStyleClass().add("toolbar");
-    toolbar.disableProperty().bind(model.busyProperty());
-    return toolbar;
+    Button toStamp = new Button("Ir al sello", Icons.icon(Icons.STAMP, 14, "icon-primary"));
+    toStamp.setOnAction(event -> goToStamp());
+    toStamp.visibleProperty().bind(model.visibleStampProperty());
+    toStamp.managedProperty().bind(toStamp.visibleProperty());
+    HBox bar = new HBox(6, page, separator(), out, percent, in, fit, separator(), toStamp);
+    bar.getStyleClass().add("floating-bar");
+    bar.setAlignment(Pos.CENTER);
+    bar.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+    StackPane.setMargin(bar, new Insets(0, 0, 18, 0));
+    return bar;
   }
 
-  /** Muestra la página del sello y desplaza la vista para que el sello quede a la vista. */
-  void goToStamp() {
-    model.currentPageProperty().set(model.stampPageProperty().get());
-    scroll.layout();
-    double viewport = scroll.getViewportBounds().getHeight();
-    double content = scroll.getContent().getBoundsInLocal().getHeight();
-    if (content <= viewport) {
-      return;
-    }
-    double stampCenter =
-        PAGE_PADDING + (model.stampYProperty().get() + model.stampHeight() / 2) * scale();
-    double target = (stampCenter - viewport / 2) / (content - viewport);
-    scroll.setVvalue(Math.max(0, Math.min(1, target)));
-  }
-
-  private static Separator verticalSeparator() {
-    return new Separator(javafx.geometry.Orientation.VERTICAL);
-  }
-
-  private static ListCell<Integer> zoomCell() {
-    return new ListCell<>() {
-      @Override
-      protected void updateItem(Integer value, boolean empty) {
-        super.updateItem(value, empty);
-        setText(empty || value == null ? null : value + " %");
-      }
-    };
-  }
-
-  private StackPane buildViewer() {
-    page.setPreserveRatio(true);
-    page.getStyleClass().add("page");
-    stamp.setPreserveRatio(true);
-    stamp.setCursor(Cursor.MOVE);
-    stamp.getStyleClass().add("stamp-overlay");
-    stamp.setAccessibleText("Sello de la firma; arrástrelo para moverlo");
-    stamp
-        .visibleProperty()
-        .bind(
-            model
-                .visibleStampProperty()
-                .and(model.stampPageProperty().isEqualTo(model.currentPageProperty())));
-    Tooltip.install(stamp, new Tooltip("Arrastre el sello para ubicarlo"));
-
-    stamp.setOnMousePressed(event -> {
-      dragOffsetX = event.getX();
-      dragOffsetY = event.getY();
-    });
-    stamp.setOnMouseDragged(event -> {
-      double x = stamp.getLayoutX() + event.getX() - dragOffsetX;
-      double y = stamp.getLayoutY() + event.getY() - dragOffsetY;
-      model.moveStamp(x / scale(), y / scale());
-    });
-    stamp
-        .layoutXProperty()
-        .bind(
-            model
-                .stampXProperty()
-                .multiply(Bindings.createDoubleBinding(this::scale, zoom.valueProperty())));
-    stamp
-        .layoutYProperty()
-        .bind(
-            model
-                .stampYProperty()
-                .multiply(Bindings.createDoubleBinding(this::scale, zoom.valueProperty())));
-    stamp
-        .fitWidthProperty()
-        .bind(
-            model
-                .stampWidthProperty()
-                .multiply(Bindings.createDoubleBinding(this::scale, zoom.valueProperty())));
-
-    pageLayer.getChildren().addAll(page, stamp);
-    pageLayer.getStyleClass().add("page-layer");
-    StackPane wrapper = new StackPane(pageLayer);
-    wrapper.setPadding(new Insets(PAGE_PADDING));
-    scroll.setContent(wrapper);
+  private Node sidePanel() {
+    VBox steps = new VBox(14, documentStep(), certificateStep(), stampStep(), detailsStep());
+    steps.setPadding(new Insets(18));
+    ScrollPane scroll = new ScrollPane(steps);
     scroll.setFitToWidth(true);
-    scroll.setFitToHeight(true);
-    scroll.getStyleClass().add("viewer");
-    StackPane viewer = new StackPane(scroll);
-    pageLayer.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-    return viewer;
-  }
+    scroll.getStyleClass().add("side-scroll");
+    VBox.setVgrow(scroll, Priority.ALWAYS);
 
-  private VBox buildPanel(Consumer<String> openUri) {
-    Label certificateTitle = section("Certificado");
-    ComboBox<SigningKey> keys = new ComboBox<>(model.keys());
-    keys.valueProperty().bindBidirectional(model.selectedKeyProperty());
-    keys.setMaxWidth(Double.MAX_VALUE);
-    keys.setPromptText("Lea la tarjeta");
-    keys.setCellFactory(list -> keyCell());
-    keys.setButtonCell(keyCell());
-    Button readCard = new Button("Leer tarjeta");
-    readCard.setMaxWidth(Double.MAX_VALUE);
-    readCard.setOnAction(event -> model.readCard());
-
-    Label stampTitle = section("Sello visible");
-    CheckBox visible = new CheckBox("Mostrar sello en el documento");
-    visible.selectedProperty().bindBidirectional(model.visibleStampProperty());
-    Label templateName = new Label();
-    templateName
-        .textProperty()
-        .bind(
-            Bindings.createStringBinding(
-                () -> "Plantilla: " + model.templateProperty().get().name(),
-                model.templateProperty()));
-    Button chooseTemplate = new Button("Cambiar…");
-    chooseTemplate.setOnAction(event -> chooseTemplate());
-    Button defaultTemplate = new Button("Predeterminada");
-    defaultTemplate.setOnAction(event -> model.templateProperty().set(templates.defaultTemplate()));
-    HBox templateButtons = new HBox(6, chooseTemplate, defaultTemplate);
-    Slider width = new Slider(60, 420, model.stampWidthProperty().get());
-    width.valueProperty().bindBidirectional(model.stampWidthProperty());
-    width.setAccessibleText("Ancho del sello");
-    Label widthLabel = new Label("Tamaño del sello");
-    VBox stampOptions = new VBox(8, templateName, templateButtons, widthLabel, width);
-    stampOptions.disableProperty().bind(model.visibleStampProperty().not());
-    VBox stampBox = new VBox(8, visible, stampOptions);
-
-    Label detailsTitle = section("Datos de la firma");
-    TextField position = field("Cargo (opcional)", model.positionProperty());
-    TextField reason = field("Motivo (opcional)", model.reasonProperty());
-    TextField location = field("Lugar (opcional)", model.locationProperty());
-
-    Button sign = new Button("_Firmar documento");
-    sign.getStyleClass().add("primary");
+    Button sign = new Button("Firmar documento", Icons.icon(Icons.PEN, 18, "icon-on-accent"));
+    sign.getStyleClass().addAll("primary", "sign-button");
     sign.setMaxWidth(Double.MAX_VALUE);
     sign.setDefaultButton(true);
     sign.disableProperty().bind(model.canSignBinding().not());
     sign.setOnAction(event -> model.sign());
+    Label hint = new Label("Sello de tiempo SINPE · PAdES-BASELINE-LTA");
+    hint.getStyleClass().add("muted-small");
+    hint.setGraphic(Icons.icon(Icons.SHIELD, 14, "icon-muted"));
+    Label error = new StatusLabel(model.statusProperty());
+    error
+        .visibleProperty()
+        .bind(model.statusProperty().map(status -> status.kind() == Status.Kind.ERROR));
+    error.managedProperty().bind(error.visibleProperty());
+    VBox footer = new VBox(10, error, sign, hint);
+    footer.setAlignment(Pos.CENTER);
+    footer.getStyleClass().add("side-footer");
 
-    StatusLabel status = new StatusLabel(model.statusProperty());
-    Hyperlink openFolder = new Hyperlink("Abrir la carpeta del documento firmado");
-    openFolder.visibleProperty().bind(model.lastSignedProperty().isNotNull());
-    openFolder.managedProperty().bind(openFolder.visibleProperty());
-    openFolder.setOnAction(event -> {
-      Path signed = model.lastSignedProperty().get();
-      Path folder = signed.toAbsolutePath().getParent();
-      if (folder != null) {
-        openUri.accept(folder.toUri().toString());
-      }
-    });
-
-    VBox panel =
-        new VBox(
-            10,
-            certificateTitle,
-            keys,
-            readCard,
-            new Separator(),
-            stampTitle,
-            stampBox,
-            new Separator(),
-            detailsTitle,
-            position,
-            reason,
-            location,
-            new Separator(),
-            sign,
-            status,
-            openFolder);
-    panel.setPadding(new Insets(16));
-    panel.setPrefWidth(320);
+    VBox panel = new VBox(scroll, footer);
     panel.getStyleClass().add("side-panel");
-    keys.disableProperty().bind(model.busyProperty());
-    readCard.disableProperty().bind(model.busyProperty());
+    panel.setPrefWidth(360);
+    panel.setMinWidth(340);
     return panel;
+  }
+
+  private Node documentStep() {
+    Label name = new Label();
+    name.getStyleClass().add("strong");
+    name.textProperty().bind(model.documentProperty().map(document -> document.name()).orElse(""));
+    Label pages = new Label();
+    pages.getStyleClass().add("muted");
+    pages.textProperty().bind(Bindings.size(model.pages()).asString("%d páginas"));
+    Button change = new Button("Cambiar");
+    change.getStyleClass().add("link-button");
+    change.setOnAction(event -> DropZone.choosePdf(getScene().getWindow(), model::openDocument));
+    HBox row =
+        new HBox(
+            10,
+            Icons.icon(Icons.DOCUMENT, 22, "icon-primary"),
+            new VBox(2, name, pages),
+            spacer(),
+            change);
+    row.setAlignment(Pos.CENTER_LEFT);
+    return new StepCard(1, "Documento", model.documentProperty().isNotNull(), row);
+  }
+
+  private Node certificateStep() {
+    BooleanBinding ready = model.selectedKeyProperty().isNotNull();
+
+    Label name = new Label();
+    name.getStyleClass().add("strong");
+    name.textProperty()
+        .bind(
+            model
+                .selectedKeyProperty()
+                .map(key -> StampValues.displayName(key.subjectName()))
+                .orElse(""));
+    Label expiry = new Label();
+    expiry.getStyleClass().add("muted");
+    expiry
+        .textProperty()
+        .bind(
+            model
+                .selectedKeyProperty()
+                .map((SigningKey key) -> "Vigente hasta el " + EXPIRY.format(key.notAfter()))
+                .orElse(""));
+    Button reread = new Button();
+    reread.setGraphic(Icons.icon(Icons.REFRESH, 16, "icon-primary"));
+    reread.getStyleClass().add("icon-button");
+    reread.setTooltip(new Tooltip("Volver a leer la tarjeta"));
+    reread.setAccessibleText("Volver a leer la tarjeta");
+    reread.setOnAction(event -> model.readCard());
+    HBox selected =
+        new HBox(
+            10,
+            Icons.icon(Icons.CARD, 22, "icon-success"),
+            new VBox(2, name, expiry),
+            spacer(),
+            reread);
+    selected.setAlignment(Pos.CENTER_LEFT);
+    selected.visibleProperty().bind(ready);
+    selected.managedProperty().bind(ready);
+
+    Button read = new Button("Leer tarjeta", Icons.icon(Icons.CARD, 18, "icon-on-accent"));
+    read.getStyleClass().add("primary");
+    read.setMaxWidth(Double.MAX_VALUE);
+    read.setOnAction(event -> model.readCard());
+    Label help = new Label("Conecte el lector e inserte su tarjeta de firma digital.");
+    help.getStyleClass().add("muted");
+    help.setWrapText(true);
+    VBox missing = new VBox(8, help, read);
+    missing.visibleProperty().bind(ready.not());
+    missing.managedProperty().bind(ready.not());
+
+    return new StepCard(2, "Certificado", ready, selected, missing);
+  }
+
+  private Node stampStep() {
+    CheckBox visible = new CheckBox("Mostrar un sello visible");
+    visible.selectedProperty().bindBidirectional(model.visibleStampProperty());
+
+    Label template = new Label();
+    template.getStyleClass().add("strong");
+    template
+        .textProperty()
+        .bind(model.templateProperty().map(value -> "Plantilla: " + value.name()));
+    Button choose = new Button("Cambiar…");
+    choose.getStyleClass().add("link-button");
+    choose.setOnAction(event -> chooseTemplate());
+    Button reset = new Button("Predeterminada");
+    reset.getStyleClass().add("link-button");
+    reset.setOnAction(event -> model.templateProperty().set(templates.defaultTemplate()));
+    HBox templateButtons = new HBox(4, choose, reset);
+    VBox templateRow = new VBox(2, template, templateButtons);
+
+    Label positionTitle = new Label("Posición rápida");
+    positionTitle.getStyleClass().add("muted");
+    GridPane positions = new GridPane(8, 8);
+    positions.add(positionButton("Abajo a la derecha", 1, 1, StampCorner.BOTTOM_RIGHT), 0, 0);
+    positions.add(positionButton("Abajo a la izquierda", 0, 1, StampCorner.BOTTOM_LEFT), 1, 0);
+    positions.add(positionButton("Arriba a la derecha", 1, 0, StampCorner.TOP_RIGHT), 2, 0);
+    positions.add(positionButton("Centrado", 0.5, 0.5, StampCorner.CENTER), 3, 0);
+
+    Label tip =
+        new Label(
+            "Arrastre el sello sobre el documento (también a otra hoja), cámbielo de tamaño desde"
+                + " la esquina o haga doble clic donde quiera ubicarlo.");
+    tip.getStyleClass().add("tip");
+    tip.setWrapText(true);
+
+    TextField position = field("Cargo (aparece en el sello)", model.positionProperty());
+    VBox options = new VBox(10, templateRow, positionTitle, positions, tip, position);
+    options.disableProperty().bind(model.visibleStampProperty().not());
+    return new StepCard(3, "Sello", model.documentProperty().isNotNull(), visible, options);
+  }
+
+  private Node detailsStep() {
+    TextField reason = field("Motivo (opcional)", model.reasonProperty());
+    TextField location = field("Lugar (opcional)", model.locationProperty());
+    return new StepCard(
+        4,
+        "Detalles de la firma",
+        model.reasonProperty().isNotEmpty().or(model.locationProperty().isNotEmpty()),
+        reason,
+        location);
+  }
+
+  private Button positionButton(String text, double x, double y, StampCorner corner) {
+    Button button = new Button(null, Icons.pagePosition(x, y));
+    button.getStyleClass().add("position-button");
+    button.setTooltip(new Tooltip(text));
+    button.setAccessibleText(text);
+    button.setOnAction(event -> {
+      model.placeStamp(corner);
+      goToStamp();
+    });
+    return button;
   }
 
   private void chooseTemplate() {
@@ -385,53 +306,12 @@ final class SignView extends BorderPane {
             model
                 .statusProperty()
                 .set(
-                    new io.github.keynercm.firmador.ui.viewmodel.Status(
-                        io.github.keynercm.firmador.ui.viewmodel.Status.Kind.ERROR,
+                    new Status(
+                        Status.Kind.ERROR,
                         "No se pudo cargar la plantilla: " + error.getMessage())));
   }
 
-  private void renderPage() {
-    PdfDocument document = model.documentProperty().get();
-    if (document == null || zoom.getValue() == null) {
-      page.setImage(null);
-      return;
-    }
-    int pageNumber = model.currentPageProperty().get();
-    double scale = scale();
-    executor.run(
-        () -> preview.renderPage(document, pageNumber, scale),
-        (PageImage image) -> {
-          page.setImage(new Image(new ByteArrayInputStream(image.png())));
-          page.setFitWidth(image.widthPixels());
-          renderStamp();
-        },
-        error -> page.setImage(null));
-  }
-
-  private void renderStamp() {
-    if (model.documentProperty().get() == null) {
-      stamp.setImage(null);
-      return;
-    }
-    executor.run(
-        model::renderStampPreview,
-        (RenderedStamp rendered) ->
-            stamp.setImage(new Image(new ByteArrayInputStream(rendered.png()))),
-        error -> stamp.setImage(null));
-  }
-
-  private double scale() {
-    Integer percent = zoom.getValue();
-    return percent == null ? 1.0 : percent / 100.0;
-  }
-
-  private static Label section(String text) {
-    Label label = new Label(text);
-    label.getStyleClass().add("section-title");
-    return label;
-  }
-
-  private static TextField field(String prompt, javafx.beans.property.StringProperty property) {
+  private static TextField field(String prompt, StringProperty property) {
     TextField field = new TextField();
     field.setPromptText(prompt);
     field.setAccessibleText(prompt);
@@ -439,18 +319,15 @@ final class SignView extends BorderPane {
     return field;
   }
 
-  private static ListCell<SigningKey> keyCell() {
-    return new ListCell<>() {
-      @Override
-      protected void updateItem(SigningKey key, boolean empty) {
-        super.updateItem(key, empty);
-        setText(
-            empty || key == null
-                ? null
-                : StampValues.displayName(key.subjectName())
-                    + " · vence "
-                    + EXPIRY.format(key.notAfter()));
-      }
-    };
+  private static Region spacer() {
+    Region spacer = new Region();
+    HBox.setHgrow(spacer, Priority.ALWAYS);
+    return spacer;
+  }
+
+  private static Node separator() {
+    Region line = new Region();
+    line.getStyleClass().add("bar-separator");
+    return line;
   }
 }
