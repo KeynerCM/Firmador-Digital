@@ -68,6 +68,7 @@ final class FakeUi {
       java.util.Set.of();
   Settings settings = Settings.defaults();
   final List<Settings> savedSettings = new ArrayList<>();
+  java.io.IOException settingsFailure;
 
   static SigningKey key(String id, String name) {
     return new SigningKey(
@@ -270,7 +271,10 @@ final class FakeUi {
           }
 
           @Override
-          public void save(Settings next) {
+          public void save(Settings next) throws java.io.IOException {
+            if (settingsFailure != null) {
+              throw settingsFailure;
+            }
             savedSettings.add(next);
             settings = next;
           }
