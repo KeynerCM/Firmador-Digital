@@ -8,12 +8,14 @@ import io.github.keynercm.firmador.ui.DocumentFiles;
 import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -127,6 +129,9 @@ final class DesktopAdapters {
     /** Plantillas guardadas que se leen como máximo. */
     static final int MAX_SAVED = 200;
 
+    /** Largo máximo del nombre de una plantilla. */
+    static final int MAX_NAME_LENGTH = 80;
+
     private final Path folder;
 
     /**
@@ -208,6 +213,32 @@ final class DesktopAdapters {
       }
       String base = slug.isEmpty() ? "plantilla" : slug.substring(0, Math.min(60, slug.length()));
       return folder.resolve(base + ".json");
+    }
+
+    /** Archivo con el nombre de la última plantilla elegida para firmar. */
+    Path lastUsedFile() {
+      return folder.resolve("en-uso.txt");
+    }
+
+    @Override
+    public Optional<String> lastUsed() throws IOException {
+      Path file = lastUsedFile();
+      if (!Files.isRegularFile(file) || Files.size(file) > 1024) {
+        return Optional.empty();
+      }
+      String name = Files.readString(file, StandardCharsets.UTF_8).strip();
+      boolean usable =
+          !name.isEmpty()
+              && name.length() <= MAX_NAME_LENGTH
+              && name.chars().noneMatch(Character::isISOControl);
+      return usable ? Optional.of(name) : Optional.empty();
+    }
+
+    @Override
+    public void rememberLastUsed(String name) throws IOException {
+      Files.createDirectories(folder);
+      OutputFiles.writeAtomically(
+          lastUsedFile(), name.strip().getBytes(StandardCharsets.UTF_8), true);
     }
 
     @Override

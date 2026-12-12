@@ -91,6 +91,9 @@ public final class SignViewModel {
 
   private final BooleanBinding canSign;
 
+  /** Si el usuario ya eligió una plantilla; entonces no se reemplaza por la recordada. */
+  private boolean templateChosen;
+
   /**
    * Crea el ViewModel.
    *
@@ -104,6 +107,51 @@ public final class SignViewModel {
     this.stampWidth.set(template.get().width());
     this.canSign = document.isNotNull().and(selectedKey.isNotNull()).and(busy.not());
     this.template.addListener((observable, previous, next) -> resetStampWidth());
+    this.template.addListener((observable, previous, next) -> rememberTemplate(next));
+    restoreLastTemplate();
+  }
+
+  /**
+   * Vuelve a elegir la última plantilla guardada que usó el usuario, si todavía existe y no eligió
+   * otra mientras se buscaba.
+   */
+  private void restoreLastTemplate() {
+    executor.run(
+        () -> {
+          Optional<String> name = services.templates().lastUsed();
+          if (name.isEmpty()) {
+            return Optional.<StampTemplate>empty();
+          }
+          return services.templates().saved().stream()
+              .filter(saved -> saved.name().equals(name.get()))
+              .findFirst();
+        },
+        found ->
+            found.ifPresent(saved -> {
+              if (!templateChosen) {
+                template.set(saved);
+              }
+            }),
+        error -> {
+          // Si no se puede leer, se sigue con la predeterminada.
+        });
+  }
+
+  private void rememberTemplate(StampTemplate chosen) {
+    templateChosen = true;
+    if (chosen == null) {
+      return;
+    }
+    String name = chosen.name();
+    executor.run(
+        () -> {
+          services.templates().rememberLastUsed(name);
+          return name;
+        },
+        remembered -> {},
+        error -> {
+          // Recordarla es una comodidad: si falla, la firma no se ve afectada.
+        });
   }
 
   /**

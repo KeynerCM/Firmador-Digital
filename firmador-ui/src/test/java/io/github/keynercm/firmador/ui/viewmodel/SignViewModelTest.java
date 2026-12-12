@@ -34,6 +34,33 @@ class SignViewModelTest {
   }
 
   @Test
+  void startsWithTheLastSavedTemplateTheUserChose() {
+    fake.savedTemplates.put("Presidencia", FakeUi.template("Presidencia", 180, 60));
+    fake.rememberedTemplate = "Presidencia";
+
+    SignViewModel restored = new SignViewModel(fake.services(), UiExecutor.direct());
+
+    assertThat(restored.templateProperty().get().name()).isEqualTo("Presidencia");
+    assertThat(restored.stampWidthProperty().get()).isEqualTo(180);
+  }
+
+  @Test
+  void fallsBackToTheDefaultWhenTheRememberedTemplateWasDeleted() {
+    fake.rememberedTemplate = "Borrada";
+
+    SignViewModel restored = new SignViewModel(fake.services(), UiExecutor.direct());
+
+    assertThat(restored.templateProperty().get().name()).isEqualTo("Predeterminado");
+  }
+
+  @Test
+  void remembersEachTemplateTheUserChooses() {
+    viewModel.templateProperty().set(FakeUi.template("Acta", 200, 50));
+
+    assertThat(fake.rememberedTemplate).isEqualTo("Acta");
+  }
+
+  @Test
   void openingADocumentPlacesTheStampAtTheBottomRightOfTheLastPage() {
     viewModel.openDocument(FakeUi.INPUT);
 
