@@ -29,6 +29,8 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 17 | Estado del archivo | Mover o borrar un firmado, y ampliar otro a LTA; volver a Historial | "No se encuentra en esa ruta" y "Cambió después de firmarlo" |
 | 18 | Acciones | Validar desde una fila, abrir la carpeta, copiar el SHA-256 y quitar una fila | Abre Validar con ese documento; los documentos no se tocan al quitar |
 | 19 | Privacidad | Desactivar el historial en Ajustes y firmar; luego "Borrar historial…" | No se anota la firma nueva; tras confirmar, la lista queda vacía |
+| 20 | Menú de plantillas | Guardar dos plantillas en Plantillas; en Firmar y en Lote abrir "Plantilla ▾" y elegir una | Aparecen la predeterminada y las guardadas; la elegida queda marcada y el sello cambia |
+| 21 | Plantilla recordada | Elegir una plantilla guardada, cerrar y abrir el programa | Firmar empieza con esa plantilla; si se borró, con la predeterminada |
 
 ## Registro de resultados
 
