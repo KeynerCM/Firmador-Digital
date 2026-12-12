@@ -62,6 +62,7 @@ class MainViewSnapshotTest {
   private SignViewModel sign;
   private BatchViewModel batch;
   private ValidationViewModel validation;
+  private TemplateEditorViewModel editor;
   private Stage stage;
 
   @BeforeAll
@@ -77,6 +78,7 @@ class MainViewSnapshotTest {
     sign = new SignViewModel(services, UiExecutor.direct());
     batch = new BatchViewModel(services, UiExecutor.direct(), sign);
     validation = new ValidationViewModel(services, UiExecutor.direct());
+    editor = new TemplateEditorViewModel(services, UiExecutor.direct());
     stage =
         FxTestSupport.onFxThread(() -> {
           MainView main =
@@ -84,6 +86,7 @@ class MainViewSnapshotTest {
                   sign,
                   batch,
                   validation,
+                  editor,
                   services.preview(),
                   services.templates(),
                   UiExecutor.direct(),
@@ -235,6 +238,27 @@ class MainViewSnapshotTest {
         check.level(),
         check.signingTime(),
         Optional.of(details));
+  }
+
+  @Test
+  void templateEditorShowsThePreviewAndCanBeUsedForSigning()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> {
+      toggle("Plantillas").fire();
+      editor.nameProperty().set("Presidencia FEITEC");
+      editor.addRule();
+      editor.addText();
+      editor.selectedProperty().get().textProperty().set("{cargo}");
+      editor.save();
+    });
+    Thread.sleep(400);
+    FxTestSupport.settle();
+    snapshot("11-plantillas.png");
+    assertThat(editor.saved()).extracting(t -> t.name()).contains("Presidencia FEITEC");
+
+    run(() -> button("Usar para firmar").fire());
+    assertThat(sign.templateProperty().get().name()).isEqualTo("Presidencia FEITEC");
+    assertThat(toggle("Firmar").isSelected()).isTrue();
   }
 
   /** Zoom con el panel táctil (llega como Ctrl + rueda) y desplazamiento lateral al acercar. */

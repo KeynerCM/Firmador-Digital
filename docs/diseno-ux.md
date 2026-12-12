@@ -16,6 +16,7 @@
 | Firmando | Capa con indicador y mensaje (recuerda revisar la ventana del PIN). |
 | Guardar | Diálogo del sistema con la carpeta del original y un nombre libre (`-firmado`, o `-lta` al ampliar). El original nunca se reemplaza; en el lote se elige una carpeta o se guarda junto a cada original. |
 | Firmado | Tarjeta de éxito con el nombre del archivo y las acciones: abrir documento, mostrar carpeta y firmar otro. |
+| Plantillas | Lista de plantillas guardadas (nueva, duplicar, borrar, importar), vista previa grande donde los elementos se eligen, arrastran y redimensionan, y panel con las medidas del sello, los elementos y las propiedades del elegido (texto, tamaño, negrita, color y posición). "Usar para firmar" la lleva a Firmar. |
 | Lote | Zona para soltar varios PDF; después, la lista de documentos con el estado de cada uno (en espera, firmando, firmado o no firmado, con el motivo) y un panel con el certificado, la esquina y la página del sello, el cargo y los detalles. La barra de avance y "Cancelar el lote" reemplazan al botón de firma mientras trabaja. |
 | Validar | Barra del documento (nombre, SHA-256 abreviado y "Exportar informe"), resumen, aviso para ampliar a largo plazo cuando hace falta y una tarjeta por firma con su veredicto, la hora certificada y un detalle desplegable (identificación, certificado, cadena, integridad, revocación, sellos de tiempo y cambios posteriores). |
 

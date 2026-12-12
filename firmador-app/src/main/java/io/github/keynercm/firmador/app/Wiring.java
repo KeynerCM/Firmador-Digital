@@ -97,7 +97,7 @@ record Wiring(
         new Java2dStampRenderer(),
         () -> openToken(Optional.empty(), OptionalInt.empty()),
         new DesktopAdapters.DiskDocuments(),
-        new DesktopAdapters.Templates(),
+        new DesktopAdapters.Templates(DesktopAdapters.Templates.defaultFolder()),
         clock);
   }
 

@@ -60,6 +60,8 @@ final class FakeUi {
   ValidationReport validationReport = new ValidationReport(List.of());
   ValidationReport extendedReport = new ValidationReport(List.of());
   final Map<Path, byte[]> reports = new HashMap<>();
+  final Map<String, StampTemplate> savedTemplates = new java.util.TreeMap<>();
+  final Map<Path, StampTemplate> exportedTemplates = new HashMap<>();
   java.util.Set<io.github.keynercm.firmador.domain.ActiveContent> activeContent =
       java.util.Set.of();
 
@@ -194,6 +196,34 @@ final class FakeUi {
           @Override
           public StampTemplate load(Path path) {
             return template("Cargada", 100, 50);
+          }
+
+          @Override
+          public List<StampTemplate> saved() {
+            return savedTemplates.values().stream()
+                .sorted(java.util.Comparator.comparing(StampTemplate::name))
+                .toList();
+          }
+
+          @Override
+          public void save(StampTemplate template) {
+            savedTemplates.put(template.name(), template);
+          }
+
+          @Override
+          public void delete(String name) {
+            savedTemplates.remove(name);
+          }
+
+          @Override
+          public void export(StampTemplate template, Path path) {
+            exportedTemplates.put(path, template);
+          }
+
+          @Override
+          public byte[] readImage(Path path) {
+            return png(
+                new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_ARGB));
           }
         };
     SignDocumentUseCase signDocument =

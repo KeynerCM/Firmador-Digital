@@ -2,12 +2,18 @@ package io.github.keynercm.firmador.app;
 
 import io.github.keynercm.firmador.adapter.infra.StampTemplateJson;
 import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.StampElement;
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.ui.DocumentFiles;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.stream.Stream;
 
 /** Implementaciones de los puertos de la interfaz sobre el sistema de archivos. */
 final class DesktopAdapters {
@@ -57,8 +63,125 @@ final class DesktopAdapters {
     }
   }
 
-  /** Plantillas: la incluida y las de archivos JSON. */
+  /** Letra o dígito ASCII en minúscula para un carácter, o 0 si no tiene equivalente. */
+  static char asciiLetter(char character) {
+    if ((character >= 'a' && character <= 'z') || (character >= '0' && character <= '9')) {
+      return character;
+    }
+    if (character >= 'A' && character <= 'Z') {
+      return (char) (character - 'A' + 'a');
+    }
+    int index = ACCENTED.indexOf(character);
+    return index < 0 ? 0 : PLAIN.charAt(index);
+  }
+
+  private static final String ACCENTED = "áéíóúüñÁÉÍÓÚÜÑàèìòùÀÈÌÒÙçÇ";
+  private static final String PLAIN = "aeiouunaeiouunaeiouaeioucc";
+
+  /**
+   * Plantillas: la incluida, las del usuario (un JSON por plantilla en su carpeta de datos) y las
+   * de archivos JSON.
+   */
   static final class Templates implements TemplateCatalog {
+
+    /** Plantillas guardadas que se leen como máximo. */
+    static final int MAX_SAVED = 200;
+
+    private final Path folder;
+
+    /**
+     * Crea el catálogo.
+     *
+     * @param folder carpeta de las plantillas del usuario; se crea al guardar la primera
+     */
+    Templates(Path folder) {
+      this.folder = folder;
+    }
+
+    /**
+     * Carpeta de datos del usuario según el sistema: %APPDATA% en Windows, Application Support en
+     * macOS y $XDG_CONFIG_HOME (o ~/.config) en Linux.
+     */
+    static Path defaultFolder() {
+      String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+      String home = System.getProperty("user.home");
+      if (os.contains("win") && System.getenv("APPDATA") != null) {
+        return Path.of(System.getenv("APPDATA"), "Firmador Digital", "plantillas");
+      }
+      if (os.contains("mac")) {
+        return Path.of(home, "Library", "Application Support", "Firmador Digital", "plantillas");
+      }
+      String config = System.getenv("XDG_CONFIG_HOME");
+      Path base = config == null || config.isBlank() ? Path.of(home, ".config") : Path.of(config);
+      return base.resolve("firmador-digital").resolve("plantillas");
+    }
+
+    @Override
+    public List<StampTemplate> saved() throws IOException {
+      if (!Files.isDirectory(folder)) {
+        return List.of();
+      }
+      List<StampTemplate> templates = new ArrayList<>();
+      try (Stream<Path> files = Files.list(folder)) {
+        for (Path file :
+            files
+                .filter(path -> String.valueOf(path.getFileName()).endsWith(".json"))
+                .sorted()
+                .limit(MAX_SAVED)
+                .toList()) {
+          try {
+            templates.add(load(file));
+          } catch (IOException | RuntimeException e) {
+            // Una plantilla dañada no impide usar las demás.
+          }
+        }
+      }
+      templates.sort(Comparator.comparing(template -> template.name().toLowerCase(Locale.ROOT)));
+      return List.copyOf(templates);
+    }
+
+    @Override
+    public void save(StampTemplate template) throws IOException {
+      Files.createDirectories(folder);
+      OutputFiles.writeAtomically(
+          fileFor(template.name()), StampTemplateJson.write(template), true);
+    }
+
+    @Override
+    public void delete(String name) throws IOException {
+      Files.deleteIfExists(fileFor(name));
+    }
+
+    @Override
+    public void export(StampTemplate template, Path path) throws IOException {
+      OutputFiles.writeAtomically(path, StampTemplateJson.write(template), true);
+    }
+
+    @Override
+    public byte[] readImage(Path path) throws IOException {
+      if (Files.size(path) > StampElement.Image.MAX_BYTES) {
+        throw new IOException("La imagen supera el tamaño máximo de 2 MiB");
+      }
+      return Files.readAllBytes(path);
+    }
+
+    /** Archivo de una plantilla: su nombre en minúsculas, sin tildes ni símbolos. */
+    Path fileFor(String name) {
+      StringBuilder slug = new StringBuilder();
+      for (int index = 0; index < name.length(); index++) {
+        char ascii = asciiLetter(name.charAt(index));
+        if (ascii != 0) {
+          slug.append(ascii);
+        } else if (!slug.isEmpty() && slug.charAt(slug.length() - 1) != '-') {
+          slug.append('-');
+        }
+      }
+      while (!slug.isEmpty() && slug.charAt(slug.length() - 1) == '-') {
+        slug.setLength(slug.length() - 1);
+      }
+      String base = slug.isEmpty() ? "plantilla" : slug.substring(0, Math.min(60, slug.length()));
+      return folder.resolve(base + ".json");
+    }
 
     @Override
     public StampTemplate defaultTemplate() {

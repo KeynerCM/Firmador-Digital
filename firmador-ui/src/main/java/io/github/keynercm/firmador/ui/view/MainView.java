@@ -6,6 +6,7 @@ import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
+import io.github.keynercm.firmador.ui.viewmodel.TemplateEditorViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
 import java.util.function.Consumer;
 import javafx.geometry.Insets;
@@ -30,6 +31,7 @@ public final class MainView extends BorderPane {
    * @param sign ViewModel de firma
    * @param batch ViewModel de firma por lotes
    * @param validation ViewModel de validación
+   * @param templateEditor ViewModel del editor de plantillas
    * @param preview vista previa de páginas
    * @param templates plantillas de sello
    * @param executor ejecutor de trabajo en segundo plano
@@ -39,6 +41,7 @@ public final class MainView extends BorderPane {
       SignViewModel sign,
       BatchViewModel batch,
       ValidationViewModel validation,
+      TemplateEditorViewModel templateEditor,
       PdfPreview preview,
       TemplateCatalog templates,
       UiExecutor executor,
@@ -47,12 +50,22 @@ public final class MainView extends BorderPane {
     SignView signView = new SignView(sign, preview, templates, executor, openUri);
     BatchView batchView = new BatchView(batch, templates, executor, openUri);
     ValidateView validateView = new ValidateView(validation, openUri);
-    StackPane content = new StackPane(signView, batchView, validateView);
+    ToggleButton[] signTabHolder = new ToggleButton[1];
+    TemplateEditorView templateView =
+        new TemplateEditorView(
+            templateEditor,
+            template -> {
+              sign.templateProperty().set(template);
+              signTabHolder[0].setSelected(true);
+            });
+    StackPane content = new StackPane(signView, batchView, validateView, templateView);
 
     ToggleGroup sections = new ToggleGroup();
     ToggleButton signTab = section("Firmar", Icons.PEN, sections);
     ToggleButton batchTab = section("Lote", Icons.LAYERS, sections);
     ToggleButton validateTab = section("Validar", Icons.SHIELD, sections);
+    ToggleButton templatesTab = section("Plantillas", Icons.STAMP, sections);
+    signTabHolder[0] = signTab;
     signTab.setSelected(true);
     sections
         .selectedToggleProperty()
@@ -64,7 +77,8 @@ public final class MainView extends BorderPane {
     signView.visibleProperty().bind(signTab.selectedProperty());
     batchView.visibleProperty().bind(batchTab.selectedProperty());
     validateView.visibleProperty().bind(validateTab.selectedProperty());
-    HBox nav = new HBox(4, signTab, batchTab, validateTab);
+    templateView.visibleProperty().bind(templatesTab.selectedProperty());
+    HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab);
     nav.getStyleClass().add("segmented");
 
     setTop(header(sign, nav));

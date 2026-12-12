@@ -426,3 +426,26 @@
   -fx-font-size: 12px;
   -fx-graphic-text-gap: 6;
 }
+
+/* Editor de plantillas */
+.template-library { -fx-background-color: -fd-surface; -fx-border-color: transparent -fd-border transparent transparent; }
+.template-list { -fx-background-radius: 10; -fx-border-color: -fd-border; -fx-border-radius: 10; }
+.template-name { -fx-font-size: 15px; -fx-font-weight: bold; }
+.template-frame {
+  -fx-background-color: -fd-canvas;
+  -fx-background-radius: 14;
+  -fx-padding: 24;
+}
+.template-stage {
+  -fx-background-color: white;
+  -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.18), 14, 0, 0, 3);
+}
+.element-box {
+  -fx-border-color: rgba(37, 99, 235, 0.35);
+  -fx-border-style: segments(4, 3);
+  -fx-border-width: 1;
+  -fx-background-color: transparent;
+}
+.element-box:hover { -fx-background-color: rgba(37, 99, 235, 0.06); }
+.element-selected { -fx-border-color: -fd-blue-600; -fx-border-style: solid; -fx-border-width: 2; }
+.button.danger-link { -fx-text-fill: #b91c1c; }
