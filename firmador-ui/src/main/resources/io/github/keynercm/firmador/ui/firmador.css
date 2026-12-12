@@ -449,3 +449,7 @@
 .element-box:hover { -fx-background-color: rgba(37, 99, 235, 0.06); }
 .element-selected { -fx-border-color: -fd-blue-600; -fx-border-style: solid; -fx-border-width: 2; }
 .button.danger-link { -fx-text-fill: #b91c1c; }
+
+/* Ajustes */
+.settings-view { -fx-background-color: -fd-background; }
+.field-problem { -fx-text-fill: #b91c1c; -fx-font-size: 12px; }

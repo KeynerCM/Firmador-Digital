@@ -63,6 +63,7 @@ class MainViewSnapshotTest {
   private BatchViewModel batch;
   private ValidationViewModel validation;
   private TemplateEditorViewModel editor;
+  private SettingsViewModel settings;
   private Stage stage;
 
   @BeforeAll
@@ -79,6 +80,7 @@ class MainViewSnapshotTest {
     batch = new BatchViewModel(services, UiExecutor.direct(), sign);
     validation = new ValidationViewModel(services, UiExecutor.direct());
     editor = new TemplateEditorViewModel(services, UiExecutor.direct());
+    settings = new SettingsViewModel(services, UiExecutor.direct());
     stage =
         FxTestSupport.onFxThread(() -> {
           MainView main =
@@ -87,6 +89,7 @@ class MainViewSnapshotTest {
                   batch,
                   validation,
                   editor,
+                  settings,
                   services.preview(),
                   services.templates(),
                   UiExecutor.direct(),
@@ -261,6 +264,35 @@ class MainViewSnapshotTest {
     assertThat(toggle("Firmar").isSelected()).isTrue();
   }
 
+  @Test
+  void settingsScreenChecksTheValuesAndSavesThem()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> {
+      toggle("Ajustes").fire();
+      toggle("En una carpeta fija").fire();
+      settings.suffixProperty().set("../fuera");
+    });
+    snapshot("12-ajustes-error.png");
+    assertThat(button("Guardar cambios").isDisabled()).isTrue();
+
+    Path folder = Path.of("firmados").toAbsolutePath();
+    run(() -> {
+      settings.outputFolderProperty().set(folder);
+      settings.suffixProperty().set("_firmado");
+      toggle("Otra TSA").fire();
+      settings.customTimestampAuthorityProperty().set("https://tsa.example.org/tsr");
+      toggle("Oscuro").fire();
+    });
+    snapshot("13-ajustes.png");
+    run(() -> button("Guardar cambios").fire());
+
+    assertThat(fake.savedSettings).hasSize(1);
+    assertThat(fake.savedSettings.getFirst().outputFolder()).contains(folder);
+    assertThat(fake.savedSettings.getFirst().theme())
+        .isEqualTo(io.github.keynercm.firmador.ui.Settings.Theme.DARK);
+    assertThat(button("Guardar cambios").isDisabled()).isTrue();
+  }
+
   /** Zoom con el panel táctil (llega como Ctrl + rueda) y desplazamiento lateral al acercar. */
   @Test
   void touchpadZoomKeepsThePointAndAllowsMovingSideways()
@@ -366,7 +398,7 @@ class MainViewSnapshotTest {
     return root().lookupAll(".toggle-button").stream()
         .filter(node -> node instanceof ToggleButton)
         .map(ToggleButton.class::cast)
-        .filter(button -> button.getText().equals(text))
+        .filter(button -> text.equals(button.getText()))
         .findFirst()
         .orElseThrow();
   }
