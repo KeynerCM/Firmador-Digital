@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
+Fase 6, segunda entrega: editor visual de plantillas, pantalla de ajustes con tema oscuro e historial local de firmas, cada uno probado por el autor con el instalador de Windows.
+
 ### Added
 
 - Editor visual de plantillas (RF-03), en la nueva sección **Plantillas**: crear, editar, duplicar, borrar, importar y exportar plantillas de sello. Los elementos (textos con variables, imágenes y líneas) se eligen, arrastran y redimensionan sobre una vista previa grande. "Usar para firmar" envía la plantilla a Firmar y Lote.
@@ -19,6 +23,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Changed
 
 - Los mensajes que nombraban la TSA SINPE ahora hablan de la TSA configurada. Una TSA que no encadena a la raíz nacional hace fallar la firma, como antes.
+- Encabezado con seis secciones; en ventanas de menos de 1100 px muestra solo el logo, para que todo quepa también con las fuentes de Linux.
+- La CI reintenta la construcción de los instaladores y del SBOM cuando Maven Central limita las descargas.
 
 ## [0.5.0] - 2026-12-11
 
@@ -137,7 +143,8 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.5.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.6.0...dev
+[0.6.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.2.0...v0.3.0

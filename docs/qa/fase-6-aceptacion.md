@@ -40,3 +40,4 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 2026-12-11 | Prueba 11 (PR #19) | 1–3 | ✅ Aprobado | Instalado sobre la prueba 9 y abre sin consola, según el autor ("ya lo instalé y funciona"). |
 | — | — | 4–10 | ⏳ Pendiente | El autor reportó que funciona en general; falta el registro caso por caso. |
 | 2026-12-12 | Prueba 21 (PR #25) | 11–15 | ✅ Aprobado | Ajustes y tema oscuro, según el autor ("ya lo probé y funciona"). |
+| 2026-12-12 | Prueba 22 (PR #26) | 16–19 | ✅ Aprobado | Historial de firmas, según el autor ("ya lo probé y funciona"). Después se compactó el encabezado en ventanas angostas para Linux; no cambia el uso a tamaño normal. |
