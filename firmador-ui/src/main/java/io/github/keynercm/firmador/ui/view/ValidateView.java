@@ -170,7 +170,7 @@ final class ValidateView extends StackPane {
     Label text =
         new Label(
             "Puede ampliarlas a largo plazo (PAdES-BASELINE-LTA) sin usar su tarjeta: se agregan"
-                + " sellos de tiempo de la TSA SINPE y los datos de validación. Se guarda una copia"
+                + " sellos de tiempo de la TSA configurada y los datos de validación. Se guarda una copia"
                 + " donde usted elija (por defecto con el sufijo -lta) y el original no cambia.");
     text.getStyleClass().add("muted");
     text.setWrapText(true);

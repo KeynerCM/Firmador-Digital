@@ -285,6 +285,25 @@ class MainViewSnapshotTest {
     });
     snapshot("13-ajustes.png");
     run(() -> button("Guardar cambios").fire());
+    assertThat(root().getStyleClass()).contains("tema-oscuro");
+    snapshot("14-ajustes-oscuro.png");
+    run(() -> {
+      toggle("Firmar").fire();
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+    });
+    snapshot("15-firmar-oscuro.png");
+    run(() -> {
+      toggle("Validar").fire();
+      fake.validationReport =
+          new ValidationReport(
+              List.of(
+                  detailed(
+                      FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_LTA), true)));
+      validation.validate(Path.of("validar.pdf"));
+      root().lookupAll(".detail-toggle").forEach(node -> ((ToggleButton) node).fire());
+    });
+    snapshot("16-validar-oscuro.png");
 
     assertThat(fake.savedSettings).hasSize(1);
     assertThat(fake.savedSettings.getFirst().outputFolder()).contains(folder);
