@@ -24,6 +24,8 @@ final class Icons {
   static final String DOWNLOAD = "M12 4v11 M7 10l5 5 5-5 M5 19h14";
   static final String CLOCK = "M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0-18z M12 7v5l3 3";
   static final String CHEVRON_DOWN = "M6 9l6 6 6-6";
+  static final String SLIDERS = "M4 7h16 M4 17h16 M9 4v6 M15 14v6";
+  static final String MOON = "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z";
 
   private Icons() {}
 

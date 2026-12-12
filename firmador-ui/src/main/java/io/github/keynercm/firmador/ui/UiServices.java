@@ -28,6 +28,7 @@ import java.util.Objects;
  * @param tokens apertura de la tarjeta
  * @param files lectura y escritura de documentos
  * @param templates plantillas de sello
+ * @param settings ajustes del usuario
  * @param clock reloj, para la fecha de la vista previa del sello
  */
 public record UiServices(
@@ -43,6 +44,7 @@ public record UiServices(
     TokenProvider tokens,
     DocumentFiles files,
     TemplateCatalog templates,
+    SettingsStore settings,
     Clock clock) {
 
   /** Valida que no falte ninguna pieza y copia la lista de exportadores. */
@@ -59,6 +61,7 @@ public record UiServices(
     Objects.requireNonNull(tokens, "tokens");
     Objects.requireNonNull(files, "files");
     Objects.requireNonNull(templates, "templates");
+    Objects.requireNonNull(settings, "settings");
     Objects.requireNonNull(clock, "clock");
   }
 }

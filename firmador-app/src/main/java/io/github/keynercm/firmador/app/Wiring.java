@@ -38,6 +38,7 @@ record Wiring(
     SignBatchUseCase signBatch,
     List<ValidationReportExporter> reportExporters,
     PdfContentInspector contentInspector,
+    DssTrustServices trustServices,
     Clock clock) {
 
   /** Copia la lista de exportadores. */
@@ -64,6 +65,7 @@ record Wiring(
             new PdfValidationReportExporter(clock.getZone(), generator),
             new JsonValidationReportExporter(generator)),
         new PdfBoxContentInspector(),
+        services,
         clock);
   }
 
@@ -83,8 +85,14 @@ record Wiring(
   /**
    * Servicios para la interfaz gráfica. En Windows usa el almacén de certificados, donde el
    * middleware de la tarjeta pide el PIN en su propia ventana.
+   *
+   * <p>Lee los ajustes del usuario y aplica la TSA elegida; la línea de comandos no los usa.
    */
   UiServices desktop() {
+    SettingsFile settings =
+        new SettingsFile(
+            DesktopAdapters.dataFolder().resolve("ajustes.properties"),
+            applied -> trustServices.useTimestampAuthority(applied.timestampAuthority()));
     return new UiServices(
         signDocument,
         listSigningKeys,
@@ -96,8 +104,9 @@ record Wiring(
         contentInspector,
         new Java2dStampRenderer(),
         () -> openToken(Optional.empty(), OptionalInt.empty()),
-        new DesktopAdapters.DiskDocuments(),
+        new DesktopAdapters.DiskDocuments(settings::current),
         new DesktopAdapters.Templates(DesktopAdapters.Templates.defaultFolder()),
+        settings,
         clock);
   }
 

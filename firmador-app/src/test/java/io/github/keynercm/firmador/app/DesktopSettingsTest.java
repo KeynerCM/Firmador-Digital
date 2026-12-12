@@ -1,0 +1,122 @@
+package io.github.keynercm.firmador.app;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
+import io.github.keynercm.firmador.ui.Settings;
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** Ajustes en disco y su efecto sobre dónde se guardan los firmados. */
+class DesktopSettingsTest {
+
+  @TempDir Path dir;
+
+  private final List<Settings> applied = new ArrayList<>();
+
+  private SettingsFile settingsFile() {
+    return new SettingsFile(dir.resolve("datos").resolve("ajustes.properties"), applied::add);
+  }
+
+  @Test
+  void factoryTimestampAuthorityIsTheSinpeOneTheAdapterUses() {
+    assertThat(Settings.SINPE_TSA).isEqualTo(DssTrustServices.TSA_SINPE);
+  }
+
+  @Test
+  void startsWithFactorySettingsAndAppliesThem() {
+    SettingsFile settings = settingsFile();
+
+    assertThat(settings.current()).isEqualTo(Settings.defaults());
+    assertThat(applied).containsExactly(Settings.defaults());
+  }
+
+  @Test
+  void savesAppliesAndReadsBackEverySetting() throws IOException {
+    Settings chosen =
+        new Settings(
+            Optional.of(dir.resolve("Firmados con tilde é")),
+            "_(firmado)",
+            URI.create("https://tsa.example.org/tsr"),
+            Settings.Theme.DARK);
+
+    settingsFile().save(chosen);
+
+    assertThat(applied).last().isEqualTo(chosen);
+    assertThat(settingsFile().current()).isEqualTo(chosen);
+  }
+
+  @Test
+  void replacesEachDamagedValueWithItsFactoryValue() throws IOException {
+    Path file = Files.createDirectories(dir.resolve("datos")).resolve("ajustes.properties");
+    Files.writeString(
+        file,
+        """
+        carpeta-salida=relativa/no/vale
+        sufijo=../../fuera
+        tsa=file:///C:/tsa
+        tema=oscuro
+        """,
+        StandardCharsets.UTF_8);
+
+    Settings settings = settingsFile().current();
+
+    assertThat(settings.outputFolder()).isEmpty();
+    assertThat(settings.signedSuffix()).isEqualTo(Settings.DEFAULT_SUFFIX);
+    assertThat(settings.timestampAuthority()).isEqualTo(Settings.SINPE_TSA);
+    assertThat(settings.theme()).isEqualTo(Settings.Theme.DARK);
+  }
+
+  @Test
+  void ignoresAnOversizedFile() throws IOException {
+    Path file = Files.createDirectories(dir.resolve("datos")).resolve("ajustes.properties");
+    Files.write(file, new byte[(int) SettingsFile.MAX_BYTES + 1]);
+
+    assertThat(settingsFile().current()).isEqualTo(Settings.defaults());
+  }
+
+  @Test
+  void signedFilesUseTheChosenFolderAndSuffix() throws IOException {
+    Path folder = Files.createDirectories(dir.resolve("firmados"));
+    Path original = dir.resolve("originales").resolve("Contrato.pdf");
+    Settings settings =
+        new Settings(Optional.of(folder), "_firmado", Settings.SINPE_TSA, Settings.Theme.SYSTEM);
+
+    Path target = new DesktopAdapters.DiskDocuments(() -> settings).signedPathFor(original);
+
+    assertThat(target).isEqualTo(folder.resolve("Contrato_firmado.pdf"));
+  }
+
+  @Test
+  void fallsBackBesideTheOriginalWhenTheFolderIsGone() {
+    Path original = dir.resolve("Contrato.pdf");
+    Settings settings =
+        new Settings(
+            Optional.of(dir.resolve("memoria-usb-desconectada")),
+            Settings.DEFAULT_SUFFIX,
+            Settings.SINPE_TSA,
+            Settings.Theme.SYSTEM);
+
+    Path target = new DesktopAdapters.DiskDocuments(() -> settings).signedPathFor(original);
+
+    assertThat(target).isEqualTo(dir.resolve("Contrato-firmado.pdf"));
+  }
+
+  @Test
+  void neverSuggestsAnExistingFile() throws IOException {
+    Path original = dir.resolve("Contrato.pdf");
+    Files.createFile(dir.resolve("Contrato-firmado.pdf"));
+
+    Path target = new DesktopAdapters.DiskDocuments(Settings::defaults).signedPathFor(original);
+
+    assertThat(target).isEqualTo(dir.resolve("Contrato-firmado (2).pdf"));
+  }
+}

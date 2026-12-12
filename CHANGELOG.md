@@ -10,6 +10,13 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Editor visual de plantillas (RF-03), en la nueva sección **Plantillas**: crear, editar, duplicar, borrar, importar y exportar plantillas de sello. Los elementos (textos con variables, imágenes y líneas) se eligen, arrastran y redimensionan sobre una vista previa grande. "Usar para firmar" envía la plantilla a Firmar y Lote.
 - Las plantillas del usuario se guardan en su carpeta de datos (`%APPDATA%\Firmador Digital\plantillas` en Windows).
+- Pantalla de ajustes (RF-10), en la nueva sección **Ajustes**: carpeta de los firmados (junto al original o una carpeta fija), sufijo del nombre con un ejemplo en vivo, TSA (SINPE u otra) y tema claro, oscuro o como el sistema. Se aplican desde la próxima firma, sin reiniciar, y se guardan en `ajustes.properties` en la carpeta de datos.
+- Tema oscuro: todos los colores de la interfaz pasan a ser tokens, con contraste de al menos 4.5:1 también en oscuro; la barra de título de la ventana acompaña el tema.
+- Amenazas T26 (TSA elegida por el usuario) y T27 (archivo de ajustes alterado).
+
+### Changed
+
+- Los mensajes que nombraban la TSA SINPE ahora hablan de la TSA configurada. Una TSA que no encadena a la raíz nacional hace fallar la firma, como antes.
 
 ## [0.5.0] - 2026-12-11
 

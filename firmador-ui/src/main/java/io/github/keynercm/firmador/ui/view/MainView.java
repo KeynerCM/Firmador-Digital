@@ -2,13 +2,20 @@ package io.github.keynercm.firmador.ui.view;
 
 import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.domain.StampValues;
+import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
+import io.github.keynercm.firmador.ui.viewmodel.SettingsViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.TemplateEditorViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
 import java.util.function.Consumer;
+import javafx.application.ColorScheme;
+import javafx.application.Platform;
+import javafx.beans.InvalidationListener;
+import javafx.beans.WeakInvalidationListener;
+import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -25,6 +32,11 @@ import javafx.scene.layout.VBox;
 /** Ventana principal: encabezado con la identidad, navegación y estado de la tarjeta. */
 public final class MainView extends BorderPane {
 
+  /** Clase de estilo de la raíz que activa los colores del tema oscuro. */
+  static final String DARK_THEME = "tema-oscuro";
+
+  private final InvalidationListener themeListener;
+
   /**
    * Crea la ventana principal.
    *
@@ -32,6 +44,7 @@ public final class MainView extends BorderPane {
    * @param batch ViewModel de firma por lotes
    * @param validation ViewModel de validación
    * @param templateEditor ViewModel del editor de plantillas
+   * @param settings ViewModel de los ajustes
    * @param preview vista previa de páginas
    * @param templates plantillas de sello
    * @param executor ejecutor de trabajo en segundo plano
@@ -42,13 +55,15 @@ public final class MainView extends BorderPane {
       BatchViewModel batch,
       ValidationViewModel validation,
       TemplateEditorViewModel templateEditor,
+      SettingsViewModel settings,
       PdfPreview preview,
       TemplateCatalog templates,
       UiExecutor executor,
       Consumer<String> openUri) {
     getStyleClass().add("main");
     SignView signView = new SignView(sign, preview, templates, executor, openUri);
-    BatchView batchView = new BatchView(batch, templates, executor, openUri);
+    BatchView batchView =
+        new BatchView(batch, templates, settings.savedProperty(), executor, openUri);
     ValidateView validateView = new ValidateView(validation, openUri);
     ToggleButton[] signTabHolder = new ToggleButton[1];
     TemplateEditorView templateView =
@@ -58,13 +73,16 @@ public final class MainView extends BorderPane {
               sign.templateProperty().set(template);
               signTabHolder[0].setSelected(true);
             });
-    StackPane content = new StackPane(signView, batchView, validateView, templateView);
+    SettingsView settingsView = new SettingsView(settings);
+    StackPane content =
+        new StackPane(signView, batchView, validateView, templateView, settingsView);
 
     ToggleGroup sections = new ToggleGroup();
     ToggleButton signTab = section("Firmar", Icons.PEN, sections);
     ToggleButton batchTab = section("Lote", Icons.LAYERS, sections);
     ToggleButton validateTab = section("Validar", Icons.SHIELD, sections);
     ToggleButton templatesTab = section("Plantillas", Icons.STAMP, sections);
+    ToggleButton settingsTab = section("Ajustes", Icons.SLIDERS, sections);
     signTabHolder[0] = signTab;
     signTab.setSelected(true);
     sections
@@ -78,11 +96,38 @@ public final class MainView extends BorderPane {
     batchView.visibleProperty().bind(batchTab.selectedProperty());
     validateView.visibleProperty().bind(validateTab.selectedProperty());
     templateView.visibleProperty().bind(templatesTab.selectedProperty());
-    HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab);
+    settingsView.visibleProperty().bind(settingsTab.selectedProperty());
+    HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab, settingsTab);
     nav.getStyleClass().add("segmented");
 
     setTop(header(sign, nav));
     setCenter(content);
+
+    ObservableValue<Settings> saved = settings.savedProperty();
+    ObservableValue<ColorScheme> system = Platform.getPreferences().colorSchemeProperty();
+    themeListener = observable -> applyTheme(saved.getValue().theme(), system.getValue());
+    saved.addListener(themeListener);
+    // La preferencia del sistema vive más que la ventana: se escucha sin retenerla.
+    system.addListener(new WeakInvalidationListener(themeListener));
+    sceneProperty().addListener(themeListener);
+    themeListener.invalidated(saved);
+  }
+
+  /**
+   * Aplica el tema: los colores con la clase de estilo y la barra de título de la ventana con la
+   * preferencia de color de la escena.
+   */
+  private void applyTheme(Settings.Theme theme, ColorScheme system) {
+    boolean dark =
+        theme == Settings.Theme.DARK
+            || (theme == Settings.Theme.SYSTEM && system == ColorScheme.DARK);
+    getStyleClass().remove(DARK_THEME);
+    if (dark) {
+      getStyleClass().add(DARK_THEME);
+    }
+    if (getScene() != null) {
+      getScene().getPreferences().setColorScheme(dark ? ColorScheme.DARK : ColorScheme.LIGHT);
+    }
   }
 
   private static Node header(SignViewModel sign, Node nav) {

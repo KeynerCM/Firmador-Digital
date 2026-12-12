@@ -5,6 +5,7 @@ import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.StampElement;
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.ui.DocumentFiles;
+import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -13,6 +14,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /** Implementaciones de los puertos de la interfaz sobre el sistema de archivos. */
@@ -20,8 +22,40 @@ final class DesktopAdapters {
 
   private DesktopAdapters() {}
 
-  /** Lee y guarda documentos sin reemplazar nunca un archivo existente. */
+  /**
+   * Carpeta de datos del usuario según el sistema: %APPDATA% en Windows, Application Support en
+   * macOS y $XDG_CONFIG_HOME (o ~/.config) en Linux.
+   */
+  static Path dataFolder() {
+    String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+    String home = System.getProperty("user.home");
+    if (os.contains("win") && System.getenv("APPDATA") != null) {
+      return Path.of(System.getenv("APPDATA"), "Firmador Digital");
+    }
+    if (os.contains("mac")) {
+      return Path.of(home, "Library", "Application Support", "Firmador Digital");
+    }
+    String config = System.getenv("XDG_CONFIG_HOME");
+    Path base = config == null || config.isBlank() ? Path.of(home, ".config") : Path.of(config);
+    return base.resolve("firmador-digital");
+  }
+
+  /**
+   * Lee y guarda documentos sin reemplazar nunca un archivo existente. El nombre y la carpeta del
+   * firmado salen de los ajustes vigentes.
+   */
   static final class DiskDocuments implements DocumentFiles {
+
+    private final Supplier<Settings> settings;
+
+    /**
+     * Crea el acceso a disco.
+     *
+     * @param settings ajustes vigentes, que se leen en cada firma
+     */
+    DiskDocuments(Supplier<Settings> settings) {
+      this.settings = settings;
+    }
 
     @Override
     public PdfDocument read(Path path) throws IOException {
@@ -31,15 +65,21 @@ final class DesktopAdapters {
       return PdfDocument.of(String.valueOf(path.getFileName()), Files.readAllBytes(path));
     }
 
+    /**
+     * Ruta del firmado según los ajustes: en la carpeta elegida, o junto al original si no hay una
+     * o ya no existe (por ejemplo, una memoria USB desconectada).
+     */
     @Override
     public Path signedPathFor(Path original) {
-      return OutputFiles.freePath(OutputFiles.defaultOutput(original));
+      Path beside = original.toAbsolutePath().getParent();
+      Path folder = settings.get().outputFolder().filter(Files::isDirectory).orElse(beside);
+      return signedPathIn(folder, original);
     }
 
     @Override
     public Path signedPathIn(Path folder, Path original) {
-      return OutputFiles.freePath(
-          folder.resolve(String.valueOf(OutputFiles.defaultOutput(original).getFileName())));
+      String suffix = settings.get().signedSuffix();
+      return OutputFiles.freePath(folder.resolve(OutputFiles.baseName(original) + suffix + ".pdf"));
     }
 
     @Override
@@ -98,22 +138,9 @@ final class DesktopAdapters {
       this.folder = folder;
     }
 
-    /**
-     * Carpeta de datos del usuario según el sistema: %APPDATA% en Windows, Application Support en
-     * macOS y $XDG_CONFIG_HOME (o ~/.config) en Linux.
-     */
+    /** Subcarpeta «plantillas» de la carpeta de datos del usuario. */
     static Path defaultFolder() {
-      String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-      String home = System.getProperty("user.home");
-      if (os.contains("win") && System.getenv("APPDATA") != null) {
-        return Path.of(System.getenv("APPDATA"), "Firmador Digital", "plantillas");
-      }
-      if (os.contains("mac")) {
-        return Path.of(home, "Library", "Application Support", "Firmador Digital", "plantillas");
-      }
-      String config = System.getenv("XDG_CONFIG_HOME");
-      Path base = config == null || config.isBlank() ? Path.of(home, ".config") : Path.of(config);
-      return base.resolve("firmador-digital").resolve("plantillas");
+      return dataFolder().resolve("plantillas");
     }
 
     @Override

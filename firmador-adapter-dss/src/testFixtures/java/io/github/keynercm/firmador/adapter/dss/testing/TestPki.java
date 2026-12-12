@@ -144,6 +144,21 @@ public final class TestPki {
   }
 
   /**
+   * Servicios completos salvo la TSA, que es la de otra PKI: sus sellos no encadenan a la raíz de
+   * confianza, como pasaría con una TSA desconocida elegida en los ajustes.
+   *
+   * @param other PKI de la TSA
+   * @return los servicios
+   */
+  public DssTrustServices trustServicesWithTimestampsFrom(TestPki other) {
+    return DssTrustServices.builder()
+        .trustAnchor(DSSUtils.loadCertificate(encoded(root)))
+        .timestampSource(other.timestampSource())
+        .crlSource(new ExternalResourcesCRLSource(new InMemoryDocument(crl())))
+        .build();
+  }
+
+  /**
    * Servicios sin ninguna fuente de revocación, para probar la falla segura.
    *
    * @return los servicios
@@ -183,12 +198,16 @@ public final class TestPki {
   }
 
   private DssTrustServices.Builder baseServices() {
+    return DssTrustServices.builder()
+        .trustAnchor(DSSUtils.loadCertificate(encoded(root)))
+        .timestampSource(timestampSource());
+  }
+
+  private KeyEntityTSPSource timestampSource() {
     KeyEntityTSPSource timestampSource =
         new KeyEntityTSPSource(tsaKeys.getPrivate(), tsa, List.of(tsa, root));
     timestampSource.setTsaPolicy("1.2.3.4");
-    return DssTrustServices.builder()
-        .trustAnchor(DSSUtils.loadCertificate(encoded(root)))
-        .timestampSource(timestampSource);
+    return timestampSource;
   }
 
   private byte[] crl() {
