@@ -68,6 +68,8 @@ final class FakeUi {
       java.util.Set.of();
   Settings settings = Settings.defaults();
   final List<Settings> savedSettings = new ArrayList<>();
+  final List<io.github.keynercm.firmador.domain.SigningRecord> history = new ArrayList<>();
+  java.io.IOException historyFailure;
   java.io.IOException settingsFailure;
 
   static SigningKey key(String id, String name) {
@@ -277,6 +279,35 @@ final class FakeUi {
             }
             savedSettings.add(next);
             settings = next;
+          }
+        },
+        new io.github.keynercm.firmador.domain.SigningHistory() {
+          @Override
+          public List<io.github.keynercm.firmador.domain.SigningRecord> entries()
+              throws java.io.IOException {
+            if (historyFailure != null) {
+              throw historyFailure;
+            }
+            return List.copyOf(history);
+          }
+
+          @Override
+          public void add(io.github.keynercm.firmador.domain.SigningRecord record)
+              throws java.io.IOException {
+            if (historyFailure != null) {
+              throw historyFailure;
+            }
+            history.addFirst(record);
+          }
+
+          @Override
+          public void remove(io.github.keynercm.firmador.domain.SigningRecord record) {
+            history.remove(record);
+          }
+
+          @Override
+          public void clear() {
+            history.clear();
           }
         },
         CLOCK);

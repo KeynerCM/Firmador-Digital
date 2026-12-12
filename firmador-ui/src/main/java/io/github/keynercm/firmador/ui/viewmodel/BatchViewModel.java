@@ -224,7 +224,7 @@ public final class BatchViewModel {
                 .signBatch()
                 .signAll(
                     items,
-                    new FileBatch(),
+                    new FileBatch(key),
                     settings,
                     token,
                     (count, total, result) -> executor.onUi(() -> progress(items, count, result)),
@@ -298,6 +298,12 @@ public final class BatchViewModel {
 
   /** Lee cada documento del disco y guarda el firmado junto al original. */
   private final class FileBatch implements BatchDocuments<Entry> {
+    private final SigningKey key;
+
+    FileBatch(SigningKey key) {
+      this.key = key;
+    }
+
     @Override
     public String name(Entry item) {
       return item.name();
@@ -316,6 +322,7 @@ public final class BatchViewModel {
               ? services.files().signedPathFor(item.path())
               : services.files().signedPathIn(folder, item.path());
       services.files().writeNew(target, signed);
+      HistoryNotes.note(services, item.path(), target, signed, key);
       return target.toString();
     }
   }

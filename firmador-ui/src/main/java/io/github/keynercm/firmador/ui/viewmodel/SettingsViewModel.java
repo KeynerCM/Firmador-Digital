@@ -42,6 +42,7 @@ public final class SettingsViewModel {
   private final BooleanProperty sinpeTimestamps = new SimpleBooleanProperty();
   private final StringProperty customTimestampAuthority = new SimpleStringProperty("");
   private final ObjectProperty<Settings.Theme> theme = new SimpleObjectProperty<>();
+  private final BooleanProperty keepHistory = new SimpleBooleanProperty(true);
   private final ObjectProperty<Status> status = new SimpleObjectProperty<>();
   private final BooleanProperty working = new SimpleBooleanProperty();
 
@@ -105,6 +106,7 @@ public final class SettingsViewModel {
             sinpeTimestamps,
             customTimestampAuthority,
             theme,
+            keepHistory,
             valid);
     canSave = valid.and(dirty).and(working.not());
   }
@@ -169,7 +171,8 @@ public final class SettingsViewModel {
             besideOriginal.get() ? Optional.empty() : Optional.of(outputFolder.get()),
             suffix.get(),
             timestampAuthority,
-            Objects.requireNonNullElse(theme.get(), Settings.Theme.SYSTEM)));
+            Objects.requireNonNullElse(theme.get(), Settings.Theme.SYSTEM),
+            keepHistory.get()));
   }
 
   private void show(Settings settings) {
@@ -180,6 +183,7 @@ public final class SettingsViewModel {
     customTimestampAuthority.set(
         settings.usesSinpeTimestamps() ? "" : settings.timestampAuthority().toString());
     theme.set(settings.theme());
+    keepHistory.set(settings.keepHistory());
   }
 
   /** {@return ajustes guardados y vigentes} */
@@ -215,6 +219,11 @@ public final class SettingsViewModel {
   /** {@return tema de colores} */
   public ObjectProperty<Settings.Theme> themeProperty() {
     return theme;
+  }
+
+  /** {@return si se anota cada firma en el historial} */
+  public BooleanProperty keepHistoryProperty() {
+    return keepHistory;
   }
 
   /** {@return problema con la carpeta, o texto vacío} */

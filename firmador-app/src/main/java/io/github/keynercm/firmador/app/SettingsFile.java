@@ -31,6 +31,7 @@ final class SettingsFile implements SettingsStore {
   static final String SUFFIX = "sufijo";
   static final String TSA = "tsa";
   static final String THEME = "tema";
+  static final String HISTORY = "historial";
 
   private static final Map<Settings.Theme, String> THEME_NAMES =
       Map.of(
@@ -69,6 +70,7 @@ final class SettingsFile implements SettingsStore {
     properties.setProperty(SUFFIX, settings.signedSuffix());
     properties.setProperty(TSA, settings.timestampAuthority().toString());
     properties.setProperty(THEME, THEME_NAMES.get(settings.theme()));
+    properties.setProperty(HISTORY, settings.keepHistory() ? "si" : "no");
     StringWriter text = new StringWriter();
     properties.store(text, "Ajustes de Firmador Digital");
     Path folder = file.toAbsolutePath().getParent();
@@ -105,7 +107,8 @@ final class SettingsFile implements SettingsStore {
             .filter(entry -> entry.getValue().equals(properties.getProperty(THEME, "")))
             .map(Map.Entry::getKey)
             .findFirst()
-            .orElse(defaults.theme()));
+            .orElse(defaults.theme()),
+        !"no".equals(properties.getProperty(HISTORY, "si")));
   }
 
   private static Optional<Path> folder(String value) {
