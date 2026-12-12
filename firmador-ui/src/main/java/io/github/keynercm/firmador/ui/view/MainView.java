@@ -16,6 +16,7 @@ import javafx.application.ColorScheme;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.WeakInvalidationListener;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -35,6 +36,9 @@ public final class MainView extends BorderPane {
 
   /** Clase de estilo de la raíz que activa los colores del tema oscuro. */
   static final String DARK_THEME = "tema-oscuro";
+
+  /** Ancho de ventana por debajo del cual el encabezado muestra solo el logo. */
+  static final double COMPACT_HEADER_BELOW = 1100;
 
   private final InvalidationListener themeListener;
 
@@ -123,7 +127,7 @@ public final class MainView extends BorderPane {
     HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab, historyTab, settingsTab);
     nav.getStyleClass().add("segmented");
 
-    setTop(header(sign, nav));
+    setTop(header(sign, nav, widthProperty().greaterThan(COMPACT_HEADER_BELOW)));
     setCenter(content);
 
     ObservableValue<Settings> saved = settings.savedProperty();
@@ -153,7 +157,7 @@ public final class MainView extends BorderPane {
     }
   }
 
-  private static Node header(SignViewModel sign, Node nav) {
+  private static Node header(SignViewModel sign, Node nav, ObservableBooleanValue wide) {
     StackPane logo = new StackPane(Icons.icon(Icons.PEN, 22, "icon-on-accent"));
     logo.getStyleClass().add("logo");
     logo.setMinSize(40, 40);
@@ -162,7 +166,12 @@ public final class MainView extends BorderPane {
     title.getStyleClass().add("app-title");
     Label subtitle = new Label("Firma digital de Costa Rica");
     subtitle.getStyleClass().add("app-subtitle");
-    HBox brand = new HBox(12, logo, new VBox(0, title, subtitle));
+    VBox brandText = new VBox(0, title, subtitle);
+    // En ventanas angostas (o con fuentes más anchas, como en Linux) queda solo el logo, para que
+    // las secciones quepan.
+    brandText.visibleProperty().bind(wide);
+    brandText.managedProperty().bind(wide);
+    HBox brand = new HBox(12, logo, brandText);
     brand.setAlignment(Pos.CENTER_LEFT);
 
     Label card = new Label();

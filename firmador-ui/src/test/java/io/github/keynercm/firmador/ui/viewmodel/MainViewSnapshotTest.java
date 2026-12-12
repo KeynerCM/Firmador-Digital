@@ -347,8 +347,13 @@ class MainViewSnapshotTest {
     });
     snapshot("18-historial-desactivado.png");
 
-    // Con el ancho mínimo de la ventana, las seis secciones caben en el encabezado.
-    double header = FxTestSupport.onFxThread(() -> root().lookup(".app-header").prefWidth(-1));
+    // Con el ancho mínimo de la ventana, el encabezado se compacta y las seis secciones caben,
+    // también con las fuentes más anchas de Linux.
+    double header =
+        FxTestSupport.onFxThread(() -> {
+          ((javafx.scene.layout.Region) root()).resize(980, 760);
+          return root().lookup(".app-header").prefWidth(-1);
+        });
     assertThat(header).isLessThanOrEqualTo(980);
   }
 
