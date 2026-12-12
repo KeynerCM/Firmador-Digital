@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -80,6 +81,8 @@ public final class HistoryViewModel {
       return state;
     }
   }
+
+  private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
   private final UiServices services;
   private final UiExecutor executor;
@@ -210,6 +213,16 @@ public final class HistoryViewModel {
     return (record.documentName() + "\n" + record.signer() + "\n" + record.signedPath())
         .toLowerCase(Locale.ROOT)
         .contains(wanted);
+  }
+
+  /**
+   * Fecha y hora de una firma en la zona horaria del equipo.
+   *
+   * @param row la fila
+   * @return por ejemplo «12/12/2026 09:00»
+   */
+  public String when(Row row) {
+    return DATE.format(row.record().signedAt().atZone(services.clock().getZone()));
   }
 
   /** {@return filas que cumplen la búsqueda, de la más reciente a la más antigua} */

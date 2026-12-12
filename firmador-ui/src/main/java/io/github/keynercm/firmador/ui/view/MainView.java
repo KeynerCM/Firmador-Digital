@@ -6,6 +6,7 @@ import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
+import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SettingsViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.TemplateEditorViewModel;
@@ -45,6 +46,7 @@ public final class MainView extends BorderPane {
    * @param validation ViewModel de validación
    * @param templateEditor ViewModel del editor de plantillas
    * @param settings ViewModel de los ajustes
+   * @param history ViewModel del historial de firmas
    * @param preview vista previa de páginas
    * @param templates plantillas de sello
    * @param executor ejecutor de trabajo en segundo plano
@@ -56,6 +58,7 @@ public final class MainView extends BorderPane {
       ValidationViewModel validation,
       TemplateEditorViewModel templateEditor,
       SettingsViewModel settings,
+      HistoryViewModel history,
       PdfPreview preview,
       TemplateCatalog templates,
       UiExecutor executor,
@@ -74,15 +77,26 @@ public final class MainView extends BorderPane {
               signTabHolder[0].setSelected(true);
             });
     SettingsView settingsView = new SettingsView(settings);
+    ToggleButton[] validateTabHolder = new ToggleButton[1];
+    HistoryView historyView =
+        new HistoryView(
+            history,
+            path -> {
+              validateTabHolder[0].setSelected(true);
+              validation.validate(path);
+            },
+            openUri);
     StackPane content =
-        new StackPane(signView, batchView, validateView, templateView, settingsView);
+        new StackPane(signView, batchView, validateView, templateView, historyView, settingsView);
 
     ToggleGroup sections = new ToggleGroup();
     ToggleButton signTab = section("Firmar", Icons.PEN, sections);
     ToggleButton batchTab = section("Lote", Icons.LAYERS, sections);
     ToggleButton validateTab = section("Validar", Icons.SHIELD, sections);
     ToggleButton templatesTab = section("Plantillas", Icons.STAMP, sections);
+    ToggleButton historyTab = section("Historial", Icons.CLOCK, sections);
     ToggleButton settingsTab = section("Ajustes", Icons.SLIDERS, sections);
+    validateTabHolder[0] = validateTab;
     signTabHolder[0] = signTab;
     signTab.setSelected(true);
     sections
@@ -96,8 +110,17 @@ public final class MainView extends BorderPane {
     batchView.visibleProperty().bind(batchTab.selectedProperty());
     validateView.visibleProperty().bind(validateTab.selectedProperty());
     templateView.visibleProperty().bind(templatesTab.selectedProperty());
+    historyView.visibleProperty().bind(historyTab.selectedProperty());
     settingsView.visibleProperty().bind(settingsTab.selectedProperty());
-    HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab, settingsTab);
+    // Cada vez que se abre, el historial se relee y se revisan los archivos.
+    historyTab
+        .selectedProperty()
+        .addListener((observable, previous, selected) -> {
+          if (selected) {
+            history.refresh();
+          }
+        });
+    HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab, historyTab, settingsTab);
     nav.getStyleClass().add("segmented");
 
     setTop(header(sign, nav));

@@ -10,6 +10,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
@@ -41,7 +42,13 @@ final class SettingsView extends BorderPane {
     subtitle.setWrapText(true);
 
     VBox content =
-        new VBox(16, new VBox(4, title, subtitle), outputCard(), timestampCard(), appearanceCard());
+        new VBox(
+            16,
+            new VBox(4, title, subtitle),
+            outputCard(),
+            timestampCard(),
+            historyCard(),
+            appearanceCard());
     content.setPadding(new Insets(24));
     content.setMaxWidth(CONTENT_WIDTH);
     BorderPane centered = new BorderPane(content);
@@ -159,6 +166,19 @@ final class SettingsView extends BorderPane {
         sinpeAddress,
         otherBox,
         tip);
+  }
+
+  private Node historyCard() {
+    CheckBox keep = new CheckBox("Anotar cada firma en el historial");
+    keep.selectedProperty().bindBidirectional(model.keepHistoryProperty());
+    Label note =
+        new Label(
+            "Se anotan la fecha, el nombre, la ruta y el SHA-256 del firmado, solo en este equipo."
+                + " Nunca se guarda el documento. Las anotaciones se pueden quitar o borrar desde"
+                + " Historial.");
+    note.getStyleClass().add("muted-small");
+    note.setWrapText(true);
+    return card(Icons.CLOCK, "Historial de firmas", keep, note);
   }
 
   private Node appearanceCard() {

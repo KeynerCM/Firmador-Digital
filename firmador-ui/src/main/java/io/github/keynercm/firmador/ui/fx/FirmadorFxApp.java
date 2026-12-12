@@ -3,6 +3,7 @@ package io.github.keynercm.firmador.ui.fx;
 import io.github.keynercm.firmador.ui.UiServices;
 import io.github.keynercm.firmador.ui.view.MainView;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
+import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SettingsViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.TemplateEditorViewModel;
@@ -43,6 +44,7 @@ public final class FirmadorFxApp extends Application {
             new ValidationViewModel(services, executor),
             new TemplateEditorViewModel(services, executor),
             new SettingsViewModel(services, executor),
+            new HistoryViewModel(services, executor),
             services.preview(),
             services.templates(),
             executor,
