@@ -25,6 +25,10 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 13 | TSA no reconocida | Elegir "Otra TSA" con una TSA pública ajena a Costa Rica y firmar | La firma se rechaza (no alcanza LTA) y no se guarda ningún archivo; con "TSA SINPE" vuelve a firmar |
 | 14 | Tema | Elegir "Oscuro", guardar; luego "Como el sistema" con Windows en modo oscuro y claro | Cambia al guardar, sin reiniciar; la barra de título acompaña; el documento sigue blanco |
 | 15 | Ajustes tras reiniciar | Cerrar y abrir el programa | Se conservan los ajustes guardados |
+| 16 | Historial | Firmar un documento y un lote; abrir Historial | Aparece cada firma con fecha, ruta y SHA-256, "Sin cambios desde la firma" |
+| 17 | Estado del archivo | Mover o borrar un firmado, y ampliar otro a LTA; volver a Historial | "No se encuentra en esa ruta" y "Cambió después de firmarlo" |
+| 18 | Acciones | Validar desde una fila, abrir la carpeta, copiar el SHA-256 y quitar una fila | Abre Validar con ese documento; los documentos no se tocan al quitar |
+| 19 | Privacidad | Desactivar el historial en Ajustes y firmar; luego "Borrar historial…" | No se anota la firma nueva; tras confirmar, la lista queda vacía |
 
 ## Registro de resultados
 
@@ -35,3 +39,4 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 2026-12-11 | Prueba 9 (PR #19) | 2 | ❌ Falló | Seguían los accesos de `firmador-consola`: con `--app-image`, jpackage pierde la configuración del lanzador. Se arma desde los JAR y la CI revisa los accesos del MSI. |
 | 2026-12-11 | Prueba 11 (PR #19) | 1–3 | ✅ Aprobado | Instalado sobre la prueba 9 y abre sin consola, según el autor ("ya lo instalé y funciona"). |
 | — | — | 4–10 | ⏳ Pendiente | El autor reportó que funciona en general; falta el registro caso por caso. |
+| 2026-12-12 | Prueba 21 (PR #25) | 11–15 | ✅ Aprobado | Ajustes y tema oscuro, según el autor ("ya lo probé y funciona"). |

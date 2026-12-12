@@ -6,6 +6,7 @@ import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
+import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SettingsViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.TemplateEditorViewModel;
@@ -15,6 +16,7 @@ import javafx.application.ColorScheme;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.WeakInvalidationListener;
+import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -35,6 +37,9 @@ public final class MainView extends BorderPane {
   /** Clase de estilo de la raíz que activa los colores del tema oscuro. */
   static final String DARK_THEME = "tema-oscuro";
 
+  /** Ancho de ventana por debajo del cual el encabezado muestra solo el logo. */
+  static final double COMPACT_HEADER_BELOW = 1100;
+
   private final InvalidationListener themeListener;
 
   /**
@@ -45,6 +50,7 @@ public final class MainView extends BorderPane {
    * @param validation ViewModel de validación
    * @param templateEditor ViewModel del editor de plantillas
    * @param settings ViewModel de los ajustes
+   * @param history ViewModel del historial de firmas
    * @param preview vista previa de páginas
    * @param templates plantillas de sello
    * @param executor ejecutor de trabajo en segundo plano
@@ -56,6 +62,7 @@ public final class MainView extends BorderPane {
       ValidationViewModel validation,
       TemplateEditorViewModel templateEditor,
       SettingsViewModel settings,
+      HistoryViewModel history,
       PdfPreview preview,
       TemplateCatalog templates,
       UiExecutor executor,
@@ -74,15 +81,26 @@ public final class MainView extends BorderPane {
               signTabHolder[0].setSelected(true);
             });
     SettingsView settingsView = new SettingsView(settings);
+    ToggleButton[] validateTabHolder = new ToggleButton[1];
+    HistoryView historyView =
+        new HistoryView(
+            history,
+            path -> {
+              validateTabHolder[0].setSelected(true);
+              validation.validate(path);
+            },
+            openUri);
     StackPane content =
-        new StackPane(signView, batchView, validateView, templateView, settingsView);
+        new StackPane(signView, batchView, validateView, templateView, historyView, settingsView);
 
     ToggleGroup sections = new ToggleGroup();
     ToggleButton signTab = section("Firmar", Icons.PEN, sections);
     ToggleButton batchTab = section("Lote", Icons.LAYERS, sections);
     ToggleButton validateTab = section("Validar", Icons.SHIELD, sections);
     ToggleButton templatesTab = section("Plantillas", Icons.STAMP, sections);
+    ToggleButton historyTab = section("Historial", Icons.CLOCK, sections);
     ToggleButton settingsTab = section("Ajustes", Icons.SLIDERS, sections);
+    validateTabHolder[0] = validateTab;
     signTabHolder[0] = signTab;
     signTab.setSelected(true);
     sections
@@ -96,11 +114,20 @@ public final class MainView extends BorderPane {
     batchView.visibleProperty().bind(batchTab.selectedProperty());
     validateView.visibleProperty().bind(validateTab.selectedProperty());
     templateView.visibleProperty().bind(templatesTab.selectedProperty());
+    historyView.visibleProperty().bind(historyTab.selectedProperty());
     settingsView.visibleProperty().bind(settingsTab.selectedProperty());
-    HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab, settingsTab);
+    // Cada vez que se abre, el historial se relee y se revisan los archivos.
+    historyTab
+        .selectedProperty()
+        .addListener((observable, previous, selected) -> {
+          if (selected) {
+            history.refresh();
+          }
+        });
+    HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab, historyTab, settingsTab);
     nav.getStyleClass().add("segmented");
 
-    setTop(header(sign, nav));
+    setTop(header(sign, nav, widthProperty().greaterThan(COMPACT_HEADER_BELOW)));
     setCenter(content);
 
     ObservableValue<Settings> saved = settings.savedProperty();
@@ -130,7 +157,7 @@ public final class MainView extends BorderPane {
     }
   }
 
-  private static Node header(SignViewModel sign, Node nav) {
+  private static Node header(SignViewModel sign, Node nav, ObservableBooleanValue wide) {
     StackPane logo = new StackPane(Icons.icon(Icons.PEN, 22, "icon-on-accent"));
     logo.getStyleClass().add("logo");
     logo.setMinSize(40, 40);
@@ -139,7 +166,12 @@ public final class MainView extends BorderPane {
     title.getStyleClass().add("app-title");
     Label subtitle = new Label("Firma digital de Costa Rica");
     subtitle.getStyleClass().add("app-subtitle");
-    HBox brand = new HBox(12, logo, new VBox(0, title, subtitle));
+    VBox brandText = new VBox(0, title, subtitle);
+    // En ventanas angostas (o con fuentes más anchas, como en Linux) queda solo el logo, para que
+    // las secciones quepan.
+    brandText.visibleProperty().bind(wide);
+    brandText.managedProperty().bind(wide);
+    HBox brand = new HBox(12, logo, brandText);
     brand.setAlignment(Pos.CENTER_LEFT);
 
     Label card = new Label();

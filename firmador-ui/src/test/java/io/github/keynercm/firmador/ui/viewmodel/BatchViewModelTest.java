@@ -72,6 +72,9 @@ class BatchViewModelTest {
     assertThat(batch.outputFolderProperty().get()).isEqualTo(Path.of("lote"));
     assertThat(batch.statusProperty().get().kind()).isEqualTo(Status.Kind.SUCCESS);
     assertThat(batch.busyProperty().get()).isFalse();
+    assertThat(fake.history)
+        .extracting(io.github.keynercm.firmador.domain.SigningRecord::documentName)
+        .containsExactly("b.pdf", "a.pdf");
   }
 
   @Test

@@ -13,6 +13,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Pantalla de ajustes (RF-10), en la nueva sección **Ajustes**: carpeta de los firmados (junto al original o una carpeta fija), sufijo del nombre con un ejemplo en vivo, TSA (SINPE u otra) y tema claro, oscuro o como el sistema. Se aplican desde la próxima firma, sin reiniciar, y se guardan en `ajustes.properties` en la carpeta de datos.
 - Tema oscuro: todos los colores de la interfaz pasan a ser tokens, con contraste de al menos 4.5:1 también en oscuro; la barra de título de la ventana acompaña el tema.
 - Amenazas T26 (TSA elegida por el usuario) y T27 (archivo de ajustes alterado).
+- Historial local de firmas (RF-11), en la nueva sección **Historial**: documento, firmante, fecha, ruta y SHA-256 de cada firmado (nunca el documento), con búsqueda y el estado actual del archivo (sin cambios, cambió o no se encuentra). Desde cada fila se puede validar, abrir la carpeta, copiar el SHA-256 o quitarla; el historial se puede borrar y desactivar en Ajustes. Se guarda en `historial.json` (formato `firmador-historial` v1, hasta 1000 firmas) en la carpeta de datos.
+- Amenazas T28 (lo que revela el historial) y T29 (historial alterado).
 
 ### Changed
 

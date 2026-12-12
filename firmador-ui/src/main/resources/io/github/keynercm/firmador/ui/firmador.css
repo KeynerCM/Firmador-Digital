@@ -78,7 +78,7 @@
   -fx-background-radius: 999;
   -fx-text-fill: #dbe7fb;
   -fx-font-weight: bold;
-  -fx-padding: 7 18 7 14;
+  -fx-padding: 7 14 7 12;
   -fx-cursor: hand;
 }
 .segment:hover { -fx-background-color: rgba(255, 255, 255, 0.10); }
@@ -412,6 +412,7 @@
 .state-chip.state-signing { -fx-background-color: -fd-blue-50; -fx-text-fill: -fd-link-strong; }
 .state-chip.state-signed { -fx-background-color: -fd-green-50; -fx-text-fill: -fd-success-text; }
 .state-chip.state-failed { -fx-background-color: -fd-red-50; -fx-text-fill: -fd-error-text; }
+.state-chip.state-changed { -fx-background-color: -fd-amber-50; -fx-text-fill: -fd-warning-text; }
 .position-button:selected {
   -fx-background-color: -fd-blue-50;
   -fx-border-color: -fd-blue-600;

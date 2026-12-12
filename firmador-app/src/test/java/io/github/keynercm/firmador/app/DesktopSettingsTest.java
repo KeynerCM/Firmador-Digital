@@ -46,7 +46,8 @@ class DesktopSettingsTest {
             Optional.of(dir.resolve("Firmados con tilde é")),
             "_(firmado)",
             URI.create("https://tsa.example.org/tsr"),
-            Settings.Theme.DARK);
+            Settings.Theme.DARK,
+            false);
 
     settingsFile().save(chosen);
 

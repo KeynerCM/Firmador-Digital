@@ -4,6 +4,7 @@ import io.github.keynercm.firmador.adapter.dss.DssPadesExtender;
 import io.github.keynercm.firmador.adapter.dss.DssPadesSigner;
 import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
 import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
+import io.github.keynercm.firmador.adapter.infra.JsonSigningHistory;
 import io.github.keynercm.firmador.adapter.infra.JsonValidationReportExporter;
 import io.github.keynercm.firmador.adapter.pdfbox.Java2dStampRenderer;
 import io.github.keynercm.firmador.adapter.pdfbox.PdfBoxContentInspector;
@@ -107,6 +108,7 @@ record Wiring(
         new DesktopAdapters.DiskDocuments(settings::current),
         new DesktopAdapters.Templates(DesktopAdapters.Templates.defaultFolder()),
         settings,
+        new JsonSigningHistory(DesktopAdapters.dataFolder().resolve("historial.json")),
         clock);
   }
 

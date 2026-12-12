@@ -14,9 +14,14 @@ import java.util.Optional;
  * @param signedSuffix texto que se agrega al nombre del firmado, antes de {@code .pdf}
  * @param timestampAuthority dirección de la autoridad de sellado de tiempo (TSA)
  * @param theme tema de colores
+ * @param keepHistory si se anota cada firma en el historial local
  */
 public record Settings(
-    Optional<Path> outputFolder, String signedSuffix, URI timestampAuthority, Theme theme) {
+    Optional<Path> outputFolder,
+    String signedSuffix,
+    URI timestampAuthority,
+    Theme theme,
+    boolean keepHistory) {
 
   /** Sufijo predeterminado de los documentos firmados. */
   public static final String DEFAULT_SUFFIX = "-firmado";
@@ -65,7 +70,21 @@ public record Settings(
   }
 
   /**
-   * {@return los ajustes de fábrica: junto al original, «-firmado», TSA SINPE y tema del sistema}
+   * Ajustes con el historial activado.
+   *
+   * @param outputFolder carpeta de los firmados; vacía para guardarlos junto al original
+   * @param signedSuffix sufijo del nombre del firmado
+   * @param timestampAuthority dirección de la TSA
+   * @param theme tema de colores
+   */
+  public Settings(
+      Optional<Path> outputFolder, String signedSuffix, URI timestampAuthority, Theme theme) {
+    this(outputFolder, signedSuffix, timestampAuthority, theme, true);
+  }
+
+  /**
+   * {@return los ajustes de fábrica: junto al original, «-firmado», TSA SINPE, tema del sistema e
+   * historial activado}
    */
   public static Settings defaults() {
     return new Settings(Optional.empty(), DEFAULT_SUFFIX, SINPE_TSA, Theme.SYSTEM);

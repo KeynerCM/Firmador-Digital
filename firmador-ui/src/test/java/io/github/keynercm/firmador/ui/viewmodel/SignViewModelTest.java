@@ -75,6 +75,52 @@ class SignViewModelTest {
   }
 
   @Test
+  void signingIsNotedInTheHistoryWithTheHashButNotTheDocument() {
+    openAndReadCard();
+
+    viewModel.sign();
+
+    assertThat(fake.history).hasSize(1);
+    io.github.keynercm.firmador.domain.SigningRecord record = fake.history.getFirst();
+    assertThat(record.documentName()).isEqualTo("constancia.pdf");
+    assertThat(record.signedPath())
+        .isEqualTo(
+            FakeUi.INPUT.resolveSibling("constancia-firmado.pdf").toAbsolutePath().toString());
+    assertThat(record.sha256()).isEqualTo(FakeUi.pdf("firmado").sha256());
+    assertThat(record.signer()).isEqualTo("Ana Pérez");
+    assertThat(record.signedAt()).isEqualTo(FakeUi.NOW);
+  }
+
+  @Test
+  void signingStillSucceedsWhenTheHistoryCannotBeWritten() {
+    fake.historyFailure = new java.io.IOException("Disco lleno");
+    openAndReadCard();
+
+    viewModel.sign();
+
+    assertThat(viewModel.statusProperty().get().kind()).isEqualTo(Status.Kind.SUCCESS);
+    assertThat(viewModel.statusProperty().get().message())
+        .contains("No se pudo anotar en el historial");
+  }
+
+  @Test
+  void nothingIsNotedWhenTheHistoryIsTurnedOff() {
+    fake.settings =
+        new io.github.keynercm.firmador.ui.Settings(
+            java.util.Optional.empty(),
+            "-firmado",
+            io.github.keynercm.firmador.ui.Settings.SINPE_TSA,
+            io.github.keynercm.firmador.ui.Settings.Theme.SYSTEM,
+            false);
+    openAndReadCard();
+
+    viewModel.sign();
+
+    assertThat(fake.history).isEmpty();
+    assertThat(viewModel.statusProperty().get().message()).doesNotContain("historial");
+  }
+
+  @Test
   void signingWritesNextToTheOriginalWithTheVisibleStamp() {
     openAndReadCard();
     viewModel.positionProperty().set("Presidencia");

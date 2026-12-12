@@ -90,6 +90,7 @@ class MainViewSnapshotTest {
                   validation,
                   editor,
                   settings,
+                  new HistoryViewModel(services, UiExecutor.direct()),
                   services.preview(),
                   services.templates(),
                   UiExecutor.direct(),
@@ -310,6 +311,50 @@ class MainViewSnapshotTest {
     assertThat(fake.savedSettings.getFirst().theme())
         .isEqualTo(io.github.keynercm.firmador.ui.Settings.Theme.DARK);
     assertThat(button("Guardar cambios").isDisabled()).isTrue();
+  }
+
+  @Test
+  void historyListsSignaturesAndOpensOneInValidar()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> {
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+      sign.sign();
+    });
+    Path signed = FakeUi.INPUT.resolveSibling("constancia-firmado.pdf").toAbsolutePath();
+    fake.history.add(
+        new io.github.keynercm.firmador.domain.SigningRecord(
+            FakeUi.NOW.minusSeconds(86_400),
+            "Acta de la sesión 12.pdf",
+            Path.of("actas", "Acta de la sesión 12.pdf").toAbsolutePath().toString(),
+            Path.of("actas", "Acta de la sesión 12-firmado.pdf").toAbsolutePath().toString(),
+            "e".repeat(64),
+            "Ana Pérez"));
+    fake.missingFiles.add(Path.of("actas", "Acta de la sesión 12-firmado.pdf").toAbsolutePath());
+
+    run(() -> toggle("Historial").fire());
+    snapshot("17-historial.png");
+    assertThat(fake.history).hasSize(2);
+
+    run(() -> button("Validar").fire());
+    assertThat(toggle("Validar").isSelected()).isTrue();
+    assertThat(signed.getFileName()).isNotNull();
+
+    run(() -> {
+      settings.keepHistoryProperty().set(false);
+      settings.save();
+      toggle("Historial").fire();
+    });
+    snapshot("18-historial-desactivado.png");
+
+    // Con el ancho mínimo de la ventana, el encabezado se compacta y las seis secciones caben,
+    // también con las fuentes más anchas de Linux.
+    double header =
+        FxTestSupport.onFxThread(() -> {
+          ((javafx.scene.layout.Region) root()).resize(980, 760);
+          return root().lookup(".app-header").prefWidth(-1);
+        });
+    assertThat(header).isLessThanOrEqualTo(980);
   }
 
   /** Zoom con el panel táctil (llega como Ctrl + rueda) y desplazamiento lateral al acercar. */
