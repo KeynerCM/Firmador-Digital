@@ -28,6 +28,8 @@ import io.github.keynercm.firmador.domain.ValidationReport;
 import io.github.keynercm.firmador.domain.ValidationReportExporter;
 import io.github.keynercm.firmador.domain.ValidationReportExporter.ReportFormat;
 import io.github.keynercm.firmador.ui.DocumentFiles;
+import io.github.keynercm.firmador.ui.Settings;
+import io.github.keynercm.firmador.ui.SettingsStore;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.nio.charset.StandardCharsets;
@@ -64,6 +66,8 @@ final class FakeUi {
   final Map<Path, StampTemplate> exportedTemplates = new HashMap<>();
   java.util.Set<io.github.keynercm.firmador.domain.ActiveContent> activeContent =
       java.util.Set.of();
+  Settings settings = Settings.defaults();
+  final List<Settings> savedSettings = new ArrayList<>();
 
   static SigningKey key(String id, String name) {
     return new SigningKey(
@@ -156,13 +160,17 @@ final class FakeUi {
           @Override
           public Path signedPathFor(Path original) {
             String name = String.valueOf(original.getFileName());
-            return original.resolveSibling(name.replace(".pdf", "") + "-firmado.pdf");
+            String signed = name.replace(".pdf", "") + settings.signedSuffix() + ".pdf";
+            return settings
+                .outputFolder()
+                .map(folder -> folder.resolve(signed))
+                .orElse(original.resolveSibling(signed));
           }
 
           @Override
           public Path signedPathIn(Path folder, Path original) {
             String name = String.valueOf(original.getFileName());
-            return folder.resolve(name.replace(".pdf", "") + "-firmado.pdf");
+            return folder.resolve(name.replace(".pdf", "") + settings.signedSuffix() + ".pdf");
           }
 
           @Override
@@ -255,6 +263,18 @@ final class FakeUi {
         () -> new CardToken(keysOnCard),
         files,
         templates,
+        new SettingsStore() {
+          @Override
+          public Settings current() {
+            return settings;
+          }
+
+          @Override
+          public void save(Settings next) {
+            savedSettings.add(next);
+            settings = next;
+          }
+        },
         CLOCK);
   }
 
