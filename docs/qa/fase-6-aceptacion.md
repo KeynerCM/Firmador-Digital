@@ -20,6 +20,11 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 8 | Contenido activo | Abrir un PDF con JavaScript o adjuntos | Aviso ámbar bajo el documento; se puede firmar igual |
 | 9 | Línea de comandos | `"%LOCALAPPDATA%\Firmador\firmador-consola.exe" --version` | Muestra la versión |
 | 10 | Desinstalar | Configuración → Aplicaciones → Firmador → Desinstalar | Se quitan los archivos y los accesos directos |
+| 11 | Carpeta y sufijo | En Ajustes, elegir "En una carpeta fija", una carpeta y el sufijo `_firmado`; guardar y firmar | "Guardar como" propone esa carpeta y `nombre_firmado.pdf`; el lote también la usa |
+| 12 | Validación de ajustes | Escribir `../x` como sufijo u `ftp://algo` como TSA | Mensaje rojo bajo el campo y "Guardar cambios" desactivado |
+| 13 | TSA no reconocida | Elegir "Otra TSA" con una TSA pública ajena a Costa Rica y firmar | La firma se rechaza (no alcanza LTA) y no se guarda ningún archivo; con "TSA SINPE" vuelve a firmar |
+| 14 | Tema | Elegir "Oscuro", guardar; luego "Como el sistema" con Windows en modo oscuro y claro | Cambia al guardar, sin reiniciar; la barra de título acompaña; el documento sigue blanco |
+| 15 | Ajustes tras reiniciar | Cerrar y abrir el programa | Se conservan los ajustes guardados |
 
 ## Registro de resultados
 
