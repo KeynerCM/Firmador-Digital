@@ -3,7 +3,6 @@ package io.github.keynercm.firmador.ui.view;
 import io.github.keynercm.firmador.domain.RelativeStampPosition.Anchor;
 import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.ui.Settings;
-import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel.Entry;
@@ -47,13 +46,13 @@ final class BatchView extends StackPane {
 
   private final BatchViewModel model;
   private final SignViewModel sign;
-  private final TemplateCatalog templates;
+  private final TemplateOptions templates;
   private final ObservableValue<Settings> settings;
   private final UiExecutor executor;
 
   BatchView(
       BatchViewModel model,
-      TemplateCatalog templates,
+      TemplateOptions templates,
       ObservableValue<Settings> settings,
       UiExecutor executor,
       Consumer<String> openUri) {
@@ -254,23 +253,19 @@ final class BatchView extends StackPane {
     CheckBox visible = new CheckBox("Mostrar un sello visible");
     visible.selectedProperty().bindBidirectional(model.visibleStampProperty());
 
-    Label template = new Label();
-    template.getStyleClass().add("strong");
-    template
-        .textProperty()
-        .bind(sign.templateProperty().map(value -> "Plantilla: " + value.name()));
-    Button choose = new Button("Cambiar…");
-    choose.getStyleClass().add("link-button");
-    choose.setOnAction(event ->
-        TemplateChooser.choose(
-            getScene().getWindow(),
-            templates,
-            executor,
-            sign.templateProperty()::set,
-            model.statusProperty()));
-    Button reset = new Button("Predeterminada");
-    reset.getStyleClass().add("link-button");
-    reset.setOnAction(event -> sign.templateProperty().set(templates.defaultTemplate()));
+    TemplateMenu template =
+        new TemplateMenu(
+            sign.templateProperty(),
+            templates.catalog().defaultTemplate(),
+            templates.saved(),
+            () ->
+                TemplateChooser.choose(
+                    getScene().getWindow(),
+                    templates.catalog(),
+                    executor,
+                    sign.templateProperty()::set,
+                    model.statusProperty()),
+            templates.edit());
 
     Label where = new Label("Ubicación en la hoja");
     where.getStyleClass().add("muted");
@@ -310,16 +305,7 @@ final class BatchView extends StackPane {
     tip.setWrapText(true);
 
     TextField position = field("Cargo (aparece en el sello)", sign.positionProperty());
-    VBox options =
-        new VBox(
-            10,
-            new VBox(2, template, new HBox(4, choose, reset)),
-            where,
-            positions,
-            which,
-            pageChoice,
-            tip,
-            position);
+    VBox options = new VBox(10, template, where, positions, which, pageChoice, tip, position);
     options.disableProperty().bind(model.visibleStampProperty().not());
     return new StepCard(2, "Sello", Bindings.isNotEmpty(model.entries()), visible, options);
   }
