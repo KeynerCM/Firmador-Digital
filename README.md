@@ -57,10 +57,11 @@ En [Releases](https://github.com/KeynerCM/Firmador-Digital/releases) está el in
 
 Para la línea de comandos, el instalador también trae `firmador-consola`. Hace falta el middleware de la tarjeta, que distribuye el BCCR.
 
-Cada archivo del release tiene su SHA-256 y una atestación de procedencia:
+Cada archivo del release tiene su SHA-256 y una atestación de procedencia, que también viene como `firmador-vX.Y.Z.intoto.jsonl` para verificarla sin consultar a GitHub:
 
 ```bash
 gh attestation verify Firmador-X.Y.Z.msi --repo KeynerCM/Firmador-Digital
+gh attestation verify Firmador-X.Y.Z.msi --repo KeynerCM/Firmador-Digital --bundle firmador-vX.Y.Z.intoto.jsonl
 ```
 
 ## Compilar
