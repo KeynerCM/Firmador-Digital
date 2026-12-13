@@ -11,7 +11,7 @@
 
 | Pantalla | Contenido |
 |---|---|
-| Inicio | Zona grande para soltar el PDF, con una explicación de los pasos y la nota de privacidad ("sus documentos no salen del equipo"). |
+| Inicio | Zona grande para soltar el PDF, con una explicación de los pasos y la nota de privacidad ("sus documentos no salen del equipo"). Debajo, "Firmados recientemente": los cinco últimos firmados con su fecha, "Abrir", la carpeta y "Ver el historial"; los que ya no están se marcan. Si la ventana es baja, la pantalla se desplaza. |
 | Firmar | Miniaturas de las páginas a la izquierda; documento completo con desplazamiento continuo en el centro; panel de pasos a la derecha; barra flotante con página, zoom, "Ajustar" e "Ir al sello". |
 | Firmando | Capa con indicador y mensaje (recuerda revisar la ventana del PIN). |
 | Guardar | Diálogo del sistema con la carpeta del original y un nombre libre (`-firmado`, o `-lta` al ampliar). El original nunca se reemplaza; en el lote se elige una carpeta o se guarda junto a cada original. |

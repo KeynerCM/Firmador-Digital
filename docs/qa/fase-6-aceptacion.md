@@ -31,6 +31,7 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 19 | Privacidad | Desactivar el historial en Ajustes y firmar; luego "Borrar historial…" | No se anota la firma nueva; tras confirmar, la lista queda vacía |
 | 20 | Menú de plantillas | Guardar dos plantillas en Plantillas; en Firmar y en Lote abrir "Plantilla ▾" y elegir una | Aparecen la predeterminada y las guardadas; la elegida queda marcada y el sello cambia |
 | 21 | Plantilla recordada | Elegir una plantilla guardada, cerrar y abrir el programa | Firmar empieza con esa plantilla; si se borró, con la predeterminada |
+| 22 | Recientes | Firmar dos documentos y volver al inicio de Firmar ("Firmar otro") | "Firmados recientemente" muestra los dos con su fecha; "Abrir" abre el firmado y la carpeta se muestra |
 
 ## Registro de resultados
 
@@ -43,3 +44,4 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | — | — | 4–10 | ⏳ Pendiente | El autor reportó que funciona en general; falta el registro caso por caso. |
 | 2026-12-12 | Prueba 21 (PR #25) | 11–15 | ✅ Aprobado | Ajustes y tema oscuro, según el autor ("ya lo probé y funciona"). |
 | 2026-12-12 | Prueba 22 (PR #26) | 16–19 | ✅ Aprobado | Historial de firmas, según el autor ("ya lo probé y funciona"). Después se compactó el encabezado en ventanas angostas para Linux; no cambia el uso a tamaño normal. |
+| 2026-12-12 | Prueba 26 (PR #29) | 20–21 | ✅ Aprobado | Menú de plantillas y plantilla recordada, según el autor ("ya lo probé y funciona"). |
