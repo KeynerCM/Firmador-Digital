@@ -6,8 +6,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.input.DragEvent;
 import javafx.scene.input.TransferMode;
 import javafx.scene.layout.StackPane;
@@ -18,8 +20,20 @@ import javafx.stage.Window;
 /** Zona para soltar uno o varios PDF, o elegirlos con el diálogo de archivos. */
 final class DropZone extends StackPane {
 
+  /** Tarjeta y, debajo, el contenido agregado con {@link #addBelow(Node)}. */
+  private final VBox column = new VBox(18);
+
   DropZone(String title, String subtitle, Consumer<Path> onFile) {
     this(title, subtitle, false, files -> onFile.accept(files.getFirst()));
+  }
+
+  /**
+   * Agrega un contenido debajo de la tarjeta, por ejemplo los documentos recientes.
+   *
+   * @param below contenido
+   */
+  void addBelow(Node below) {
+    column.getChildren().add(below);
   }
 
   DropZone(String title, String subtitle, boolean multiple, Consumer<List<Path>> onFiles) {
@@ -54,7 +68,15 @@ final class DropZone extends StackPane {
     card.getStyleClass().add("drop-card");
     card.setAlignment(Pos.CENTER);
     card.setMaxSize(560, 380);
-    getChildren().add(card);
+    column.getChildren().add(card);
+    column.setAlignment(Pos.CENTER);
+    column.setFillWidth(false);
+    // Centrado cuando hay lugar; con ventanas bajas y varios recientes, se desplaza.
+    ScrollPane scroll = new ScrollPane(column);
+    scroll.setFitToWidth(true);
+    scroll.getStyleClass().add("plain-scroll");
+    column.minHeightProperty().bind(scroll.heightProperty().subtract(4));
+    getChildren().add(scroll);
 
     setOnDragOver(event -> {
       if (!pdfsFrom(event, multiple).isEmpty()) {

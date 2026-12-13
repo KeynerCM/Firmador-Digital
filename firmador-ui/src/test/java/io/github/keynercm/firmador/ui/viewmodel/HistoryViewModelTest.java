@@ -76,6 +76,23 @@ class HistoryViewModelTest {
   }
 
   @Test
+  void theStartScreenShowsTheLastFiveSignaturesWhateverTheSearch() {
+    for (int number = 1; number <= 7; number++) {
+      fake.history.add(record("doc" + number + "-firmado.pdf", "x", "Ana Pérez"));
+    }
+    model.refresh();
+    model.searchProperty().set("doc7");
+
+    assertThat(model.recent())
+        .extracting(row -> row.record().documentName())
+        .containsExactly("doc1.pdf", "doc2.pdf", "doc3.pdf", "doc4.pdf", "doc5.pdf");
+    assertThat(model.rows()).hasSize(1);
+
+    model.clear();
+    assertThat(model.recent()).isEmpty();
+  }
+
+  @Test
   void removingOrClearingNeverTouchesTheDocuments() {
     fake.history.add(record("a-firmado.pdf", "x", "Ana Pérez"));
     fake.history.add(record("b-firmado.pdf", "x", "Ana Pérez"));

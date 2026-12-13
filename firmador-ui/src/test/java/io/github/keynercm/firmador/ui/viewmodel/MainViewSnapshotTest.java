@@ -399,6 +399,36 @@ class MainViewSnapshotTest {
     assertThat(toggle("Plantillas").isSelected()).isTrue();
   }
 
+  @Test
+  void theStartScreenListsTheRecentlySignedDocuments()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    javafx.scene.Node panel = root().lookup(".recent-documents");
+    assertThat(panel.isVisible()).isFalse();
+
+    for (String name : List.of("Acta 12", "Contrato de alquiler", "Constancia de notas")) {
+      Path signed = Path.of("firmados", name + "-firmado.pdf").toAbsolutePath();
+      fake.history.add(
+          new io.github.keynercm.firmador.domain.SigningRecord(
+              FakeUi.NOW,
+              name + ".pdf",
+              Path.of("originales", name + ".pdf").toAbsolutePath().toString(),
+              signed.toString(),
+              FakeUi.pdf(name + "-firmado.pdf").sha256(),
+              "Ana Pérez"));
+    }
+    fake.missingFiles.add(Path.of("firmados", "Acta 12-firmado.pdf").toAbsolutePath());
+    run(() -> {
+      toggle("Historial").fire();
+      toggle("Firmar").fire();
+    });
+    snapshot("21-recientes.png");
+
+    assertThat(panel.isVisible()).isTrue();
+    assertThat(((javafx.scene.Parent) panel).lookupAll(".recent-row")).hasSize(3);
+    run(() -> button("Ver el historial").fire());
+    assertThat(toggle("Historial").isSelected()).isTrue();
+  }
+
   /** Zoom con el panel táctil (llega como Ctrl + rueda) y desplazamiento lateral al acercar. */
   @Test
   void touchpadZoomKeepsThePointAndAllowsMovingSideways()
