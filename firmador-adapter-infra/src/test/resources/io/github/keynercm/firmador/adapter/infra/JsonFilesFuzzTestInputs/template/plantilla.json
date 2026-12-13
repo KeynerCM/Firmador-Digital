@@ -1,0 +1,13 @@
+{
+  "formato": "firmador-sello",
+  "version": 1,
+  "nombre": "Presidencia",
+  "ancho": 220.0,
+  "alto": 70.0,
+  "elementos": [
+    {"tipo": "texto", "x": 0.03, "y": 0.1, "ancho": 0.9, "alto": 0.2, "texto": "Firmado digitalmente por", "tamano": 7.0, "negrita": false, "color": "#334155"},
+    {"tipo": "texto", "x": 0.03, "y": 0.35, "ancho": 0.9, "alto": 0.3, "texto": "{nombre} · {cargo}", "tamano": 10.0, "negrita": true, "color": "#0f172a"},
+    {"tipo": "linea", "x": 0.03, "y": 0.7, "ancho": 0.9, "alto": 0.02, "color": "#2563eb"},
+    {"tipo": "imagen", "x": 0.8, "y": 0.1, "ancho": 0.15, "alto": 0.5, "datos": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="}
+  ]
+}
