@@ -12,6 +12,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import javax.imageio.ImageIO;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
@@ -68,6 +71,24 @@ class PdfBoxPreviewTest {
         .isInstanceOf(SigningException.class)
         .hasMessageContaining("página 2");
     assertThat(PREVIEW.renderPage(flat, 1, 0.25).widthPixels()).isPositive();
+  }
+
+  @Test
+  void rejectsABrokenPageTreeWithAMessage() throws IOException {
+    // Hallazgo del fuzzing: el árbol declara una página que no tiene y PDFBox lanzaba
+    // IllegalStateException al pedirla.
+    PdfDocument broken;
+    try (PDDocument document = new PDDocument()) {
+      document.addPage(new PDPage(PDRectangle.LETTER));
+      COSDictionary pages = document.getDocumentCatalog().getPages().getCOSObject();
+      pages.setItem(COSName.KIDS, new COSArray());
+      pages.setInt(COSName.COUNT, 1);
+      broken = PdfDocument.of("arbol-roto.pdf", save(document));
+    }
+
+    assertThatThrownBy(() -> PREVIEW.renderPage(broken, 1, 1.0))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("No se pudo dibujar la página 1");
   }
 
   @Test

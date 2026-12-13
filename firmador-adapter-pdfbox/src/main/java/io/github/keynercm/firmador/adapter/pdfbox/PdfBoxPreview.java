@@ -51,7 +51,11 @@ public final class PdfBoxPreview implements PdfPreview {
         sizes.add(visibleSize(page, sizes.size() + 1));
       }
       return List.copyOf(sizes);
-    } catch (IOException e) {
+    } catch (SigningException e) {
+      throw e;
+    } catch (IOException | RuntimeException e) {
+      // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
+      // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
       throw new SigningException("No se pudo leer el documento PDF.", e);
     }
   }
@@ -75,7 +79,11 @@ public final class PdfBoxPreview implements PdfPreview {
       BufferedImage image =
           new PDFRenderer(pdf).renderImage(page - 1, (float) scale, ImageType.RGB);
       return new PageImage(toPng(image), image.getWidth(), image.getHeight());
-    } catch (IOException e) {
+    } catch (SigningException e) {
+      throw e;
+    } catch (IOException | RuntimeException e) {
+      // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
+      // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
       throw new SigningException("No se pudo dibujar la página " + page + ".", e);
     }
   }
