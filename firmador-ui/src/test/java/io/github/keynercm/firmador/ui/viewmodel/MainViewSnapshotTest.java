@@ -145,12 +145,17 @@ class MainViewSnapshotTest {
     assertThat(sign.statusProperty().get().kind()).isEqualTo(Status.Kind.SUCCESS);
     snapshot("04-firmado.png");
 
+    // Desde el resultado, el documento firmado se abre directo en Validar.
+    Path signed = sign.lastSignedProperty().get();
+    run(() -> button("Validar firma").fire());
+    assertThat(toggle("Validar").isSelected()).isTrue();
+    assertThat(validation.documentPathProperty().get()).isEqualTo(signed);
+    assertThat(validation.signatures()).extracting(check -> check.id()).containsExactly("nueva");
+    snapshot("19-validar-desde-resultado.png");
+
     fake.validationReport =
         new ValidationReport(List.of(FakeUi.check("a", true), FakeUi.check("b", false)));
-    run(() -> {
-      toggle("Validar").fire();
-      validation.validate(Path.of("validar.pdf"));
-    });
+    run(() -> validation.validate(Path.of("validar.pdf")));
     snapshot("05-validar.png");
 
     assertThat(validation.signatures()).hasSize(2);
