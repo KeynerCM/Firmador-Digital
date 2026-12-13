@@ -38,9 +38,35 @@ Cuando Jazzer encuentra una entrada que rompe el contrato, la guarda en esa mism
 JAZZER_FUZZ=1 ./gradlew :firmador-adapter-pdfbox:test --tests '*PdfParsingFuzzTest.pageSizes' --rerun
 ```
 
-El corpus que se genera queda en `.cifuzz-corpus/`, sin versionar, y se reutiliza en la siguiente ejecución.
+El corpus que se genera queda en `.cifuzz-corpus/` de cada módulo, sin versionar, y se reutiliza en la siguiente ejecución. Para una prueba corta, `JAZZER_MAX_DURATION=60s` reemplaza los 5 minutos.
+
+**Instrumentación.** Jazzer guía la búsqueda por la cobertura del código que instrumenta, y por omisión solo instrumenta el paquete de la prueba. Cada módulo le indica además las librerías que leen los datos (`jazzer.instrumentation_includes` en su `build.gradle.kts`): PDFBox y FontBox, DSS y Bouncy Castle, y Jackson. Sin eso, los objetivos de PDF llegaban a 49 ramas; con eso, a más de 2000, y la validación a más de 20 000.
+
+**Memoria.** Las pruebas corren con 1 GiB de heap, por debajo de lo que la aplicación recibe en un equipo normal (un cuarto de la RAM), así que un agotamiento de memoria que encuentre el fuzzing es un hallazgo real.
 
 **En la CI**, `.github/workflows/fuzz.yml` corre los siete objetivos en paralelo cada lunes y a pedido. Si alguno falla, sube la entrada como artefacto (`hallazgo-N`) durante 30 días.
+
+## Hallazgos
+
+| Fecha | Objetivo | Entrada | Corrección |
+|---|---|---|---|
+| 2026-12-13 | `pageSizes`, `renderFirstPage` | Página cuyo recuadro visible no tiene superficie (`crash-pagina-sin-tamano`) | El adaptador rechaza la página con un mensaje que la nombra, en vez de dejar escapar `IllegalArgumentException` |
+| 2026-12-13 | `renderFirstPage` | Árbol de páginas que declara una página que no tiene (`crash-arbol-de-paginas-roto`) | Las excepciones de ejecución de PDFBox ante estructuras dañadas se convierten en `SigningException` en la vista previa y en la revisión de contenido activo |
+| 2026-12-13 | `renderFirstPage` | PDF de 236 bytes con una página de unos 10⁵⁷ por 0,17 puntos que agotaba la memoria (`crash-pagina-en-tira`) | El límite de 64 megapíxeles se cuenta por lado, redondeado hacia arriba como lo reserva PDFBox, y no multiplicando los puntos |
+
+Después de las correcciones, una ronda completa con la instrumentación (5 minutos por objetivo, en Windows) no dio hallazgos:
+
+| Objetivo | Entradas | Ramas cubiertas |
+|---|---|---|
+| `pageSizes` | 186 864 | 2621 |
+| `activeContent` | 219 568 | 2571 |
+| `renderFirstPage` | 275 110 | 4482 |
+| `validate` (DSS) | 3458 | 20 886 |
+| `template` | 6 994 931 | 3301 |
+| `history` | 480 213 | 693 |
+| `read` (ajustes) | 596 759 | 47 |
+
+La validación con DSS es lenta (unas 10 entradas por segundo) porque cada una recorre la política completa; las rondas semanales de la CI van sumando. Los ajustes cubren pocas ramas porque `java.util.Properties` es del JDK y Jazzer no lo instrumenta.
 
 ## Límites
 

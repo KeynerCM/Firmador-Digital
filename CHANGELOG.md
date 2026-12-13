@@ -25,6 +25,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Fixed
 
 - Un PDF con una página sin tamaño válido (ancho o alto cero) ya no termina en un error sin explicar: se rechaza indicando la página. Lo encontró el fuzzing.
+- Un PDF con la estructura dañada (por ejemplo, un árbol de páginas que declara páginas que no tiene) se rechaza con el mensaje de documento ilegible en vez de un error interno de PDFBox. También lo encontró el fuzzing.
+- Una página en forma de tira (enorme de ancho y casi sin alto) ya no agota la memoria al mostrarla: el límite de 64 megapíxeles se cuenta por lado, como PDFBox reserva la imagen. Un PDF de 236 bytes bastaba para colgar la vista previa; también lo encontró el fuzzing.
 
 ## [0.6.0] - 2026-12-12
 
