@@ -8,3 +8,6 @@ dependencies {
   implementation(libs.dss.token)
   runtimeOnly(libs.dss.utils.apache.commons)
 }
+
+// Las pruebas de la firma Authenticode llaman a WinVerifyTrust (FFM, JEP 472).
+tasks.test { jvmArgs("--enable-native-access=ALL-UNNAMED") }

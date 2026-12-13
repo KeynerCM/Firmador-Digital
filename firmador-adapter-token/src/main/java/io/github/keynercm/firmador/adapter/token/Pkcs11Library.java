@@ -12,7 +12,8 @@ import java.util.Set;
  *
  * <p>Cargar una librería nativa ejecuta su código, así que solo se aceptan rutas absolutas a un
  * archivo existente con extensión de librería. Las rutas relativas se rechazan para evitar cargar
- * una librería plantada en el directorio de trabajo (<i>DLL hijacking</i>).
+ * una librería plantada en el directorio de trabajo (<i>DLL hijacking</i>). En Windows, además,
+ * debe tener una firma Authenticode válida ({@link LibrarySignature}).
  */
 final class Pkcs11Library {
 
@@ -28,6 +29,18 @@ final class Pkcs11Library {
    * @throws SigningException si la ruta no es aceptable
    */
   static Path validate(Path library) {
+    return validate(library, LibrarySignature.forThisSystem());
+  }
+
+  /**
+   * Comprueba la ruta y la firma de código, y resuelve la ruta a su ubicación real.
+   *
+   * @param library ruta indicada por el usuario o la configuración
+   * @param signature comprobación de la firma de código
+   * @return ruta real, sin enlaces simbólicos
+   * @throws SigningException si la ruta o la firma no son aceptables
+   */
+  static Path validate(Path library, LibrarySignature signature) {
     if (!library.isAbsolute()) {
       throw new SigningException("La ruta de la librería PKCS#11 debe ser absoluta: " + library);
     }
@@ -39,10 +52,14 @@ final class Pkcs11Library {
     if (!Files.isRegularFile(library) || !Files.isReadable(library)) {
       throw new SigningException("No se encontró la librería PKCS#11: " + library);
     }
+    Path real;
     try {
-      return library.toRealPath();
+      real = library.toRealPath();
     } catch (IOException e) {
       throw new SigningException("No se pudo acceder a la librería PKCS#11: " + library, e);
     }
+    // Se comprueba el archivo real, el mismo que después se carga.
+    signature.check(real);
+    return real;
   }
 }

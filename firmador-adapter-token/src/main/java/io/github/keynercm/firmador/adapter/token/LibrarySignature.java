@@ -1,0 +1,216 @@
+package io.github.keynercm.firmador.adapter.token;
+
+import io.github.keynercm.firmador.domain.SigningException;
+import java.lang.foreign.AddressLayout;
+import java.lang.foreign.Arena;
+import java.lang.foreign.FunctionDescriptor;
+import java.lang.foreign.Linker;
+import java.lang.foreign.MemoryLayout;
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.SymbolLookup;
+import java.lang.foreign.ValueLayout;
+import java.lang.invoke.MethodHandle;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.Locale;
+
+/**
+ * Comprueba la firma de código de una librería nativa antes de cargarla (amenaza T5).
+ *
+ * <p>En Windows se exige una firma Authenticode incrustada y válida, comprobada con {@code
+ * WinVerifyTrust}: la librería PKCS#11 de la tarjeta la trae (la de IDEMIA está firmada por su
+ * fabricante), y una DLL plantada o alterada no. En los demás sistemas las librerías no suelen
+ * llevar firma de código y no se comprueba.
+ */
+@FunctionalInterface
+interface LibrarySignature {
+
+  /**
+   * Comprueba la librería.
+   *
+   * @param library ruta real de la librería
+   * @throws SigningException si la firma falta o no es válida
+   */
+  void check(Path library);
+
+  /**
+   * La comprobación que corresponde al sistema operativo en el que corre la aplicación.
+   *
+   * @return Authenticode en Windows; en los demás sistemas, ninguna
+   */
+  static LibrarySignature forThisSystem() {
+    String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+    return os.startsWith("windows") ? Authenticode::check : library -> {};
+  }
+
+  /** Firma Authenticode con {@code WinVerifyTrust} de {@code wintrust.dll}, mediante FFM. */
+  final class Authenticode {
+
+    /** {@code WINTRUST_ACTION_GENERIC_VERIFY_V2}: {00AAC56B-CD44-11d0-8CC2-00C04FC295EE}. */
+    private static final byte[] GENERIC_VERIFY_V2 = {
+      0x6B,
+      (byte) 0xC5,
+      (byte) 0xAA,
+      0x00,
+      0x44,
+      (byte) 0xCD,
+      (byte) 0xD0,
+      0x11,
+      (byte) 0x8C,
+      (byte) 0xC2,
+      0x00,
+      (byte) 0xC0,
+      0x4F,
+      (byte) 0xC2,
+      (byte) 0x95,
+      (byte) 0xEE
+    };
+
+    private static final int WTD_UI_NONE = 2;
+    private static final int WTD_REVOKE_NONE = 0;
+    private static final int WTD_CHOICE_FILE = 1;
+    private static final int WTD_STATEACTION_VERIFY = 1;
+    private static final int WTD_STATEACTION_CLOSE = 2;
+
+    /** Sin descargas: la comprobación no depende de la red ni puede quedarse esperándola. */
+    private static final int WTD_CACHE_ONLY_URL_RETRIEVAL = 0x1000;
+
+    private static final int TRUST_E_NOSIGNATURE = 0x800B0100;
+    private static final int TRUST_E_SUBJECT_FORM_UNKNOWN = 0x800B0003;
+    private static final int TRUST_E_BAD_DIGEST = 0x80096010;
+    private static final int TRUST_E_EXPLICIT_DISTRUST = 0x800B0111;
+    private static final int CERT_E_UNTRUSTEDROOT = 0x800B0109;
+    private static final int CERT_E_REVOKED = 0x800B010C;
+    private static final int CRYPT_E_SECURITY_SETTINGS = 0x80092026;
+
+    private static final ValueLayout.OfInt DWORD = ValueLayout.JAVA_INT;
+    private static final AddressLayout POINTER = ValueLayout.ADDRESS;
+
+    /** {@code WINTRUST_FILE_INFO}. */
+    private static final MemoryLayout FILE_INFO =
+        MemoryLayout.structLayout(
+            DWORD.withName("cbStruct"),
+            MemoryLayout.paddingLayout(4),
+            POINTER.withName("pcwszFilePath"),
+            POINTER.withName("hFile"),
+            POINTER.withName("pgKnownSubject"));
+
+    /** {@code WINTRUST_DATA}. */
+    private static final MemoryLayout TRUST_DATA =
+        MemoryLayout.structLayout(
+            DWORD.withName("cbStruct"),
+            MemoryLayout.paddingLayout(4),
+            POINTER.withName("pPolicyCallbackData"),
+            POINTER.withName("pSIPClientData"),
+            DWORD.withName("dwUIChoice"),
+            DWORD.withName("fdwRevocationChecks"),
+            DWORD.withName("dwUnionChoice"),
+            MemoryLayout.paddingLayout(4),
+            POINTER.withName("pFile"),
+            DWORD.withName("dwStateAction"),
+            MemoryLayout.paddingLayout(4),
+            POINTER.withName("hWVTStateData"),
+            POINTER.withName("pwszURLReference"),
+            DWORD.withName("dwProvFlags"),
+            DWORD.withName("dwUIContext"),
+            POINTER.withName("pSignatureSettings"));
+
+    private Authenticode() {}
+
+    /**
+     * Exige una firma Authenticode válida en la librería.
+     *
+     * @param library ruta real de la librería
+     * @throws SigningException si la firma falta, no es válida o no se pudo comprobar
+     */
+    static void check(Path library) {
+      int result;
+      try {
+        result = verify(library);
+      } catch (RuntimeException e) {
+        throw new SigningException(
+            "No se pudo comprobar la firma de la librería PKCS#11: " + library, e);
+      }
+      if (result != 0) {
+        throw new SigningException(
+            "La librería PKCS#11 no tiene una firma de código válida ("
+                + describe(result)
+                + "), así que no se carga: "
+                + library
+                + ". Use la librería que instala el controlador de la tarjeta.");
+      }
+    }
+
+    /**
+     * Llama a {@code WinVerifyTrust} y devuelve su resultado: 0 si la firma es válida y de
+     * confianza, o el código de error de Windows.
+     *
+     * @param library ruta de la librería
+     * @return el resultado de {@code WinVerifyTrust}
+     */
+    // Llamar a código nativo es un método restringido (JEP 472). Solo se hace aquí, con estructuras
+    // de tamaño fijo que se reservan y liberan en este mismo método.
+    @SuppressWarnings("restricted")
+    static int verify(Path library) {
+      try (Arena arena = Arena.ofConfined()) {
+        MethodHandle winVerifyTrust =
+            Linker.nativeLinker()
+                .downcallHandle(
+                    SymbolLookup.libraryLookup("wintrust.dll", arena).findOrThrow("WinVerifyTrust"),
+                    FunctionDescriptor.of(ValueLayout.JAVA_INT, POINTER, POINTER, POINTER));
+
+        MemorySegment action = arena.allocate(GENERIC_VERIFY_V2.length, 4);
+        action.copyFrom(MemorySegment.ofArray(GENERIC_VERIFY_V2));
+
+        MemorySegment path = arena.allocateFrom(library.toString(), StandardCharsets.UTF_16LE);
+        MemorySegment fileInfo = arena.allocate(FILE_INFO);
+        fileInfo.set(DWORD, 0, (int) FILE_INFO.byteSize());
+        fileInfo.set(POINTER, offset(FILE_INFO, "pcwszFilePath"), path);
+
+        MemorySegment data = arena.allocate(TRUST_DATA);
+        data.set(DWORD, 0, (int) TRUST_DATA.byteSize());
+        data.set(DWORD, offset(TRUST_DATA, "dwUIChoice"), WTD_UI_NONE);
+        data.set(DWORD, offset(TRUST_DATA, "fdwRevocationChecks"), WTD_REVOKE_NONE);
+        data.set(DWORD, offset(TRUST_DATA, "dwUnionChoice"), WTD_CHOICE_FILE);
+        data.set(POINTER, offset(TRUST_DATA, "pFile"), fileInfo);
+        data.set(DWORD, offset(TRUST_DATA, "dwStateAction"), WTD_STATEACTION_VERIFY);
+        data.set(DWORD, offset(TRUST_DATA, "dwProvFlags"), WTD_CACHE_ONLY_URL_RETRIEVAL);
+
+        // INVALID_HANDLE_VALUE: no hay un usuario al que mostrarle ventanas.
+        MemorySegment noWindow = MemorySegment.ofAddress(-1L);
+        int result = (int) winVerifyTrust.invokeExact(noWindow, action, data);
+        // El estado que reservó la verificación se libera siempre; su resultado no importa.
+        data.set(DWORD, offset(TRUST_DATA, "dwStateAction"), WTD_STATEACTION_CLOSE);
+        winVerifyTrust.invoke(noWindow, action, data);
+        return result;
+      } catch (RuntimeException | Error e) {
+        throw e;
+      } catch (Throwable e) {
+        throw new IllegalStateException("WinVerifyTrust falló", e);
+      }
+    }
+
+    private static long offset(MemoryLayout layout, String field) {
+      return layout.byteOffset(MemoryLayout.PathElement.groupElement(field));
+    }
+
+    /**
+     * Explica en palabras el resultado de {@code WinVerifyTrust}.
+     *
+     * @param result código de Windows
+     * @return la explicación
+     */
+    static String describe(int result) {
+      return switch (result) {
+        case TRUST_E_NOSIGNATURE, TRUST_E_SUBJECT_FORM_UNKNOWN -> "no está firmada";
+        case TRUST_E_BAD_DIGEST -> "el archivo cambió después de firmarse";
+        case CERT_E_UNTRUSTEDROOT -> "la firma no encadena a una raíz de confianza";
+        case CERT_E_REVOKED, TRUST_E_EXPLICIT_DISTRUST ->
+            "el certificado de la firma no es de fiar";
+        case CRYPT_E_SECURITY_SETTINGS -> "la política del equipo no la acepta";
+        default ->
+            "WinVerifyTrust devolvió 0x" + Integer.toHexString(result).toUpperCase(Locale.ROOT);
+      };
+    }
+  }
+}
