@@ -1,3 +1,13 @@
+// El plugin de CycloneDX (SBOM) trae Guava 33.7.1, afectada por GHSA-xxph-c9ww-hj94. En el
+// classpath de la compilación se sube a una versión corregida, la misma que usa Error Prone.
+buildscript {
+  dependencies {
+    constraints {
+      classpath("com.google.guava:guava:33.8.0-jre") { because("GHSA-xxph-c9ww-hj94") }
+    }
+  }
+}
+
 plugins { alias(libs.plugins.cyclonedx) }
 
 group = "io.github.keynercm.firmador"

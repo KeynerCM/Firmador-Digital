@@ -1,0 +1,13 @@
+# Vulnerabilidades revisadas que no afectan al proyecto. OSV-Scanner (y OpenSSF Scorecard, que lo
+# usa) lee este archivo junto a verification-metadata.xml. Cada entrada se revisa al vencer.
+
+[[IgnoredVulns]]
+id = "GHSA-xxph-c9ww-hj94"
+ignoreUntil = 2027-06-30
+reason = """
+Guava 33.6.0 solo la usa google-java-format 2.0.0, el formateador que Spotless ejecuta sobre el \
+código fuente durante la compilación; Spotless resuelve sus dependencias aparte y no se puede \
+forzar otra versión. No va en la aplicación ni deserializa datos externos, que es lo que explota \
+esta vulnerabilidad. La aplicación y el resto de la compilación usan Guava 33.8.0-jre, ya \
+corregida (el classpath de los plugins se sube en build.gradle.kts).
+"""
