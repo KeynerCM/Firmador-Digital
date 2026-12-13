@@ -64,6 +64,9 @@ tasks.withType<Javadoc>().configureEach {
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
+  // Las pruebas corren en el classpath (módulo sin nombre) y usan código nativo: JavaFX, el motor
+  // de Jazzer y WinVerifyTrust para la firma Authenticode (JEP 472).
+  jvmArgs("--enable-native-access=ALL-UNNAMED")
   // En CI no hay acceso al informe HTML: los fallos se imprimen con su excepción completa.
   testLogging {
     events("failed", "skipped")

@@ -26,4 +26,7 @@ dependencies {
   testFixturesImplementation(libs.dss.spi)
   testFixturesImplementation(libs.dss.model)
   testFixturesImplementation(libs.bouncycastle.pkix)
+
+  // Fuzzing con Jazzer (docs/fuzzing.md).
+  testImplementation(libs.jazzer.junit)
 }
