@@ -26,7 +26,7 @@
 
 | Acción | Resultado |
 |---|---|
-| Arrastrar el sello | Lo mueve, también de una hoja a otra; nunca sale de la página. |
+| Arrastrar el sello | Lo mueve, también de una hoja a otra; nunca sale de la página. A 6 px de una guía se alinea con ella y la guía se dibuja punteada en magenta: bordes en los márgenes de las posiciones rápidas (36 pt) y centro en el centro de la hoja. Con Alt se mueve libre. |
 | Arrastrar la esquina | Cambia el tamaño manteniendo la proporción (mínimo 60 pt). |
 | Doble clic en una hoja | Centra el sello en ese punto. |
 | Flechas del teclado | Lo mueven 2 pt (10 pt con Mayús). |

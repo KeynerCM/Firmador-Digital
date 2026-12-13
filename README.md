@@ -86,7 +86,7 @@ Requisitos: JDK 25. Gradle no hace falta instalarlo, porque el wrapper descarga 
 
 Sin argumentos se abre la ventana, con estas secciones:
 
-- **Firmar:** arrastre un PDF, lea la tarjeta, arrastre el sello a donde quiera (o use las posiciones rápidas) y pulse **Firmar documento**. Al terminar, **Validar firma** abre el documento firmado en Validar. Debajo de la zona para soltar aparecen los últimos documentos firmados.
+- **Firmar:** arrastre un PDF, lea la tarjeta, arrastre el sello a donde quiera (se alinea con los márgenes y el centro de la hoja; con Alt queda libre) o use las posiciones rápidas, y pulse **Firmar documento**. Al terminar, **Validar firma** abre el documento firmado en Validar. Debajo de la zona para soltar aparecen los últimos documentos firmados.
 - **Lote:** arrastre varios PDF, elija la esquina y la página del sello y fírmelos todos. Cada fila muestra si se firmó o por qué no; el lote se detiene si la tarjeta falla, para no bloquear el PIN.
 - **Plantillas:** cree y edite sus sellos visualmente: textos con `{nombre}`, `{cedula}`, `{cargo}` y las demás variables, el logo o la firma escaneada y líneas de color. Se guardan en su equipo, se eligen desde el menú **Plantilla ▾** de Firmar y Lote (la última elegida se recuerda) y se pueden exportar para compartirlas.
 - **Validar:** muestra cada firma con su detalle y permite exportar el informe en PDF o JSON. Si alguna firma no tiene validez a largo plazo, ofrece **ampliarla** y guarda una copia `-lta`.

@@ -12,6 +12,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - La plantilla elegida se recuerda y vuelve a usarse al abrir el programa, si sigue guardada.
 - **Firmados recientemente** en la pantalla de inicio de Firmar: los cinco últimos documentos firmados, con su fecha, "Abrir", la carpeta y un enlace al historial. Salen del historial, así que siguen su interruptor en Ajustes.
 - **Validar firma** en la tarjeta de documento firmado: abre Validar con el documento recién firmado.
+- **Guías de alineación** al arrastrar el sello: sus bordes se alinean con los márgenes de las posiciones rápidas y su centro con el de la hoja, con una línea punteada mientras se arrastra. Con Alt se mueve libre.
 
 ### Security
 
