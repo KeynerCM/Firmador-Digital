@@ -32,6 +32,7 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 20 | Menú de plantillas | Guardar dos plantillas en Plantillas; en Firmar y en Lote abrir "Plantilla ▾" y elegir una | Aparecen la predeterminada y las guardadas; la elegida queda marcada y el sello cambia |
 | 21 | Plantilla recordada | Elegir una plantilla guardada, cerrar y abrir el programa | Firmar empieza con esa plantilla; si se borró, con la predeterminada |
 | 22 | Recientes | Firmar dos documentos y volver al inicio de Firmar ("Firmar otro") | "Firmados recientemente" muestra los dos con su fecha; "Abrir" abre el firmado y la carpeta se muestra |
+| 24 | Guías de alineación | Arrastrar el sello cerca del margen izquierdo, del centro y de la esquina inferior derecha; repetir con Alt | Aparece la línea punteada y el sello se alinea; al soltar desaparece; con Alt no se alinea. Firmar y comprobar que el sello queda donde se veía |
 
 ## Registro de resultados
 
