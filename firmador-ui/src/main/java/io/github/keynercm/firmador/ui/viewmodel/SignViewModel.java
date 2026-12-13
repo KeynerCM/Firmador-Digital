@@ -313,6 +313,29 @@ public final class SignViewModel {
   }
 
   /**
+   * Arrastra el sello a una página y posición, atrayéndolo a las guías de alineación cercanas: los
+   * márgenes de las posiciones rápidas y el centro de la página.
+   *
+   * @param page número de página, desde 1
+   * @param x distancia deseada al borde izquierdo, en puntos
+   * @param y distancia deseada al borde superior, en puntos
+   * @param tolerance distancia máxima para atraer el sello a una guía, en puntos; 0 lo deja libre
+   * @return la posición final del sello y las guías en las que quedó, para dibujarlas
+   */
+  public StampGuides dragStampTo(int page, double x, double y, double tolerance) {
+    PageSize size = pageSize(page);
+    if (size == null) {
+      return StampGuides.none(stampX.get(), stampY.get());
+    }
+    double width = stampWidth.get();
+    double height = stampHeight();
+    StampGuides snapped =
+        StampGuides.snap(size, x, y, width, height, DEFAULT_MARGIN, Math.max(0, tolerance));
+    moveStampTo(page, snapped.x(), snapped.y());
+    return StampGuides.at(size, stampX.get(), stampY.get(), width, height, DEFAULT_MARGIN);
+  }
+
+  /**
    * Centra el sello en un punto de una página, por ejemplo donde el usuario hizo doble clic.
    *
    * @param page número de página, desde 1
