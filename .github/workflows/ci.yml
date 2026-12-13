@@ -103,7 +103,8 @@ jobs:
       - name: Check that the test actually ran
         run: |
           report=firmador-adapter-token/build/test-results/test/TEST-io.github.keynercm.firmador.adapter.token.Pkcs11SoftHsmIntegrationTest.xml
-          grep -q 'tests="1" skipped="0" failures="0" errors="0"' "$report"
+          # Al menos una prueba, ninguna saltada ni fallida.
+          grep -Eq 'tests="[1-9][0-9]*" skipped="0" failures="0" errors="0"' "$report"
 
   spotbugs-sarif:
     name: SpotBugs results to code scanning

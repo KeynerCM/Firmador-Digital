@@ -14,6 +14,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - **Validar firma** en la tarjeta de documento firmado: abre Validar con el documento recién firmado.
 - **Guías de alineación** al arrastrar el sello: sus bordes se alinean con los márgenes de las posiciones rápidas y su centro con el de la hoja, con una línea punteada mientras se arrastra. Con Alt se mueve libre.
 
+### Security
+
+- Con PKCS#11, el PIN se borra de la memoria apenas la tarjeta inicia sesión, también si el PIN es incorrecto (amenaza T4).
+
 ## [0.6.0] - 2026-12-12
 
 Fase 6, segunda entrega: editor visual de plantillas, pantalla de ajustes con tema oscuro e historial local de firmas, cada uno probado por el autor con el instalador de Windows.
