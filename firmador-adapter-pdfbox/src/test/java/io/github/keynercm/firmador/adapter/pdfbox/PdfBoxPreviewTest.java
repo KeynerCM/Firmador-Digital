@@ -52,6 +52,25 @@ class PdfBoxPreviewTest {
   }
 
   @Test
+  void rejectsAPageWithoutAreaWithAMessage() throws IOException {
+    // Hallazgo del fuzzing: un recuadro sin superficie dejaba escapar IllegalArgumentException.
+    PdfDocument flat;
+    try (PDDocument document = new PDDocument()) {
+      document.addPage(new PDPage(PDRectangle.LETTER));
+      document.addPage(new PDPage(new PDRectangle(0, 0, 612, 0)));
+      flat = PdfDocument.of("sin-alto.pdf", save(document));
+    }
+
+    assertThatThrownBy(() -> PREVIEW.pageSizes(flat))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("La página 2 del documento no tiene un tamaño válido");
+    assertThatThrownBy(() -> PREVIEW.renderPage(flat, 2, 1.0))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("página 2");
+    assertThat(PREVIEW.renderPage(flat, 1, 0.25).widthPixels()).isPositive();
+  }
+
+  @Test
   void rendersAPageAtTheRequestedScale() throws IOException {
     PageImage image = PREVIEW.renderPage(twoPages, 1, 1.0);
 

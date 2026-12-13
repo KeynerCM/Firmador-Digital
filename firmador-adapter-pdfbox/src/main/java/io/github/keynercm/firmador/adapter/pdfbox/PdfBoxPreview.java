@@ -48,7 +48,7 @@ public final class PdfBoxPreview implements PdfPreview {
     try (PDDocument pdf = open(document)) {
       List<PageSize> sizes = new ArrayList<>(pdf.getNumberOfPages());
       for (PDPage page : pdf.getPages()) {
-        sizes.add(visibleSize(page));
+        sizes.add(visibleSize(page, sizes.size() + 1));
       }
       return List.copyOf(sizes);
     } catch (IOException e) {
@@ -67,7 +67,7 @@ public final class PdfBoxPreview implements PdfPreview {
         throw new SigningException(
             "La página " + page + " no existe; el documento tiene " + pdf.getNumberOfPages() + ".");
       }
-      PageSize size = visibleSize(pdf.getPage(page - 1));
+      PageSize size = visibleSize(pdf.getPage(page - 1), page);
       double pixels = size.width() * scale * size.height() * scale;
       if (pixels > MAX_PIXELS) {
         throw new SigningException("La página es demasiado grande para mostrarla a esta escala.");
@@ -89,12 +89,21 @@ public final class PdfBoxPreview implements PdfPreview {
     }
   }
 
-  private static PageSize visibleSize(PDPage page) {
+  /**
+   * Tamaño visible de la página. Un PDF dañado o manipulado puede declarar un recuadro sin
+   * superficie (ancho o alto cero) o con números que no son finitos; ese documento se rechaza con
+   * un mensaje en vez de dejar pasar un tamaño inválido (hallazgo del fuzzing, docs/fuzzing.md).
+   */
+  private static PageSize visibleSize(PDPage page, int number) {
     PDRectangle box = page.getCropBox();
+    double width = box.getWidth();
+    double height = box.getHeight();
+    if (!(width > 0 && height > 0 && Double.isFinite(width) && Double.isFinite(height))) {
+      throw new SigningException(
+          "La página " + number + " del documento no tiene un tamaño válido: el PDF está dañado.");
+    }
     boolean rotated = page.getRotation() % 180 != 0;
-    return rotated
-        ? new PageSize(box.getHeight(), box.getWidth())
-        : new PageSize(box.getWidth(), box.getHeight());
+    return rotated ? new PageSize(height, width) : new PageSize(width, height);
   }
 
   private static byte[] toPng(BufferedImage image) throws IOException {
