@@ -137,7 +137,7 @@ final class SignView extends StackPane {
         SaveDialogs.choosePdf(
                 getScene().getWindow(), "Guardar el documento firmado", model.suggestedSignedPath())
             .ifPresent(model::sign));
-    Label hint = new Label("Sello de tiempo SINPE · PAdES-BASELINE-LTA");
+    Label hint = new Label("Sello de tiempo · PAdES-BASELINE-LTA");
     hint.getStyleClass().add("muted-small");
     hint.setGraphic(Icons.icon(Icons.SHIELD, 14, "icon-muted"));
     Label error = new StatusLabel(model.statusProperty());

@@ -86,6 +86,16 @@ class DssPadesSignerLtaTest {
   }
 
   @Test
+  void refusesTimestampsFromAnAuthorityOutsideTheTrustedRoot() {
+    TestPki pki = TestPki.create();
+    TestPki unknownTsa = TestPki.create();
+
+    // Una TSA elegida en los ajustes que no encadena a la raíz no debe producir una firma.
+    assertThatThrownBy(() -> signLta(pki, pki.trustServicesWithTimestampsFrom(unknownTsa)))
+        .isInstanceOf(SigningException.class);
+  }
+
+  @Test
   void detectsADocumentModifiedAfterSigning() {
     TestPki pki = TestPki.create();
     byte[] content = signLta(pki, pki.trustServices()).content();

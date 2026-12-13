@@ -6,9 +6,7 @@ import eu.europa.esig.dss.model.x509.revocation.ocsp.OCSP;
 import eu.europa.esig.dss.service.crl.OnlineCRLSource;
 import eu.europa.esig.dss.service.http.commons.CommonsDataLoader;
 import eu.europa.esig.dss.service.http.commons.OCSPDataLoader;
-import eu.europa.esig.dss.service.http.commons.TimestampDataLoader;
 import eu.europa.esig.dss.service.ocsp.OnlineOCSPSource;
-import eu.europa.esig.dss.service.tsp.OnlineTSPSource;
 import eu.europa.esig.dss.spi.x509.aia.AIASource;
 import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
 import eu.europa.esig.dss.spi.x509.revocation.RevocationSource;
@@ -45,6 +43,7 @@ public final class DssTrustServices {
   private final RevocationSource<OCSP> ocspSource;
   private final RevocationSource<CRL> crlSource;
   private final AIASource aiaSource;
+  private final SwitchableTspSource switchableTimestamps;
 
   private DssTrustServices(Builder builder) {
     this.trustAnchors = List.copyOf(builder.trustAnchors);
@@ -52,6 +51,8 @@ public final class DssTrustServices {
     this.ocspSource = builder.ocspSource;
     this.crlSource = builder.crlSource;
     this.aiaSource = builder.aiaSource;
+    this.switchableTimestamps =
+        builder.timestampSource instanceof SwitchableTspSource switchable ? switchable : null;
     if (trustAnchors.isEmpty()) {
       throw new IllegalArgumentException("Se necesita al menos un ancla de confianza");
     }
@@ -73,17 +74,54 @@ public final class DssTrustServices {
    * @return raíz nacional, TSA SINPE, OCSP, CRL y AIA en línea
    */
   public static DssTrustServices costaRica(Duration timeout) {
+    return costaRica(timeout, TSA_SINPE);
+  }
+
+  /**
+   * Servicios de producción para Costa Rica con otra autoridad de sellado de tiempo.
+   *
+   * <p>La TSA se puede cambiar después con {@link #useTimestampAuthority(URI)}. Sus sellos se
+   * validan contra la raíz nacional como los de la TSA SINPE: si no encadenan a ella, la firma se
+   * rechaza.
+   *
+   * @param timeout tiempo máximo de cada conexión de red
+   * @param timestampAuthority dirección HTTP o HTTPS de la TSA
+   * @return raíz nacional, la TSA indicada, OCSP, CRL y AIA en línea
+   * @throws IllegalArgumentException si la dirección de la TSA no es válida
+   */
+  public static DssTrustServices costaRica(Duration timeout, URI timestampAuthority) {
     int millis = toMillis(timeout);
     CommonsDataLoader dataLoader = withTimeouts(new CommonsDataLoader(), millis);
     return builder()
         .trustAnchor(TrustAnchors.nationalRoot())
-        .timestampSource(
-            new OnlineTSPSource(
-                TSA_SINPE.toString(), withTimeouts(new TimestampDataLoader(), millis)))
+        .timestampSource(new SwitchableTspSource(timestampAuthority, millis))
         .ocspSource(new OnlineOCSPSource(withTimeouts(new OCSPDataLoader(), millis)))
         .crlSource(new OnlineCRLSource(dataLoader))
         .aiaSource(new DefaultAIASource(dataLoader))
         .build();
+  }
+
+  /**
+   * Cambia la autoridad de sellado de tiempo desde la próxima firma o ampliación.
+   *
+   * @param address dirección HTTP o HTTPS de la TSA
+   * @throws IllegalArgumentException si la dirección no es válida
+   * @throws IllegalStateException si estos servicios no se crearon con {@link #costaRica()}
+   */
+  public void useTimestampAuthority(URI address) {
+    if (switchableTimestamps == null) {
+      throw new IllegalStateException("Estos servicios no usan una TSA en línea");
+    }
+    switchableTimestamps.switchTo(address);
+  }
+
+  /**
+   * Dirección de la TSA en línea vigente.
+   *
+   * @return la dirección, o vacío si los servicios usan otra fuente de sellos
+   */
+  public Optional<URI> timestampAuthority() {
+    return Optional.ofNullable(switchableTimestamps).map(SwitchableTspSource::address);
   }
 
   /**
@@ -123,7 +161,7 @@ public final class DssTrustServices {
     return Math.toIntExact(timeout.toMillis());
   }
 
-  private static <T extends CommonsDataLoader> T withTimeouts(T loader, int millis) {
+  static <T extends CommonsDataLoader> T withTimeouts(T loader, int millis) {
     loader.setTimeoutConnection(millis);
     loader.setTimeoutConnectionRequest(millis);
     loader.setTimeoutResponse(millis);

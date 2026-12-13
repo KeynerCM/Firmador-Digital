@@ -144,8 +144,9 @@ public final class DssPadesSigner implements PdfSigner {
     String detail = String.valueOf(e.getMessage());
     String lower = detail.toLowerCase(java.util.Locale.ROOT);
     if (lower.contains("timestamp") || lower.contains("tsp")) {
-      return "No se pudo obtener el sello de tiempo de la TSA SINPE. Verifique la conexión a"
-          + " internet e intente de nuevo. Detalle: "
+      return "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo"
+          + " que la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
+          + " nuevo. Detalle: "
           + detail;
     }
     if (lower.contains("page")) {

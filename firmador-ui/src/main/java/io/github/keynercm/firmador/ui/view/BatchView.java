@@ -2,6 +2,7 @@ package io.github.keynercm.firmador.ui.view;
 
 import io.github.keynercm.firmador.domain.RelativeStampPosition.Anchor;
 import io.github.keynercm.firmador.domain.StampValues;
+import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
@@ -16,6 +17,7 @@ import java.util.function.Consumer;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -46,16 +48,19 @@ final class BatchView extends StackPane {
   private final BatchViewModel model;
   private final SignViewModel sign;
   private final TemplateCatalog templates;
+  private final ObservableValue<Settings> settings;
   private final UiExecutor executor;
 
   BatchView(
       BatchViewModel model,
       TemplateCatalog templates,
+      ObservableValue<Settings> settings,
       UiExecutor executor,
       Consumer<String> openUri) {
     this.model = model;
     this.sign = model.sign();
     this.templates = templates;
+    this.settings = settings;
     this.executor = executor;
     getStyleClass().add("batch-view");
 
@@ -331,10 +336,14 @@ final class BatchView extends StackPane {
     folder
         .textProperty()
         .bind(
-            model
-                .destinationProperty()
-                .map(path -> String.valueOf(path.toAbsolutePath()))
-                .orElse("La misma carpeta de cada original"));
+            Bindings.createStringBinding(
+                () ->
+                    Optional.ofNullable(model.destinationProperty().get())
+                        .or(() -> settings.getValue().outputFolder())
+                        .map(path -> String.valueOf(path.toAbsolutePath()))
+                        .orElse("La misma carpeta de cada original"),
+                model.destinationProperty(),
+                settings));
     Button chooseFolder =
         new Button("Elegir carpeta…", Icons.icon(Icons.FOLDER, 16, "icon-primary"));
     chooseFolder.setOnAction(event ->
@@ -343,7 +352,13 @@ final class BatchView extends StackPane {
                 "Carpeta para los documentos firmados",
                 model.destinationProperty().get())
             .ifPresent(model.destinationProperty()::set));
-    Button beside = new Button("Junto a cada original");
+    Button beside = new Button();
+    beside
+        .textProperty()
+        .bind(
+            settings
+                .map(current -> current.outputFolder().isPresent())
+                .map(fixed -> fixed ? "Usar la carpeta de Ajustes" : "Junto a cada original"));
     beside.getStyleClass().add("link-button");
     beside.setOnAction(event -> model.destinationProperty().set(null));
     beside.visibleProperty().bind(model.destinationProperty().isNotNull());

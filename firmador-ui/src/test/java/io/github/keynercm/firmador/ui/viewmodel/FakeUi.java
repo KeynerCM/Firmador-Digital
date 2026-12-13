@@ -28,6 +28,8 @@ import io.github.keynercm.firmador.domain.ValidationReport;
 import io.github.keynercm.firmador.domain.ValidationReportExporter;
 import io.github.keynercm.firmador.domain.ValidationReportExporter.ReportFormat;
 import io.github.keynercm.firmador.ui.DocumentFiles;
+import io.github.keynercm.firmador.ui.Settings;
+import io.github.keynercm.firmador.ui.SettingsStore;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.nio.charset.StandardCharsets;
@@ -60,8 +62,16 @@ final class FakeUi {
   ValidationReport validationReport = new ValidationReport(List.of());
   ValidationReport extendedReport = new ValidationReport(List.of());
   final Map<Path, byte[]> reports = new HashMap<>();
+  final Map<String, StampTemplate> savedTemplates = new java.util.TreeMap<>();
+  final Map<Path, StampTemplate> exportedTemplates = new HashMap<>();
   java.util.Set<io.github.keynercm.firmador.domain.ActiveContent> activeContent =
       java.util.Set.of();
+  Settings settings = Settings.defaults();
+  final List<Settings> savedSettings = new ArrayList<>();
+  final List<io.github.keynercm.firmador.domain.SigningRecord> history = new ArrayList<>();
+  java.io.IOException historyFailure;
+  final java.util.Set<Path> missingFiles = new java.util.HashSet<>();
+  java.io.IOException settingsFailure;
 
   static SigningKey key(String id, String name) {
     return new SigningKey(
@@ -147,20 +157,27 @@ final class FakeUi {
     DocumentFiles files =
         new DocumentFiles() {
           @Override
-          public PdfDocument read(Path path) {
+          public PdfDocument read(Path path) throws java.io.IOException {
+            if (missingFiles.contains(path)) {
+              throw new java.nio.file.NoSuchFileException(path.toString());
+            }
             return pdf(String.valueOf(path.getFileName()));
           }
 
           @Override
           public Path signedPathFor(Path original) {
             String name = String.valueOf(original.getFileName());
-            return original.resolveSibling(name.replace(".pdf", "") + "-firmado.pdf");
+            String signed = name.replace(".pdf", "") + settings.signedSuffix() + ".pdf";
+            return settings
+                .outputFolder()
+                .map(folder -> folder.resolve(signed))
+                .orElse(original.resolveSibling(signed));
           }
 
           @Override
           public Path signedPathIn(Path folder, Path original) {
             String name = String.valueOf(original.getFileName());
-            return folder.resolve(name.replace(".pdf", "") + "-firmado.pdf");
+            return folder.resolve(name.replace(".pdf", "") + settings.signedSuffix() + ".pdf");
           }
 
           @Override
@@ -195,6 +212,34 @@ final class FakeUi {
           public StampTemplate load(Path path) {
             return template("Cargada", 100, 50);
           }
+
+          @Override
+          public List<StampTemplate> saved() {
+            return savedTemplates.values().stream()
+                .sorted(java.util.Comparator.comparing(StampTemplate::name))
+                .toList();
+          }
+
+          @Override
+          public void save(StampTemplate template) {
+            savedTemplates.put(template.name(), template);
+          }
+
+          @Override
+          public void delete(String name) {
+            savedTemplates.remove(name);
+          }
+
+          @Override
+          public void export(StampTemplate template, Path path) {
+            exportedTemplates.put(path, template);
+          }
+
+          @Override
+          public byte[] readImage(Path path) {
+            return png(
+                new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_ARGB));
+          }
         };
     SignDocumentUseCase signDocument =
         new SignDocumentUseCase(
@@ -225,6 +270,50 @@ final class FakeUi {
         () -> new CardToken(keysOnCard),
         files,
         templates,
+        new SettingsStore() {
+          @Override
+          public Settings current() {
+            return settings;
+          }
+
+          @Override
+          public void save(Settings next) throws java.io.IOException {
+            if (settingsFailure != null) {
+              throw settingsFailure;
+            }
+            savedSettings.add(next);
+            settings = next;
+          }
+        },
+        new io.github.keynercm.firmador.domain.SigningHistory() {
+          @Override
+          public List<io.github.keynercm.firmador.domain.SigningRecord> entries()
+              throws java.io.IOException {
+            if (historyFailure != null) {
+              throw historyFailure;
+            }
+            return List.copyOf(history);
+          }
+
+          @Override
+          public void add(io.github.keynercm.firmador.domain.SigningRecord record)
+              throws java.io.IOException {
+            if (historyFailure != null) {
+              throw historyFailure;
+            }
+            history.addFirst(record);
+          }
+
+          @Override
+          public void remove(io.github.keynercm.firmador.domain.SigningRecord record) {
+            history.remove(record);
+          }
+
+          @Override
+          public void clear() {
+            history.clear();
+          }
+        },
         CLOCK);
   }
 

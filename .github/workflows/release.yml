@@ -75,9 +75,19 @@ jobs:
         env:
           FIRMADOR_INSTALLER_BUILD: ${{ github.run_number }}
         run: |
-          ./gradlew :firmador-app:jpackageInstaller --console=plain
+          # Maven Central responde a veces "429 Too Many Requests" al resolver los plugins de
+          # Gradle: se reintenta tras una pausa. La integridad la siguen fijando las sumas SHA-256.
+          gradle_with_retries() {
+            for attempt in 1 2 3; do
+              ./gradlew "$@" --console=plain && return 0
+              echo "Intento $attempt falló; se reintenta en $((attempt * 60)) s"
+              sleep $((attempt * 60))
+            done
+            return 1
+          }
+          gradle_with_retries :firmador-app:jpackageInstaller
           if [ "$RUNNER_OS" = "Windows" ]; then
-            ./gradlew :firmador-app:jpackageInstaller -PinstallerType=msi --console=plain
+            gradle_with_retries :firmador-app:jpackageInstaller -PinstallerType=msi
           fi
           mkdir -p dist
           cp firmador-app/build/jpackage/installer/*/* dist/
@@ -147,7 +157,11 @@ jobs:
 
       - name: SBOM
         run: |
-          ./gradlew cyclonedxBom --console=plain
+          for attempt in 1 2 3; do
+            ./gradlew cyclonedxBom --console=plain && break
+            [ "$attempt" = 3 ] && exit 1
+            sleep $((attempt * 60))
+          done
           mkdir -p dist
           cp build/reports/cyclonedx/bom.json "dist/firmador-${GITHUB_REF_NAME}-sbom.cdx.json"
 

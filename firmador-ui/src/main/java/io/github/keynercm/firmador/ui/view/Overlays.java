@@ -61,7 +61,7 @@ final class Overlays {
     file.textProperty()
         .bind(
             model.lastSignedProperty().map(path -> String.valueOf(path.getFileName())).orElse(""));
-    Label detail = new Label("Firma PAdES-BASELINE-LTA con sello de tiempo SINPE, verificada.");
+    Label detail = new Label("Firma PAdES-BASELINE-LTA con sello de tiempo, verificada.");
     detail.getStyleClass().add("muted");
 
     Button open = action("Abrir documento", Icons.DOCUMENT, "primary");

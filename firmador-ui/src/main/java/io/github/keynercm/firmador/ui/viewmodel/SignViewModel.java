@@ -205,26 +205,33 @@ public final class SignViewModel {
     executor.run(
         () -> {
           PdfDocument signed;
+          SigningKey key;
           try (SignatureToken token = services.tokens().open()) {
-            SigningKey key = sameKey(services.listSigningKeys().usableKeys(token), chosen);
+            key = sameKey(services.listSigningKeys().usableKeys(token), chosen);
             signed = services.signDocument().sign(withKey(request, key), token);
           }
+          Path target =
+              chosenTarget == null ? services.files().signedPathFor(source) : chosenTarget;
           if (chosenTarget == null) {
-            Path target = services.files().signedPathFor(source);
             services.files().writeNew(target, signed);
-            return target;
+          } else {
+            services.files().writeChosen(target, signed);
           }
-          services.files().writeChosen(chosenTarget, signed);
-          return chosenTarget;
+          return new Saved(target, HistoryNotes.note(services, source, target, signed, key));
         },
-        target -> {
-          lastSigned.set(target);
+        saved -> {
+          lastSigned.set(saved.target());
           finish(
               Status.success(
-                  "Documento firmado (PAdES-BASELINE-LTA verificado): " + target.getFileName()));
+                  "Documento firmado (PAdES-BASELINE-LTA verificado): "
+                      + saved.target().getFileName()
+                      + (saved.noted() ? "" : ". No se pudo anotar en el historial.")));
         },
         this::fail);
   }
+
+  /** Documento firmado ya guardado y si quedó anotado en el historial. */
+  private record Saved(Path target, boolean noted) {}
 
   /**
    * Mueve el sello, sin dejar que se salga de la página.

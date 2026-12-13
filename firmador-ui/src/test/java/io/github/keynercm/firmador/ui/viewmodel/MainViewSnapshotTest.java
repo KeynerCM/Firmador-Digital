@@ -62,6 +62,8 @@ class MainViewSnapshotTest {
   private SignViewModel sign;
   private BatchViewModel batch;
   private ValidationViewModel validation;
+  private TemplateEditorViewModel editor;
+  private SettingsViewModel settings;
   private Stage stage;
 
   @BeforeAll
@@ -77,6 +79,8 @@ class MainViewSnapshotTest {
     sign = new SignViewModel(services, UiExecutor.direct());
     batch = new BatchViewModel(services, UiExecutor.direct(), sign);
     validation = new ValidationViewModel(services, UiExecutor.direct());
+    editor = new TemplateEditorViewModel(services, UiExecutor.direct());
+    settings = new SettingsViewModel(services, UiExecutor.direct());
     stage =
         FxTestSupport.onFxThread(() -> {
           MainView main =
@@ -84,6 +88,9 @@ class MainViewSnapshotTest {
                   sign,
                   batch,
                   validation,
+                  editor,
+                  settings,
+                  new HistoryViewModel(services, UiExecutor.direct()),
                   services.preview(),
                   services.templates(),
                   UiExecutor.direct(),
@@ -237,6 +244,119 @@ class MainViewSnapshotTest {
         Optional.of(details));
   }
 
+  @Test
+  void templateEditorShowsThePreviewAndCanBeUsedForSigning()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> {
+      toggle("Plantillas").fire();
+      editor.nameProperty().set("Presidencia FEITEC");
+      editor.addRule();
+      editor.addText();
+      editor.selectedProperty().get().textProperty().set("{cargo}");
+      editor.save();
+    });
+    Thread.sleep(400);
+    FxTestSupport.settle();
+    snapshot("11-plantillas.png");
+    assertThat(editor.saved()).extracting(t -> t.name()).contains("Presidencia FEITEC");
+
+    run(() -> button("Usar para firmar").fire());
+    assertThat(sign.templateProperty().get().name()).isEqualTo("Presidencia FEITEC");
+    assertThat(toggle("Firmar").isSelected()).isTrue();
+  }
+
+  @Test
+  void settingsScreenChecksTheValuesAndSavesThem()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> {
+      toggle("Ajustes").fire();
+      toggle("En una carpeta fija").fire();
+      settings.suffixProperty().set("../fuera");
+    });
+    snapshot("12-ajustes-error.png");
+    assertThat(button("Guardar cambios").isDisabled()).isTrue();
+
+    Path folder = Path.of("firmados").toAbsolutePath();
+    run(() -> {
+      settings.outputFolderProperty().set(folder);
+      settings.suffixProperty().set("_firmado");
+      toggle("Otra TSA").fire();
+      settings.customTimestampAuthorityProperty().set("https://tsa.example.org/tsr");
+      toggle("Oscuro").fire();
+    });
+    snapshot("13-ajustes.png");
+    run(() -> button("Guardar cambios").fire());
+    assertThat(root().getStyleClass()).contains("tema-oscuro");
+    snapshot("14-ajustes-oscuro.png");
+    run(() -> {
+      toggle("Firmar").fire();
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+    });
+    snapshot("15-firmar-oscuro.png");
+    run(() -> {
+      toggle("Validar").fire();
+      fake.validationReport =
+          new ValidationReport(
+              List.of(
+                  detailed(
+                      FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_LTA), true)));
+      validation.validate(Path.of("validar.pdf"));
+      root().lookupAll(".detail-toggle").forEach(node -> ((ToggleButton) node).fire());
+    });
+    snapshot("16-validar-oscuro.png");
+
+    assertThat(fake.savedSettings).hasSize(1);
+    assertThat(fake.savedSettings.getFirst().outputFolder()).contains(folder);
+    assertThat(fake.savedSettings.getFirst().theme())
+        .isEqualTo(io.github.keynercm.firmador.ui.Settings.Theme.DARK);
+    assertThat(button("Guardar cambios").isDisabled()).isTrue();
+  }
+
+  @Test
+  void historyListsSignaturesAndOpensOneInValidar()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> {
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+      sign.sign();
+    });
+    Path signed = FakeUi.INPUT.resolveSibling("constancia-firmado.pdf").toAbsolutePath();
+    fake.history.add(
+        new io.github.keynercm.firmador.domain.SigningRecord(
+            FakeUi.NOW.minusSeconds(86_400),
+            "Acta de la sesión 12.pdf",
+            Path.of("actas", "Acta de la sesión 12.pdf").toAbsolutePath().toString(),
+            Path.of("actas", "Acta de la sesión 12-firmado.pdf").toAbsolutePath().toString(),
+            "e".repeat(64),
+            "Ana Pérez"));
+    fake.missingFiles.add(Path.of("actas", "Acta de la sesión 12-firmado.pdf").toAbsolutePath());
+
+    run(() -> toggle("Historial").fire());
+    snapshot("17-historial.png");
+    assertThat(fake.history).hasSize(2);
+
+    run(() -> button("Validar").fire());
+    assertThat(toggle("Validar").isSelected()).isTrue();
+    assertThat(signed.getFileName()).isNotNull();
+
+    run(() -> {
+      settings.keepHistoryProperty().set(false);
+      settings.save();
+      toggle("Historial").fire();
+    });
+    snapshot("18-historial-desactivado.png");
+
+    // Con el ancho mínimo de la ventana, el encabezado se compacta y las seis secciones caben,
+    // también con las fuentes más anchas de Linux.
+    double header =
+        FxTestSupport.onFxThread(() -> {
+          ((javafx.scene.layout.Region) root()).resize(980, 760);
+          return root().lookup(".app-header").prefWidth(-1);
+        });
+    assertThat(header).isLessThanOrEqualTo(980);
+  }
+
   /** Zoom con el panel táctil (llega como Ctrl + rueda) y desplazamiento lateral al acercar. */
   @Test
   void touchpadZoomKeepsThePointAndAllowsMovingSideways()
@@ -342,7 +462,7 @@ class MainViewSnapshotTest {
     return root().lookupAll(".toggle-button").stream()
         .filter(node -> node instanceof ToggleButton)
         .map(ToggleButton.class::cast)
-        .filter(button -> button.getText().equals(text))
+        .filter(button -> text.equals(button.getText()))
         .findFirst()
         .orElseThrow();
   }

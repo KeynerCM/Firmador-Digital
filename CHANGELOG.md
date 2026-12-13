@@ -6,6 +6,26 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-12
+
+Fase 6, segunda entrega: editor visual de plantillas, pantalla de ajustes con tema oscuro e historial local de firmas, cada uno probado por el autor con el instalador de Windows.
+
+### Added
+
+- Editor visual de plantillas (RF-03), en la nueva sección **Plantillas**: crear, editar, duplicar, borrar, importar y exportar plantillas de sello. Los elementos (textos con variables, imágenes y líneas) se eligen, arrastran y redimensionan sobre una vista previa grande. "Usar para firmar" envía la plantilla a Firmar y Lote.
+- Las plantillas del usuario se guardan en su carpeta de datos (`%APPDATA%\Firmador Digital\plantillas` en Windows).
+- Pantalla de ajustes (RF-10), en la nueva sección **Ajustes**: carpeta de los firmados (junto al original o una carpeta fija), sufijo del nombre con un ejemplo en vivo, TSA (SINPE u otra) y tema claro, oscuro o como el sistema. Se aplican desde la próxima firma, sin reiniciar, y se guardan en `ajustes.properties` en la carpeta de datos.
+- Tema oscuro: todos los colores de la interfaz pasan a ser tokens, con contraste de al menos 4.5:1 también en oscuro; la barra de título de la ventana acompaña el tema.
+- Amenazas T26 (TSA elegida por el usuario) y T27 (archivo de ajustes alterado).
+- Historial local de firmas (RF-11), en la nueva sección **Historial**: documento, firmante, fecha, ruta y SHA-256 de cada firmado (nunca el documento), con búsqueda y el estado actual del archivo (sin cambios, cambió o no se encuentra). Desde cada fila se puede validar, abrir la carpeta, copiar el SHA-256 o quitarla; el historial se puede borrar y desactivar en Ajustes. Se guarda en `historial.json` (formato `firmador-historial` v1, hasta 1000 firmas) en la carpeta de datos.
+- Amenazas T28 (lo que revela el historial) y T29 (historial alterado).
+
+### Changed
+
+- Los mensajes que nombraban la TSA SINPE ahora hablan de la TSA configurada. Una TSA que no encadena a la raíz nacional hace fallar la firma, como antes.
+- Encabezado con seis secciones; en ventanas de menos de 1100 px muestra solo el logo, para que todo quepa también con las fuentes de Linux.
+- La CI reintenta la construcción de los instaladores y del SBOM cuando Maven Central limita las descargas.
+
 ## [0.5.0] - 2026-12-11
 
 Fase 5 (validador detallado con informe, ampliación a LTA y firma por lotes), validada con la tarjeta real en GAUDI, y primer paso de la fase 6: instaladores para Windows, macOS y Linux, con el de Windows probado por el autor.
@@ -123,7 +143,8 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.5.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.6.0...dev
+[0.6.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.2.0...v0.3.0
