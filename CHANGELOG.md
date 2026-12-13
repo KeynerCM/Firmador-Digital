@@ -6,6 +6,11 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- Menú **Plantilla ▾** en Firmar y Lote: la predeterminada, las plantillas guardadas (marcada la que está en uso), "Desde un archivo…" y un atajo al editor. Si se edita y guarda la plantilla en uso, se toma la versión nueva.
+- La plantilla elegida se recuerda y vuelve a usarse al abrir el programa, si sigue guardada.
+
 ## [0.6.0] - 2026-12-12
 
 Fase 6, segunda entrega: editor visual de plantillas, pantalla de ajustes con tema oscuro e historial local de firmas, cada uno probado por el autor con el instalador de Windows.

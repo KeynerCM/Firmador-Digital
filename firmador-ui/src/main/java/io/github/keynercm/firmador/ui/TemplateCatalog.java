@@ -4,6 +4,7 @@ import io.github.keynercm.firmador.domain.StampTemplate;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 /** Plantillas de sello: la incluida, las guardadas por el usuario y las de archivos. */
 public interface TemplateCatalog {
@@ -65,4 +66,24 @@ public interface TemplateCatalog {
    * @throws IOException si no se puede leer o supera el tamaño máximo
    */
   byte[] readImage(Path path) throws IOException;
+
+  /**
+   * Nombre de la última plantilla elegida para firmar, para volver a usarla al abrir el programa.
+   *
+   * @return el nombre, o vacío si no se eligió ninguna o no se recuerda
+   * @throws IOException si no se puede leer
+   */
+  default Optional<String> lastUsed() throws IOException {
+    return Optional.empty();
+  }
+
+  /**
+   * Recuerda la plantilla elegida para firmar.
+   *
+   * @param name nombre de la plantilla
+   * @throws IOException si no se puede guardar
+   */
+  default void rememberLastUsed(String name) throws IOException {
+    // Por omisión no se recuerda.
+  }
 }

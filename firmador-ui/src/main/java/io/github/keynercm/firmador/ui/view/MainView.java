@@ -68,9 +68,13 @@ public final class MainView extends BorderPane {
       UiExecutor executor,
       Consumer<String> openUri) {
     getStyleClass().add("main");
-    SignView signView = new SignView(sign, preview, templates, executor, openUri);
+    ToggleButton[] templatesTabHolder = new ToggleButton[1];
+    TemplateOptions templateOptions =
+        new TemplateOptions(
+            templates, templateEditor.saved(), () -> templatesTabHolder[0].setSelected(true));
+    SignView signView = new SignView(sign, preview, templateOptions, executor, openUri);
     BatchView batchView =
-        new BatchView(batch, templates, settings.savedProperty(), executor, openUri);
+        new BatchView(batch, templateOptions, settings.savedProperty(), executor, openUri);
     ValidateView validateView = new ValidateView(validation, openUri);
     ToggleButton[] signTabHolder = new ToggleButton[1];
     TemplateEditorView templateView =
@@ -101,6 +105,7 @@ public final class MainView extends BorderPane {
     ToggleButton historyTab = section("Historial", Icons.CLOCK, sections);
     ToggleButton settingsTab = section("Ajustes", Icons.SLIDERS, sections);
     validateTabHolder[0] = validateTab;
+    templatesTabHolder[0] = templatesTab;
     signTabHolder[0] = signTab;
     signTab.setSelected(true);
     sections

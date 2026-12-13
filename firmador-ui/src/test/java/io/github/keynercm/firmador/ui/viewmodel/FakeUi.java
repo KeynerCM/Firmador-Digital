@@ -64,6 +64,7 @@ final class FakeUi {
   final Map<Path, byte[]> reports = new HashMap<>();
   final Map<String, StampTemplate> savedTemplates = new java.util.TreeMap<>();
   final Map<Path, StampTemplate> exportedTemplates = new HashMap<>();
+  String rememberedTemplate;
   java.util.Set<io.github.keynercm.firmador.domain.ActiveContent> activeContent =
       java.util.Set.of();
   Settings settings = Settings.defaults();
@@ -233,6 +234,16 @@ final class FakeUi {
           @Override
           public void export(StampTemplate template, Path path) {
             exportedTemplates.put(path, template);
+          }
+
+          @Override
+          public Optional<String> lastUsed() {
+            return Optional.ofNullable(rememberedTemplate);
+          }
+
+          @Override
+          public void rememberLastUsed(String name) {
+            rememberedTemplate = name;
           }
 
           @Override

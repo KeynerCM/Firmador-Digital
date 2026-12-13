@@ -3,7 +3,6 @@ package io.github.keynercm.firmador.ui.view;
 import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.StampValues;
-import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel.StampCorner;
@@ -41,14 +40,14 @@ final class SignView extends StackPane {
       DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT).withZone(ZoneId.systemDefault());
 
   private final SignViewModel model;
-  private final TemplateCatalog templates;
+  private final TemplateOptions templates;
   private final UiExecutor executor;
   private final DocumentCanvas canvas;
 
   SignView(
       SignViewModel model,
       PdfPreview preview,
-      TemplateCatalog templates,
+      TemplateOptions templates,
       UiExecutor executor,
       Consumer<String> openUri) {
     this.model = model;
@@ -258,19 +257,13 @@ final class SignView extends StackPane {
     CheckBox visible = new CheckBox("Mostrar un sello visible");
     visible.selectedProperty().bindBidirectional(model.visibleStampProperty());
 
-    Label template = new Label();
-    template.getStyleClass().add("strong");
-    template
-        .textProperty()
-        .bind(model.templateProperty().map(value -> "Plantilla: " + value.name()));
-    Button choose = new Button("Cambiar…");
-    choose.getStyleClass().add("link-button");
-    choose.setOnAction(event -> chooseTemplate());
-    Button reset = new Button("Predeterminada");
-    reset.getStyleClass().add("link-button");
-    reset.setOnAction(event -> model.templateProperty().set(templates.defaultTemplate()));
-    HBox templateButtons = new HBox(4, choose, reset);
-    VBox templateRow = new VBox(2, template, templateButtons);
+    Node templateRow =
+        new TemplateMenu(
+            model.templateProperty(),
+            templates.catalog().defaultTemplate(),
+            templates.saved(),
+            this::chooseTemplate,
+            templates.edit());
 
     Label positionTitle = new Label("Posición rápida");
     positionTitle.getStyleClass().add("muted");
@@ -320,7 +313,7 @@ final class SignView extends StackPane {
   private void chooseTemplate() {
     TemplateChooser.choose(
         getScene().getWindow(),
-        templates,
+        templates.catalog(),
         executor,
         model.templateProperty()::set,
         model.statusProperty());

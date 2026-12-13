@@ -357,6 +357,48 @@ class MainViewSnapshotTest {
     assertThat(header).isLessThanOrEqualTo(980);
   }
 
+  @Test
+  void theTemplateMenuOffersTheSavedTemplatesInFirmarAndLote()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    fake.savedTemplates.put("Acta", FakeUi.template("Acta", 200, 50));
+    fake.savedTemplates.put("Presidencia FEITEC", FakeUi.template("Presidencia FEITEC", 180, 60));
+    run(() -> {
+      editor.refresh();
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+    });
+    javafx.scene.control.MenuButton menu =
+        (javafx.scene.control.MenuButton) root().lookup(".template-menu");
+    assertThat(menu.getText()).isEqualTo("Plantilla: Predeterminado");
+
+    run(menu::show);
+    snapshot("20-menu-plantillas.png");
+    assertThat(menu.getItems())
+        .extracting(javafx.scene.control.MenuItem::getText)
+        .contains("Predeterminada", "Acta", "Presidencia FEITEC", "Desde un archivo…");
+
+    run(() -> {
+      menu.getItems().stream()
+          .filter(item -> "Presidencia FEITEC".equals(item.getText()))
+          .findFirst()
+          .orElseThrow()
+          .fire();
+      menu.hide();
+    });
+    assertThat(sign.templateProperty().get().name()).isEqualTo("Presidencia FEITEC");
+    assertThat(fake.rememberedTemplate).isEqualTo("Presidencia FEITEC");
+    assertThat(menu.getText()).isEqualTo("Plantilla: Presidencia FEITEC");
+
+    run(() -> {
+      menu.getItems().stream()
+          .filter(item -> "Crear o editar plantillas…".equals(item.getText()))
+          .findFirst()
+          .orElseThrow()
+          .fire();
+    });
+    assertThat(toggle("Plantillas").isSelected()).isTrue();
+  }
+
   /** Zoom con el panel táctil (llega como Ctrl + rueda) y desplazamiento lateral al acercar. */
   @Test
   void touchpadZoomKeepsThePointAndAllowsMovingSideways()
