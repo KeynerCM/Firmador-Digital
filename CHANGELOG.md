@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Added
 
+- **Fuzzing con Jazzer** de la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas corren en cada compilación y la CI busca entradas nuevas cada semana (`docs/fuzzing.md`).
 - Menú **Plantilla ▾** en Firmar y Lote: la predeterminada, las plantillas guardadas (marcada la que está en uso), "Desde un archivo…" y un atajo al editor. Si se edita y guarda la plantilla en uso, se toma la versión nueva.
 - La plantilla elegida se recuerda y vuelve a usarse al abrir el programa, si sigue guardada.
 - **Firmados recientemente** en la pantalla de inicio de Firmar: los cinco últimos documentos firmados, con su fecha, "Abrir", la carpeta y un enlace al historial. Salen del historial, así que siguen su interruptor en Ajustes.
@@ -20,6 +21,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - En Windows, la librería PKCS#11 indicada con `--pkcs11` solo se carga si tiene una firma Authenticode válida (amenaza T5).
 - Cada release incluye su atestación de procedencia como `firmador-vX.Y.Z.intoto.jsonl`, para verificar los instaladores sin consultar a GitHub.
 - El classpath de compilación usa Guava 33.8.0 (GHSA-xxph-c9ww-hj94); la 33.6.0 que sigue usando el formateador de código está revisada en `gradle/osv-scanner.toml`. La CI valida el wrapper de Gradle en un paso explícito.
+
+### Fixed
+
+- Un PDF con una página sin tamaño válido (ancho o alto cero) ya no termina en un error sin explicar: se rechaza indicando la página. Lo encontró el fuzzing.
 
 ## [0.6.0] - 2026-12-12
 
