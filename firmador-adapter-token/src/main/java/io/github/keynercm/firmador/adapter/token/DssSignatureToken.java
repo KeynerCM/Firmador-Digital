@@ -6,7 +6,6 @@ import eu.europa.esig.dss.model.ToBeSigned;
 import eu.europa.esig.dss.model.x509.CertificateToken;
 import eu.europa.esig.dss.token.DSSPrivateKeyEntry;
 import eu.europa.esig.dss.token.MSCAPISignatureToken;
-import eu.europa.esig.dss.token.Pkcs11SignatureToken;
 import eu.europa.esig.dss.token.SignatureTokenConnection;
 import io.github.keynercm.firmador.domain.DigestAlgorithm;
 import io.github.keynercm.firmador.domain.EncodedCertificate;
@@ -78,10 +77,11 @@ public final class DssSignatureToken implements SignatureToken {
     Objects.requireNonNull(pinSource, "pinSource");
     Objects.requireNonNull(slotId, "slotId");
     String validated = Pkcs11Library.validate(library).toString();
-    Pkcs11SignatureToken token =
+    // El PIN se borra de la memoria apenas la tarjeta inicia sesión (amenaza T4).
+    WipingPkcs11Token token =
         slotId.isPresent()
-            ? new Pkcs11SignatureToken(validated, pinSource::readPin, slotId.getAsInt())
-            : new Pkcs11SignatureToken(validated, pinSource::readPin);
+            ? WipingPkcs11Token.open(validated, pinSource, slotId.getAsInt())
+            : WipingPkcs11Token.open(validated, pinSource);
     return new DssSignatureToken(token);
   }
 
