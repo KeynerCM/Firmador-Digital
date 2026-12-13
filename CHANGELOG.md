@@ -18,6 +18,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 - Con PKCS#11, el PIN se borra de la memoria apenas la tarjeta inicia sesión, también si el PIN es incorrecto (amenaza T4).
 - En Windows, la librería PKCS#11 indicada con `--pkcs11` solo se carga si tiene una firma Authenticode válida (amenaza T5).
+- Cada release incluye su atestación de procedencia como `firmador-vX.Y.Z.intoto.jsonl`, para verificar los instaladores sin consultar a GitHub.
+- El classpath de compilación usa Guava 33.8.0 (GHSA-xxph-c9ww-hj94); la 33.6.0 que sigue usando el formateador de código está revisada en `gradle/osv-scanner.toml`. La CI valida el wrapper de Gradle en un paso explícito.
 
 ## [0.6.0] - 2026-12-12
 
