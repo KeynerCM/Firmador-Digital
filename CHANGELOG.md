@@ -12,6 +12,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - La plantilla elegida se recuerda y vuelve a usarse al abrir el programa, si sigue guardada.
 - **Firmados recientemente** en la pantalla de inicio de Firmar: los cinco últimos documentos firmados, con su fecha, "Abrir", la carpeta y un enlace al historial. Salen del historial, así que siguen su interruptor en Ajustes.
 
+### Security
+
+- Con PKCS#11, el PIN se borra de la memoria apenas la tarjeta inicia sesión, también si el PIN es incorrecto (amenaza T4).
+
 ## [0.6.0] - 2026-12-12
 
 Fase 6, segunda entrega: editor visual de plantillas, pantalla de ajustes con tema oscuro e historial local de firmas, cada uno probado por el autor con el instalador de Windows.
