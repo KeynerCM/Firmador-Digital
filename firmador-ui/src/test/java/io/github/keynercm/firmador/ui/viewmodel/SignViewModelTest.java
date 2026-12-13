@@ -246,6 +246,38 @@ class SignViewModelTest {
   }
 
   @Test
+  void draggingTheStampSnapsItToTheGuidesUnlessTheToleranceIsZero() {
+    viewModel.openDocument(FakeUi.INPUT);
+
+    StampGuides snapped = viewModel.dragStampTo(1, 40, 300, 6);
+
+    assertThat(viewModel.stampPageProperty().get()).isEqualTo(1);
+    assertThat(viewModel.stampXProperty().get()).isEqualTo(36);
+    assertThat(viewModel.stampYProperty().get()).isEqualTo(300);
+    assertThat(snapped.vertical()).hasValue(36);
+    assertThat(snapped.horizontal()).isEmpty();
+
+    StampGuides free = viewModel.dragStampTo(1, 40, 300, 0);
+    assertThat(viewModel.stampXProperty().get()).isEqualTo(40);
+    assertThat(free.vertical()).isEmpty();
+  }
+
+  @Test
+  void draggingPastTheEdgeKeepsTheStampOnThePageWithoutGuides() {
+    viewModel.openDocument(FakeUi.INPUT);
+
+    StampGuides guides = viewModel.dragStampTo(1, 600, 1000, 6);
+
+    assertThat(viewModel.stampXProperty().get()).isEqualTo(612 - 220);
+    assertThat(viewModel.stampYProperty().get()).isEqualTo(792 - 70);
+    assertThat(guides.vertical()).isEmpty();
+    assertThat(guides.horizontal()).isEmpty();
+    StampGuides elsewhere = viewModel.dragStampTo(7, 36, 36, 6);
+    assertThat(viewModel.stampPageProperty().get()).isEqualTo(1);
+    assertThat(elsewhere.x()).isEqualTo(612 - 220);
+  }
+
+  @Test
   void doubleClickCentresTheStampOnThePoint() {
     viewModel.openDocument(FakeUi.INPUT);
 

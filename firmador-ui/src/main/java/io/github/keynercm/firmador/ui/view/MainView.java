@@ -11,6 +11,7 @@ import io.github.keynercm.firmador.ui.viewmodel.SettingsViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.TemplateEditorViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
+import java.nio.file.Path;
 import java.util.function.Consumer;
 import javafx.application.ColorScheme;
 import javafx.application.Platform;
@@ -75,7 +76,14 @@ public final class MainView extends BorderPane {
     ToggleButton[] historyTabHolder = new ToggleButton[1];
     RecentDocuments recent =
         new RecentDocuments(history, openUri, () -> historyTabHolder[0].setSelected(true));
-    SignView signView = new SignView(sign, preview, templateOptions, recent, executor, openUri);
+    ToggleButton[] validateTabHolder = new ToggleButton[1];
+    Consumer<Path> validateDocument =
+        path -> {
+          validateTabHolder[0].setSelected(true);
+          validation.validate(path);
+        };
+    SignView signView =
+        new SignView(sign, preview, templateOptions, recent, executor, openUri, validateDocument);
     BatchView batchView =
         new BatchView(batch, templateOptions, settings.savedProperty(), executor, openUri);
     ValidateView validateView = new ValidateView(validation, openUri);
@@ -88,15 +96,7 @@ public final class MainView extends BorderPane {
               signTabHolder[0].setSelected(true);
             });
     SettingsView settingsView = new SettingsView(settings);
-    ToggleButton[] validateTabHolder = new ToggleButton[1];
-    HistoryView historyView =
-        new HistoryView(
-            history,
-            path -> {
-              validateTabHolder[0].setSelected(true);
-              validation.validate(path);
-            },
-            openUri);
+    HistoryView historyView = new HistoryView(history, validateDocument, openUri);
     StackPane content =
         new StackPane(signView, batchView, validateView, templateView, historyView, settingsView);
 

@@ -45,15 +45,19 @@ final class Overlays {
     return overlay;
   }
 
-  /** Tarjeta de éxito con las acciones siguientes. */
-  static StackPane success(SignViewModel model, Consumer<String> openUri) {
+  /**
+   * Tarjeta de éxito con las acciones siguientes.
+   *
+   * @param validate abre el documento firmado en la sección Validar
+   */
+  static StackPane success(SignViewModel model, Consumer<String> openUri, Consumer<Path> validate) {
     BooleanProperty shown = new SimpleBooleanProperty(false);
     model.lastSignedProperty().addListener((observable, previous, next) -> shown.set(next != null));
 
-    StackPane check = new StackPane(Icons.icon(Icons.CHECK, 40, "icon-on-accent"));
-    check.getStyleClass().add("success-circle");
-    check.setMinSize(84, 84);
-    check.setMaxSize(84, 84);
+    StackPane mark = new StackPane(Icons.icon(Icons.CHECK, 40, "icon-on-accent"));
+    mark.getStyleClass().add("success-circle");
+    mark.setMinSize(84, 84);
+    mark.setMaxSize(84, 84);
     Label title = new Label("¡Documento firmado!");
     title.getStyleClass().add("success-title");
     Label file = new Label();
@@ -68,6 +72,14 @@ final class Overlays {
     open.setOnAction(event -> openPath(model.lastSignedProperty().get(), false, openUri));
     Button folder = action("Mostrar carpeta", Icons.FOLDER, "secondary");
     folder.setOnAction(event -> openPath(model.lastSignedProperty().get(), true, openUri));
+    Button check = action("Validar firma", Icons.SHIELD, "secondary");
+    check.setOnAction(event -> {
+      Path signed = model.lastSignedProperty().get();
+      if (signed != null) {
+        shown.set(false);
+        validate.accept(signed);
+      }
+    });
     Button another = action("Firmar otro", Icons.UPLOAD, "secondary");
     another.setOnAction(event -> {
       shown.set(false);
@@ -81,12 +93,12 @@ final class Overlays {
     HBox closeRow = new HBox(close);
     closeRow.setAlignment(Pos.TOP_RIGHT);
 
-    HBox actions = new HBox(10, open, folder, another);
+    HBox actions = new HBox(10, open, folder, check, another);
     actions.setAlignment(Pos.CENTER);
-    VBox card = new VBox(14, closeRow, check, title, file, detail, actions);
+    VBox card = new VBox(14, closeRow, mark, title, file, detail, actions);
     card.getStyleClass().addAll("overlay-card", "success-card");
     card.setAlignment(Pos.TOP_CENTER);
-    card.setMaxSize(560, 380);
+    card.setMaxSize(700, 380);
     StackPane overlay = new StackPane(card);
     overlay.getStyleClass().add("overlay");
     overlay.visibleProperty().bind(shown.and(model.busyProperty().not()));

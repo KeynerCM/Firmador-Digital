@@ -7,6 +7,7 @@ import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel.StampCorner;
 import io.github.keynercm.firmador.ui.viewmodel.Status;
+import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -50,7 +51,8 @@ final class SignView extends StackPane {
       TemplateOptions templates,
       Node recent,
       UiExecutor executor,
-      Consumer<String> openUri) {
+      Consumer<String> openUri,
+      Consumer<Path> validate) {
     this.model = model;
     this.templates = templates;
     this.executor = executor;
@@ -74,7 +76,8 @@ final class SignView extends StackPane {
     HBox workspace = new HBox(thumbnails, documentArea, sidePanel());
     workspace.visibleProperty().bind(model.documentProperty().isNotNull());
 
-    getChildren().addAll(empty, workspace, Overlays.busy(model), Overlays.success(model, openUri));
+    getChildren()
+        .addAll(empty, workspace, Overlays.busy(model), Overlays.success(model, openUri, validate));
   }
 
   /** Muestra la página del sello y lo centra en la vista. */
@@ -278,7 +281,8 @@ final class SignView extends StackPane {
     Label tip =
         new Label(
             "Arrastre el sello sobre el documento (también a otra hoja), cámbielo de tamaño desde"
-                + " la esquina o haga doble clic donde quiera ubicarlo. Para moverse, arrastre la"
+                + " la esquina o haga doble clic donde quiera ubicarlo. Al arrastrarlo se alinea"
+                + " con los márgenes y el centro; con Alt queda libre. Para moverse, arrastre la"
                 + " hoja; para acercar, pellizque en el panel táctil o use Ctrl + rueda.");
     tip.getStyleClass().add("tip");
     tip.setWrapText(true);

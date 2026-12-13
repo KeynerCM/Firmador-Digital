@@ -1,6 +1,7 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import io.github.keynercm.firmador.domain.CertificateInfo;
 import io.github.keynercm.firmador.domain.Indication;
@@ -21,6 +22,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -145,12 +147,17 @@ class MainViewSnapshotTest {
     assertThat(sign.statusProperty().get().kind()).isEqualTo(Status.Kind.SUCCESS);
     snapshot("04-firmado.png");
 
+    // Desde el resultado, el documento firmado se abre directo en Validar.
+    Path signed = sign.lastSignedProperty().get();
+    run(() -> button("Validar firma").fire());
+    assertThat(toggle("Validar").isSelected()).isTrue();
+    assertThat(validation.documentPathProperty().get()).isEqualTo(signed);
+    assertThat(validation.signatures()).extracting(check -> check.id()).containsExactly("nueva");
+    snapshot("19-validar-desde-resultado.png");
+
     fake.validationReport =
         new ValidationReport(List.of(FakeUi.check("a", true), FakeUi.check("b", false)));
-    run(() -> {
-      toggle("Validar").fire();
-      validation.validate(Path.of("validar.pdf"));
-    });
+    run(() -> validation.validate(Path.of("validar.pdf")));
     snapshot("05-validar.png");
 
     assertThat(validation.signatures()).hasSize(2);
@@ -506,6 +513,51 @@ class MainViewSnapshotTest {
 
     assertThat(sign.stampPageProperty().get()).isEqualTo(1);
     assertThat(sign.stampYProperty().get()).isLessThan(792 / 2.0);
+  }
+
+  @Test
+  void draggingTheStampShowsTheAlignmentGuidesUntilItIsReleased()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> sign.openDocument(FakeUi.INPUT));
+    run(() -> button("Ir al sello").fire());
+    Bounds[] page = new Bounds[1];
+    double[] scale = new double[1];
+    double[] end = new double[2];
+
+    run(() -> {
+      Node stamp = root().lookup(".stamp-overlay");
+      Bounds from = stamp.localToScene(stamp.getLayoutBounds());
+      Node secondPage = new ArrayList<>(root().lookupAll(".page-card")).get(1);
+      // Sin la sombra de la hoja, que agranda sus límites visuales.
+      page[0] = secondPage.localToScene(secondPage.getLayoutBounds());
+      scale[0] = page[0].getWidth() / FakeUi.LETTER.width();
+      // Se suelta cerca del margen izquierdo y del centro vertical, sin llegar a ellos.
+      double left = page[0].getMinX() + (36 + 3) * scale[0];
+      double top = page[0].getMinY() + (396 - 35 + 2) * scale[0];
+      end[0] = from.getCenterX() + left - from.getMinX();
+      end[1] = from.getCenterY() + top - from.getMinY();
+      Event.fireEvent(stamp, mouse(MouseEvent.MOUSE_PRESSED, from.getCenterX(), from.getCenterY()));
+      Event.fireEvent(stamp, mouse(MouseEvent.MOUSE_DRAGGED, end[0], end[1]));
+    });
+    snapshot("22-guias.png");
+
+    assertThat(sign.stampXProperty().get()).isEqualTo(36);
+    assertThat(sign.stampYProperty().get()).isEqualTo(396 - 35);
+    List<Node> guides = new ArrayList<>(root().lookupAll(".stamp-guide"));
+    assertThat(guides).hasSize(2).allMatch(Node::isVisible);
+    Bounds vertical =
+        guides.stream()
+            .map(guide -> guide.localToScene(guide.getBoundsInLocal()))
+            .filter(bounds -> bounds.getHeight() > bounds.getWidth())
+            .findFirst()
+            .orElseThrow();
+    assertThat(vertical.getCenterX()).isCloseTo(page[0].getMinX() + 36 * scale[0], within(1.5));
+
+    run(() -> {
+      Node stamp = root().lookup(".stamp-overlay");
+      Event.fireEvent(stamp, mouse(MouseEvent.MOUSE_RELEASED, end[0], end[1]));
+    });
+    assertThat(guides).noneMatch(Node::isVisible);
   }
 
   private static MouseEvent mouse(EventType<MouseEvent> type, double sceneX, double sceneY) {

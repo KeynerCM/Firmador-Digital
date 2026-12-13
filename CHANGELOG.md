@@ -11,9 +11,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Menú **Plantilla ▾** en Firmar y Lote: la predeterminada, las plantillas guardadas (marcada la que está en uso), "Desde un archivo…" y un atajo al editor. Si se edita y guarda la plantilla en uso, se toma la versión nueva.
 - La plantilla elegida se recuerda y vuelve a usarse al abrir el programa, si sigue guardada.
 - **Firmados recientemente** en la pantalla de inicio de Firmar: los cinco últimos documentos firmados, con su fecha, "Abrir", la carpeta y un enlace al historial. Salen del historial, así que siguen su interruptor en Ajustes.
+- **Validar firma** en la tarjeta de documento firmado: abre Validar con el documento recién firmado.
+- **Guías de alineación** al arrastrar el sello: sus bordes se alinean con los márgenes de las posiciones rápidas y su centro con el de la hoja, con una línea punteada mientras se arrastra. Con Alt se mueve libre.
 
 ### Security
 
+- Con PKCS#11, el PIN se borra de la memoria apenas la tarjeta inicia sesión, también si el PIN es incorrecto (amenaza T4).
 - En Windows, la librería PKCS#11 indicada con `--pkcs11` solo se carga si tiene una firma Authenticode válida (amenaza T5).
 
 ## [0.6.0] - 2026-12-12

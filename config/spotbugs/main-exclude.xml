@@ -20,4 +20,13 @@
     <Class name="io.github.keynercm.firmador.ui.UiServices"/>
     <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
   </Match>
+  <!--
+    Amenaza T4: WipingPin entrega a DSS el mismo arreglo del PIN que guarda, precisamente para
+    llenarlo de ceros después del inicio de sesión. Entregar una copia dejaría esa copia sin borrar.
+  -->
+  <Match>
+    <Class name="io.github.keynercm.firmador.adapter.token.WipingPkcs11Token$WipingPin"/>
+    <Method name="getPassword"/>
+    <Bug pattern="EI_EXPOSE_REP"/>
+  </Match>
 </FindBugsFilter>

@@ -162,7 +162,8 @@ final class FakeUi {
             if (missingFiles.contains(path)) {
               throw new java.nio.file.NoSuchFileException(path.toString());
             }
-            return pdf(String.valueOf(path.getFileName()));
+            PdfDocument saved = written.get(path);
+            return saved != null ? saved : pdf(String.valueOf(path.getFileName()));
           }
 
           @Override
