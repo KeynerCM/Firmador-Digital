@@ -72,7 +72,10 @@ public final class MainView extends BorderPane {
     TemplateOptions templateOptions =
         new TemplateOptions(
             templates, templateEditor.saved(), () -> templatesTabHolder[0].setSelected(true));
-    SignView signView = new SignView(sign, preview, templateOptions, executor, openUri);
+    ToggleButton[] historyTabHolder = new ToggleButton[1];
+    RecentDocuments recent =
+        new RecentDocuments(history, openUri, () -> historyTabHolder[0].setSelected(true));
+    SignView signView = new SignView(sign, preview, templateOptions, recent, executor, openUri);
     BatchView batchView =
         new BatchView(batch, templateOptions, settings.savedProperty(), executor, openUri);
     ValidateView validateView = new ValidateView(validation, openUri);
@@ -106,6 +109,17 @@ public final class MainView extends BorderPane {
     ToggleButton settingsTab = section("Ajustes", Icons.SLIDERS, sections);
     validateTabHolder[0] = validateTab;
     templatesTabHolder[0] = templatesTab;
+    historyTabHolder[0] = historyTab;
+    // Los recientes de Firmar salen del historial: se leen al abrir y después de cada firma.
+    history.refresh();
+    sign.lastSignedProperty().addListener((observable, previous, next) -> history.refresh());
+    batch
+        .busyProperty()
+        .addListener((observable, wasBusy, busy) -> {
+          if (!busy) {
+            history.refresh();
+          }
+        });
     signTabHolder[0] = signTab;
     signTab.setSelected(true);
     sections

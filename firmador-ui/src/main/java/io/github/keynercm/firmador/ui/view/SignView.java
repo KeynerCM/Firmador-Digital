@@ -48,6 +48,7 @@ final class SignView extends StackPane {
       SignViewModel model,
       PdfPreview preview,
       TemplateOptions templates,
+      Node recent,
       UiExecutor executor,
       Consumer<String> openUri) {
     this.model = model;
@@ -62,6 +63,7 @@ final class SignView extends StackPane {
             "Arrastre el archivo aquí o elíjalo desde su equipo. Después lea su tarjeta,"
                 + " ubique el sello y firme.",
             model::openDocument);
+    empty.addBelow(recent);
     empty.visibleProperty().bind(model.documentProperty().isNull());
 
     PageThumbnails thumbnails = new PageThumbnails(model, preview, executor, canvas::scrollToPage);
