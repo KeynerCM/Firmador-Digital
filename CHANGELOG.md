@@ -17,6 +17,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 ### Security
 
 - Con PKCS#11, el PIN se borra de la memoria apenas la tarjeta inicia sesión, también si el PIN es incorrecto (amenaza T4).
+- En Windows, la librería PKCS#11 indicada con `--pkcs11` solo se carga si tiene una firma Authenticode válida (amenaza T5).
 
 ## [0.6.0] - 2026-12-12
 

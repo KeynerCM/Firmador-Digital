@@ -116,7 +116,7 @@ $firmador = ".\firmador-app\build\install\firmador\bin\firmador.bat"
 ```
 
 - En Windows se usa el almacén de certificados del sistema y el PIN lo pide el middleware de la tarjeta, así que la aplicación nunca lo ve.
-- En Linux y macOS, o para forzar PKCS#11, use `--pkcs11 <ruta absoluta de la librería>`. Por ejemplo, `C:\Program Files\Smart Card Middleware\bin\idoPKCS.dll` en tarjetas IDEMIA; ahí el PIN se pide en la terminal sin mostrarlo.
+- En Linux y macOS, o para forzar PKCS#11, use `--pkcs11 <ruta absoluta de la librería>`. Por ejemplo, `C:\Program Files\Smart Card Middleware\bin\idoPKCS.dll` en tarjetas IDEMIA; ahí el PIN se pide en la terminal sin mostrarlo y se borra de la memoria apenas la tarjeta lo usa. En Windows la librería debe tener una firma de código válida; si no, no se carga.
 - El formato de las plantillas está en [docs/formato-plantilla-sello.md](docs/formato-plantilla-sello.md).
 - `firmar` solo guarda el documento si la firma nueva valida como **PAdES-BASELINE-LTA** (ADR 0003). Nunca sobrescribe un archivo existente salvo con `--sobrescribir`.
 - `ampliar` no usa la tarjeta: agrega sellos de tiempo y datos de validación, y solo guarda el resultado si todas las firmas quedan válidas a largo plazo. `lote` nunca reemplaza archivos (ADR 0008).
