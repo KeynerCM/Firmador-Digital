@@ -82,12 +82,16 @@ public final class HistoryViewModel {
     }
   }
 
+  /** Firmas recientes que se muestran en la pantalla de inicio. */
+  public static final int RECENT_COUNT = 5;
+
   private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
   private final UiServices services;
   private final UiExecutor executor;
   private final ObservableList<Row> rows = FXCollections.observableArrayList();
   private final FilteredList<Row> visible = new FilteredList<>(rows, row -> true);
+  private final ObservableList<Row> recent = FXCollections.observableArrayList();
   private final StringProperty search = new SimpleStringProperty("");
   private final ObjectProperty<Status> status = new SimpleObjectProperty<>();
   private final BooleanProperty busy = new SimpleBooleanProperty();
@@ -105,6 +109,9 @@ public final class HistoryViewModel {
     this.services = Objects.requireNonNull(services, "services");
     this.executor = Objects.requireNonNull(executor, "executor");
     search.addListener((observable, previous, next) -> visible.setPredicate(this::matches));
+    rows.addListener(
+        (javafx.beans.InvalidationListener)
+            observable -> recent.setAll(rows.subList(0, Math.min(RECENT_COUNT, rows.size()))));
     summary =
         Bindings.createStringBinding(
             () -> {
@@ -223,6 +230,11 @@ public final class HistoryViewModel {
    */
   public String when(Row row) {
     return DATE.format(row.record().signedAt().atZone(services.clock().getZone()));
+  }
+
+  /** {@return las últimas firmas, sin filtrar, para la pantalla de inicio} */
+  public ObservableList<Row> recent() {
+    return recent;
   }
 
   /** {@return filas que cumplen la búsqueda, de la más reciente a la más antigua} */
