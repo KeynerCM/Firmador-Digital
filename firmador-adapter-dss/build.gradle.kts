@@ -30,3 +30,12 @@ dependencies {
   // Fuzzing con Jazzer (docs/fuzzing.md).
   testImplementation(libs.jazzer.junit)
 }
+
+// Jazzer instrumenta DSS, PDFBox y Bouncy Castle para guiar el fuzzing dentro de esas librerías, no solo en el
+// adaptador (docs/fuzzing.md). La lista va separada como las rutas del sistema.
+tasks.test {
+  systemProperty(
+    "jazzer.instrumentation_includes",
+    listOf("io.github.keynercm.**", "eu.europa.esig.dss.**", "org.apache.pdfbox.**", "org.bouncycastle.**").joinToString(File.pathSeparator),
+  )
+}
