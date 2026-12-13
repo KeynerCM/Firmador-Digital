@@ -72,8 +72,7 @@ public final class PdfBoxPreview implements PdfPreview {
             "La página " + page + " no existe; el documento tiene " + pdf.getNumberOfPages() + ".");
       }
       PageSize size = visibleSize(pdf.getPage(page - 1), page);
-      double pixels = size.width() * scale * size.height() * scale;
-      if (pixels > MAX_PIXELS) {
+      if (pixels(size, scale) > MAX_PIXELS) {
         throw new SigningException("La página es demasiado grande para mostrarla a esta escala.");
       }
       BufferedImage image =
@@ -95,6 +94,18 @@ public final class PdfBoxPreview implements PdfPreview {
       throw new SigningException(
           "El documento está protegido con contraseña. Quite la protección antes de firmarlo.", e);
     }
+  }
+
+  /**
+   * Píxeles de la imagen que PDFBox reservaría para la página: cada lado se redondea hacia arriba y
+   * tiene al menos un píxel. Multiplicar los puntos no basta: una página de 10⁵⁷ por 0,01 puntos da
+   * un producto pequeño, pero una imagen de miles de millones de píxeles de ancho por uno de alto
+   * (hallazgo del fuzzing, docs/fuzzing.md).
+   */
+  static double pixels(PageSize size, double scale) {
+    double width = Math.max(1, Math.ceil(size.width() * scale));
+    double height = Math.max(1, Math.ceil(size.height() * scale));
+    return width * height;
   }
 
   /**

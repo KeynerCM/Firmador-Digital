@@ -92,6 +92,31 @@ class PdfBoxPreviewTest {
   }
 
   @Test
+  void countsThePixelsOfEachSideRoundedUpLikeTheRenderer() {
+    // Hallazgo del fuzzing: el producto de los puntos es pequeño, la imagen no.
+    PageSize sliver = new PageSize(1e9, 0.001);
+
+    assertThat(sliver.width() * sliver.height()).isLessThan(PdfBoxPreview.MAX_PIXELS);
+    assertThat(PdfBoxPreview.pixels(sliver, 1.0)).isGreaterThan(PdfBoxPreview.MAX_PIXELS);
+    assertThat(PdfBoxPreview.pixels(new PageSize(612, 792), 1.0)).isEqualTo(612.0 * 792);
+    assertThat(PdfBoxPreview.pixels(new PageSize(0.2, 0.2), 1.0)).isEqualTo(1.0);
+  }
+
+  @Test
+  void refusesToDrawASliverPageInsteadOfRunningOutOfMemory() throws IOException {
+    PdfDocument sliver;
+    try (PDDocument document = new PDDocument()) {
+      // 10⁹ × 0,001 puntos: el producto (10⁶) pasaba el límite; la imagen no cabe en memoria.
+      document.addPage(new PDPage(new PDRectangle(1e9f, 0.001f)));
+      sliver = PdfDocument.of("tira.pdf", save(document));
+    }
+
+    assertThatThrownBy(() -> PREVIEW.renderPage(sliver, 1, 0.25))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("demasiado grande");
+  }
+
+  @Test
   void rendersAPageAtTheRequestedScale() throws IOException {
     PageImage image = PREVIEW.renderPage(twoPages, 1, 1.0);
 
