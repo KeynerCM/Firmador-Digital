@@ -39,6 +39,8 @@
   -fd-error-text: #b91c1c;
   -fd-warning-text: #92400e;
   -fd-amber-border: #f3d19c;
+  /* Guías de alineación del sello; van sobre la hoja, blanca en los dos temas. */
+  -fd-guide: #db2777;
   -fx-font-family: "Segoe UI", "Noto Sans", "Helvetica Neue", sans-serif;
   -fx-font-size: 13px;
   -fx-background-color: -fd-background;
@@ -213,6 +215,12 @@
 }
 .stamp-overlay:hover { -fx-background-color: rgba(37, 99, 235, 0.10); }
 .stamp-overlay:focused { -fx-border-style: solid; -fx-border-width: 2; }
+/* Guías de alineación al arrastrar el sello, en un color distinto al del sello. */
+.stamp-guide {
+  -fx-stroke: -fd-guide;
+  -fx-stroke-width: 1;
+  -fx-stroke-dash-array: 5 3;
+}
 .stamp-handle {
   -fx-background-color: white;
   -fx-border-color: -fd-blue-600;
