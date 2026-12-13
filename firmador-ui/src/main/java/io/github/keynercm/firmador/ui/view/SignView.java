@@ -278,7 +278,8 @@ final class SignView extends StackPane {
     Label tip =
         new Label(
             "Arrastre el sello sobre el documento (también a otra hoja), cámbielo de tamaño desde"
-                + " la esquina o haga doble clic donde quiera ubicarlo. Para moverse, arrastre la"
+                + " la esquina o haga doble clic donde quiera ubicarlo. Al arrastrarlo se alinea"
+                + " con los márgenes y el centro; con Alt queda libre. Para moverse, arrastre la"
                 + " hoja; para acercar, pellizque en el panel táctil o use Ctrl + rueda.");
     tip.getStyleClass().add("tip");
     tip.setWrapText(true);
