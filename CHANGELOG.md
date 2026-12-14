@@ -17,6 +17,9 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Security
 
+- **Pruebas de documentos grandes** (caso crítico 5): un expediente de 500 páginas y un escaneado de 94 MiB recorren la vista previa, la firma LTA, la validación y la cofirma con 1 GiB de heap (`docs/documentos-grandes.md`).
+- Firmar, ampliar y validar usan archivos temporales en lugar de la memoria para el trabajo de DSS, y los borran al terminar. Un documento de 94 MiB ya no necesita 1 GiB de heap: le bastan 640 MiB.
+- Validar distingue las firmas agregadas después («Se agregaron otras firmas») de los campos de formulario llenados después. Cofirmar un documento de 500 páginas ya no dispara la comparación visual de todas las páginas: pasó de 31 s a menos de 1 s.
 - **Corpus de ataques a firmas PDF** de pdf-insecurity.org (USF, ISA, SWA, *shadow* y EAA) en las pruebas (amenaza T9, `docs/ataques-pdf.md`). Encontró tres casos que Validar daba como válidos sin advertencia, corregidos en las entradas siguientes.
 - Validar advierte en la tarjeta cuando se agregaron, cambiaron o quitaron anotaciones después de una firma: una anotación puede tapar o imitar el contenido firmado. Antes solo figuraba en el detalle.
 - Validar advierte si el archivo tiene datos después de su final que no forman parte de ninguna revisión, que otros lectores de PDF podrían mostrar.

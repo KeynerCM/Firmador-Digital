@@ -35,6 +35,7 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 23 | Validar desde el resultado | Firmar un documento y pulsar "Validar firma" en la tarjeta de éxito | Se abre Validar con el documento firmado y su firma válida a largo plazo |
 | 24 | Guías de alineación | Arrastrar el sello cerca del margen izquierdo, del centro y de la esquina inferior derecha; repetir con Alt | Aparece la línea punteada y el sello se alinea; al soltar desaparece; con Alt no se alinea. Firmar y comprobar que el sello queda donde se veía |
 | 25 | Cambios después de firmar | Firmar un PDF de prueba con la tarjeta; abrir el firmado en otro lector, agregarle un comentario o un cuadro de texto y guardarlo; validarlo. Validar también `ataque-anotacion.pdf` de las semillas de `SignatureValidationFuzzTest` | La tarjeta muestra «Atención…» y el detalle indica anotaciones agregadas. El firmado sin tocar se valida sin advertencia |
+| 26 | Documentos grandes | Abrir `expediente-500-paginas.pdf` y `escaneado-94-MiB.pdf` (en la carpeta de la prueba), recorrer las páginas, firmar cada uno con la tarjeta y validarlo; cofirmar uno de los firmados | Se abren sin trabarse; firmar y validar terminan con la firma válida a largo plazo (el escaneado tarda más); el cofirmado muestra «Se agregaron otras firmas» sin advertencia |
 
 ## Registro de resultados
 
