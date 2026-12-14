@@ -13,3 +13,4 @@ Cada decisión técnica relevante se documenta aquí con el formato [MADR](https
 | [0007](0007-interfaz-javafx-mvvm.md) | Interfaz JavaFX con MVVM, vistas en código y servicios inyectados | Aceptada |
 | [0008](0008-validacion-detallada-ampliacion-y-lotes.md) | Validación detallada con informe, ampliación a LTA y firma por lotes | Aceptada |
 | [0009](0009-instaladores-con-jpackage.md) | Instaladores con jlink y jpackage | Aceptada |
+| [0010](0010-firma-de-instaladores-y-terminos.md) | Firma de instaladores con SignPath Foundation y términos en el instalador | Aceptada |

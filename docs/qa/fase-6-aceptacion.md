@@ -36,6 +36,7 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 24 | Guías de alineación | Arrastrar el sello cerca del margen izquierdo, del centro y de la esquina inferior derecha; repetir con Alt | Aparece la línea punteada y el sello se alinea; al soltar desaparece; con Alt no se alinea. Firmar y comprobar que el sello queda donde se veía |
 | 25 | Cambios después de firmar | Firmar un PDF de prueba con la tarjeta; abrir el firmado en otro lector, agregarle un comentario o un cuadro de texto y guardarlo; validarlo. Validar también `ataque-anotacion.pdf` de las semillas de `SignatureValidationFuzzTest` | La tarjeta muestra «Atención…» y el detalle indica anotaciones agregadas. El firmado sin tocar se valida sin advertencia |
 | 26 | Documentos grandes | Abrir `expediente-500-paginas.pdf` y `escaneado-94-MiB.pdf` (en la carpeta de la prueba), recorrer las páginas, firmar cada uno con la tarjeta y validarlo; cofirmar uno de los firmados | Se abren sin trabarse; firmar y validar terminan con la firma válida a largo plazo (el escaneado tarda más); el cofirmado muestra «Se agregaron otras firmas» sin advertencia |
+| 27 | Términos del instalador | Ejecutar el `.exe` de prueba; leer el segundo paso; intentar seguir sin marcar la casilla; aceptarlos e instalar. Abrir la carpeta de instalación | Los diálogos están en español; los términos dicen «TÉRMINOS Y CONDICIONES DE USO DE FIRMADOR DIGITAL» con tildes legibles; «Siguiente» está desactivado hasta marcar «Acepto». La carpeta tiene `LICENSE`, `NOTICE` y `TERMINOS.txt`, y Firmador abre igual que antes |
 
 ## Registro de resultados
 
@@ -52,3 +53,5 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 2026-12-12 | Prueba 27 (PR #30) | 22 | ✅ Aprobado | Documentos firmados recientemente, según el autor ("ya lo probé y funciona"). |
 | 2026-12-12 | Prueba 28 (PR #31) | 23 | ✅ Aprobado | Validar desde la tarjeta de documento firmado, según el autor ("ya lo probé y funciona"). |
 | 2026-12-12 | Prueba 29 (PR #32) | 24 | ✅ Aprobado | Guías de alineación del sello, según el autor ("ya lo probé y funciona"). |
+| 2026-12-13 | Prueba 38 (PR #37) | 25 | ✅ Aprobado | Advertencia por cambios después de firmar, según el autor ("ya lo probé y funciona"). |
+| 2026-12-14 | Prueba 41 (PR #38) | 26 | ✅ Aprobado | Documentos grandes, según el autor ("ya lo probé y funciona"). En la prueba 39 la barra de las miniaturas no se veía; se corrigió en las pruebas 40 y 41 (más ancha y con flechas). |

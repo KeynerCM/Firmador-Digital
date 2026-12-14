@@ -51,7 +51,7 @@ flowchart TB
 
 En [Releases](https://github.com/KeynerCM/Firmador-Digital/releases) está el instalador de cada sistema. No hace falta instalar Java: va incluido.
 
-- **Windows:** `Firmador-X.Y.Z.exe` (o `Firmador-X.Y.Z.msi`, para quien prefiera MSI). Se instala para el usuario actual, sin permisos de administrador, y crea los accesos **Firmador** en el menú Inicio y en el escritorio. Mientras el instalador no esté firmado, SmartScreen muestra una advertencia: elija "Más información" y "Ejecutar de todas formas".
+- **Windows:** `Firmador-X.Y.Z.exe` (o `Firmador-X.Y.Z.msi`, para quien prefiera MSI). Se instala para el usuario actual, sin permisos de administrador, y crea los accesos **Firmador** en el menú Inicio y en el escritorio. Antes de instalar muestra los [términos y condiciones](firmador-app/src/packaging/TERMINOS.txt), en español. Mientras el instalador no esté firmado, SmartScreen muestra una advertencia: elija "Más información" y "Ejecutar de todas formas".
 - **macOS:** `Firmador-X.Y.Z.dmg`.
 - **Linux:** `firmador-digital_X.Y.Z_amd64.deb`.
 
@@ -140,6 +140,10 @@ Cada build ejecuta:
 En GitHub además corren CodeQL, revisión de dependencias en cada PR, una prueba de PKCS#11 contra un token SoftHSM, Dependabot y OpenSSF Scorecard. El modelo de amenazas está en [docs/seguridad.md](docs/seguridad.md).
 
 Para reportar una vulnerabilidad lee [SECURITY.md](SECURITY.md).
+
+### Política de firma de código (Code signing policy)
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) (solicitud en trámite). Los instaladores de Windows se firman solo en los releases, compilados en GitHub Actions y con aprobación manual de cada firma. Roles, privacidad y cómo verificar un instalador: [docs/politica-firma-de-codigo.md](docs/politica-firma-de-codigo.md).
 
 ## Hoja de ruta
 

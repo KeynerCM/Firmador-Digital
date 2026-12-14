@@ -79,7 +79,7 @@ flowchart LR
 | T27 | Archivo de ajustes alterado para escribir fuera de la carpeta o romper el inicio | Manipulación / denegación de servicio | Se leen como máximo 64 KiB; cada valor se valida y, si no sirve, se usa el de fábrica; el sufijo no admite separadores de ruta ni caracteres reservados y la carpeta debe ser una ruta completa | ✅ `DesktopSettingsTest`, `SettingsTest`, `SettingsFileFuzzTest` |
 | T28 | El historial revela qué documentos firmó el usuario a quien tenga acceso a su perfil | Divulgación de información | Solo se anotan nombre, rutas, fecha, firmante y SHA-256, nunca el contenido; el archivo queda en la carpeta de datos del usuario; se puede quitar cada fila, borrar todo y desactivarlo en Ajustes | ✅ `JsonSigningHistoryTest`, `HistoryViewModelTest` |
 | T29 | Historial alterado para inventar firmas, inyectar texto o impedir firmar | Manipulación / denegación de servicio | Se leen como máximo 4 MiB y 1000 registros; los registros con SHA-256 inválido o caracteres de control se omiten; si no se puede anotar, la firma igual se guarda. El historial es informativo: la prueba de una firma es el PDF validado, no la anotación | ✅ `SigningRecordTest`, `JsonSigningHistoryTest`, `SignViewModelTest` |
-| T15 | Instalador alterado después del build | Integridad | Releases solo desde CI, con SHA-256, SBOM y atestaciones de procedencia; firma Authenticode del instalador (ADR 0009) | ✅ `release.yml` (SHA-256, SBOM y atestación, también publicada como `.intoto.jsonl` en cada release); ⏳ firma Authenticode |
+| T15 | Instalador alterado después del build | Integridad | Releases solo desde CI, con SHA-256, SBOM y atestaciones de procedencia. Firma Authenticode del `.exe` y el `.msi` con SignPath Foundation: solo en releases, con aprobación manual de cada solicitud y comprobación de la firma en la CI (ADR 0010, [política de firma de código](politica-firma-de-codigo.md)) | ✅ `release.yml` (SHA-256, SBOM y atestación, también publicada como `.intoto.jsonl` en cada release); ✅ pasos de firma y verificación en `release.yml`; ⏳ aprobación del proyecto en SignPath Foundation |
 
 ## Riesgos aceptados
 
@@ -90,4 +90,4 @@ flowchart LR
 
 ## Próxima revisión
 
-Antes de la versión 1.0, con la firma del instalador (T15). El fuzzing corre cada semana y el corpus de ataques a PDF en cada compilación; cada hallazgo nuevo se agrega aquí.
+Antes de la versión 1.0, cuando SignPath Foundation apruebe el proyecto y se firme el primer release (T15). El fuzzing corre cada semana y el corpus de ataques a PDF en cada compilación; cada hallazgo nuevo se agrega aquí.
