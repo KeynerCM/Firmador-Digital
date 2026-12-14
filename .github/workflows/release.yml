@@ -4,6 +4,9 @@ name: Instaladores
 # - En cada PR que toca la aplicación o el empaquetado: los deja como artefactos para probarlos.
 # - Al crear una etiqueta vX.Y.Z: además publica el release con SHA-256, SBOM y la atestación
 #   de procedencia de GitHub (de qué commit y workflow salió cada archivo).
+# - Firma Authenticode de los instaladores de Windows con SignPath, solo en releases y
+#   ejecuciones manuales, y solo cuando el proyecto está configurado en SignPath (variable
+#   SIGNPATH_ORGANIZATION_ID). Ver docs/politica-firma-de-codigo.md.
 
 on:
   push:
@@ -42,7 +45,14 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # La firma espera la aprobación manual en SignPath (hasta una hora).
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      # SignPath descarga el artefacto sin firmar desde esta ejecución.
+      actions: read
+    env:
+      SIGN_WINDOWS: ${{ matrix.os == 'windows-latest' && vars.SIGNPATH_ORGANIZATION_ID != '' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -110,6 +120,67 @@ jobs:
           Write-Host "Accesos directos: $($names -join ', ')"
           if ($names.Count -eq 0) { throw 'El MSI no crea ningún acceso directo' }
           if ($names | Where-Object { $_ -match 'consola' }) { throw 'El MSI crea accesos directos para firmador-consola' }
+
+      # El instalador muestra los términos y condiciones en español antes de instalar.
+      - name: Check terms in the MSI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem dist -Filter *.msi | Select-Object -First 1
+          $installer = New-Object -ComObject WindowsInstaller.Installer
+          $database = $installer.GetType().InvokeMember('OpenDatabase', 'InvokeMethod', $null, $installer, @($msi.FullName, 0))
+          function Get-Value($query) {
+            $view = $database.GetType().InvokeMember('OpenView', 'InvokeMethod', $null, $database, @($query))
+            $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null)
+            $record = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)
+            if ($null -eq $record) { return $null }
+            return $record.GetType().InvokeMember('StringData', 'GetProperty', $null, $record, 1)
+          }
+          $language = Get-Value "SELECT ``Value`` FROM ``Property`` WHERE ``Property``='ProductLanguage'"
+          $terms = Get-Value "SELECT ``Text`` FROM ``Control`` WHERE ``Dialog_``='LicenseAgreementDlg' AND ``Control``='LicenseText'"
+          $accept = Get-Value "SELECT ``Text`` FROM ``Control`` WHERE ``Dialog_``='LicenseAgreementDlg' AND ``Control``='LicenseAcceptedCheckBox'"
+          Write-Host "Idioma: $language; casilla: $accept"
+          if ($language -ne '3082') { throw "El MSI no está en español (ProductLanguage=$language)" }
+          if ($null -eq $terms -or $terms -notmatch 'RMINOS Y CONDICIONES') { throw 'El MSI no muestra los términos y condiciones' }
+
+      # Firma con SignPath: se sube el EXE y el MSI sin firmar, SignPath los firma cuando alguien
+      # del proyecto aprueba la solicitud y se reemplazan por los firmados.
+      - name: Upload unsigned installers
+        id: unsigned
+        if: env.SIGN_WINDOWS == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # Otro prefijo: el release descarga "instalador-*" y no debe mezclar los sin firmar.
+          name: sin-firmar-Windows-${{ github.run_attempt }}
+          path: |
+            dist/*.exe
+            dist/*.msi
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign installers
+        if: env.SIGN_WINDOWS == 'true'
+        uses: signpath/github-action-submit-signing-request@a2c5b60d9c75f073142b653c354b632eedce097b # v3.2
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+
+      - name: Check signatures
+        if: env.SIGN_WINDOWS == 'true'
+        shell: pwsh
+        run: |
+          Copy-Item signed/* dist/ -Force
+          foreach ($file in Get-ChildItem dist -Include *.exe, *.msi -Recurse) {
+            $signature = Get-AuthenticodeSignature $file.FullName
+            Write-Host "$($file.Name): $($signature.Status) - $($signature.SignerCertificate.Subject)"
+            if ($signature.Status -ne 'Valid') { throw "$($file.Name) no quedó firmado" }
+          }
 
       - name: Checksums
         working-directory: dist
@@ -189,6 +260,7 @@ jobs:
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
         run: |
           version="${GITHUB_REF_NAME#v}"
           # Notas: la sección de esta versión en el CHANGELOG.
@@ -208,6 +280,15 @@ jobs:
             echo "gh attestation verify <archivo> --repo ${GITHUB_REPOSITORY}"
             echo "gh attestation verify <archivo> --repo ${GITHUB_REPOSITORY} --bundle firmador-${GITHUB_REF_NAME}.intoto.jsonl"
             echo '```'
+            echo
+            if [ "$SIGNED" = "true" ]; then
+              echo "Los instaladores de Windows tienen firma Authenticode. Firma de código gratuita de"
+              echo "[SignPath.io](https://about.signpath.io), certificado de [SignPath Foundation](https://signpath.org)."
+            else
+              echo "Los instaladores de Windows todavía no tienen firma Authenticode: Windows SmartScreen"
+              echo "puede advertir la primera vez. Verifíquelos con el SHA-256 o la atestación."
+            fi
+            echo "Política de firma de código: docs/politica-firma-de-codigo.md."
           } >> notes.md
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
