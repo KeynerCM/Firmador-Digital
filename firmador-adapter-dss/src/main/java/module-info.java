@@ -9,6 +9,8 @@ module io.github.keynercm.firmador.adapter.dss {
   requires jpms_dss_jaxb_common;
   requires transitive jpms_dss_model;
   requires jpms_dss_pades;
+  // Lector de PDF de DSS: cuenta páginas para decidir la comparación visual completa.
+  requires jpms_dss_pades_pdfbox;
   requires jpms_dss_service;
   requires jpms_dss_simple_report;
   requires transitive jpms_dss_spi;
