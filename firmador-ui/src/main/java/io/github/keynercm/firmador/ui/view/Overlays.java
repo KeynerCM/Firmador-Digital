@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.Status;
 import java.nio.file.Path;
@@ -58,21 +60,21 @@ final class Overlays {
     mark.getStyleClass().add("success-circle");
     mark.setMinSize(84, 84);
     mark.setMaxSize(84, 84);
-    Label title = new Label("¡Documento firmado!");
+    Label title = new Label(tr("¡Documento firmado!"));
     title.getStyleClass().add("success-title");
     Label file = new Label();
     file.getStyleClass().add("success-file");
     file.textProperty()
         .bind(
             model.lastSignedProperty().map(path -> String.valueOf(path.getFileName())).orElse(""));
-    Label detail = new Label("Firma PAdES-BASELINE-LTA con sello de tiempo, verificada.");
+    Label detail = new Label(tr("Firma PAdES-BASELINE-LTA con sello de tiempo, verificada."));
     detail.getStyleClass().add("muted");
 
-    Button open = action("Abrir documento", Icons.DOCUMENT, "primary");
+    Button open = action(tr("Abrir documento"), Icons.DOCUMENT, "primary");
     open.setOnAction(event -> openPath(model.lastSignedProperty().get(), false, openUri));
-    Button folder = action("Mostrar carpeta", Icons.FOLDER, "secondary");
+    Button folder = action(tr("Mostrar carpeta"), Icons.FOLDER, "secondary");
     folder.setOnAction(event -> openPath(model.lastSignedProperty().get(), true, openUri));
-    Button check = action("Validar firma", Icons.SHIELD, "secondary");
+    Button check = action(tr("Validar firma"), Icons.SHIELD, "secondary");
     check.setOnAction(event -> {
       Path signed = model.lastSignedProperty().get();
       if (signed != null) {
@@ -80,7 +82,7 @@ final class Overlays {
         validate.accept(signed);
       }
     });
-    Button another = action("Firmar otro", Icons.UPLOAD, "secondary");
+    Button another = action(tr("Firmar otro"), Icons.UPLOAD, "secondary");
     another.setOnAction(event -> {
       shown.set(false);
       model.closeDocument();
@@ -88,7 +90,7 @@ final class Overlays {
     Button close = new Button();
     close.setGraphic(Icons.icon(Icons.CLOSE, 16, "icon-muted"));
     close.getStyleClass().add("icon-button");
-    close.setAccessibleText("Cerrar");
+    close.setAccessibleText(tr("Cerrar"));
     close.setOnAction(event -> shown.set(false));
     HBox closeRow = new HBox(close);
     closeRow.setAlignment(Pos.TOP_RIGHT);

@@ -1,5 +1,9 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+import static io.github.keynercm.firmador.ui.i18n.Texts.translatable;
+import static io.github.keynercm.firmador.ui.i18n.Texts.translate;
+
 import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.SettingsStore;
 import io.github.keynercm.firmador.ui.UiExecutor;
@@ -30,7 +34,7 @@ import javafx.beans.property.StringProperty;
 public final class SettingsViewModel {
 
   /** Nombre de ejemplo para mostrar cómo quedará el firmado. */
-  static final String EXAMPLE_NAME = "contrato";
+  static final String EXAMPLE_NAME = translatable("contrato");
 
   private final SettingsStore store;
   private final UiExecutor executor;
@@ -43,6 +47,7 @@ public final class SettingsViewModel {
   private final StringProperty customTimestampAuthority = new SimpleStringProperty("");
   private final ObjectProperty<Settings.Theme> theme = new SimpleObjectProperty<>();
   private final BooleanProperty keepHistory = new SimpleBooleanProperty(true);
+  private final ObjectProperty<Settings.LanguageChoice> language = new SimpleObjectProperty<>();
   private final ObjectProperty<Status> status = new SimpleObjectProperty<>();
   private final BooleanProperty working = new SimpleBooleanProperty();
 
@@ -65,13 +70,13 @@ public final class SettingsViewModel {
     this.executor = Objects.requireNonNull(executor, "executor");
     this.saved = new ReadOnlyObjectWrapper<>(store.current());
     show(saved.get());
-    status.set(Status.info("Los cambios se aplican desde la próxima firma, sin reiniciar."));
+    status.set(Status.info(tr("Los cambios se aplican desde la próxima firma, sin reiniciar.")));
 
     folderProblem =
         Bindings.createStringBinding(
             () ->
                 !besideOriginal.get() && outputFolder.get() == null
-                    ? "Elija la carpeta donde guardar los firmados."
+                    ? tr("Elija la carpeta donde guardar los firmados.")
                     : "",
             besideOriginal,
             outputFolder);
@@ -88,9 +93,9 @@ public final class SettingsViewModel {
     example =
         Bindings.createStringBinding(
             () ->
-                EXAMPLE_NAME
+                translate(EXAMPLE_NAME)
                     + ".pdf  →  "
-                    + EXAMPLE_NAME
+                    + translate(EXAMPLE_NAME)
                     + (suffixProblem.get().isEmpty() ? suffix.get() : "…")
                     + ".pdf",
             suffix,
@@ -107,6 +112,7 @@ public final class SettingsViewModel {
             customTimestampAuthority,
             theme,
             keepHistory,
+            language,
             valid);
     canSave = valid.and(dirty).and(working.not());
   }
@@ -119,7 +125,7 @@ public final class SettingsViewModel {
     }
     Settings next = draft.get();
     working.set(true);
-    status.set(Status.working("Guardando los ajustes…"));
+    status.set(Status.working(tr("Guardando los ajustes…")));
     executor.run(
         () -> {
           store.save(next);
@@ -129,25 +135,25 @@ public final class SettingsViewModel {
           working.set(false);
           saved.set(applied);
           show(applied);
-          status.set(Status.success("Ajustes guardados. Se aplican desde la próxima firma."));
+          status.set(Status.success(tr("Ajustes guardados. Se aplican desde la próxima firma.")));
         },
         error -> {
           working.set(false);
           status.set(
-              Status.error("No se pudieron guardar los ajustes: " + Status.messageOf(error)));
+              Status.error(tr("No se pudieron guardar los ajustes: %s", Status.messageOf(error))));
         });
   }
 
   /** Descarta el borrador y vuelve a mostrar los ajustes guardados. */
   public void discard() {
     show(saved.get());
-    status.set(Status.info("Se descartaron los cambios."));
+    status.set(Status.info(tr("Se descartaron los cambios.")));
   }
 
   /** Llena el borrador con los valores de fábrica; quedan sin guardar hasta {@link #save()}. */
   public void restoreDefaults() {
     show(Settings.defaults());
-    status.set(Status.info("Valores de fábrica listos. Guarde para aplicarlos."));
+    status.set(Status.info(tr("Valores de fábrica listos. Guarde para aplicarlos.")));
   }
 
   /** {@return los ajustes del borrador, o vacío si alguno no es válido} */
@@ -172,7 +178,8 @@ public final class SettingsViewModel {
             suffix.get(),
             timestampAuthority,
             Objects.requireNonNullElse(theme.get(), Settings.Theme.SYSTEM),
-            keepHistory.get()));
+            keepHistory.get(),
+            Objects.requireNonNullElse(language.get(), Settings.LanguageChoice.SYSTEM)));
   }
 
   private void show(Settings settings) {
@@ -184,6 +191,7 @@ public final class SettingsViewModel {
         settings.usesSinpeTimestamps() ? "" : settings.timestampAuthority().toString());
     theme.set(settings.theme());
     keepHistory.set(settings.keepHistory());
+    language.set(settings.language());
   }
 
   /** {@return ajustes guardados y vigentes} */
@@ -219,6 +227,11 @@ public final class SettingsViewModel {
   /** {@return tema de colores} */
   public ObjectProperty<Settings.Theme> themeProperty() {
     return theme;
+  }
+
+  /** {@return idioma de la interfaz} */
+  public ObjectProperty<Settings.LanguageChoice> languageProperty() {
+    return language;
   }
 
   /** {@return si se anota cada firma en el historial} */

@@ -1,5 +1,9 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+import static io.github.keynercm.firmador.ui.i18n.Texts.translatable;
+import static io.github.keynercm.firmador.ui.i18n.Texts.translate;
+
 import io.github.keynercm.firmador.application.BatchDocuments;
 import io.github.keynercm.firmador.application.BatchItemResult;
 import io.github.keynercm.firmador.application.BatchSettings;
@@ -45,13 +49,13 @@ public final class BatchViewModel {
   /** Estado de un documento del lote. */
   public enum EntryState {
     /** Todavía no se firma. */
-    PENDING("En espera"),
+    PENDING(translatable("En espera")),
     /** Se está firmando. */
-    SIGNING("Firmando…"),
+    SIGNING(translatable("Firmando…")),
     /** Firmado y verificado. */
-    SIGNED("Firmado"),
+    SIGNED(translatable("Firmado")),
     /** No se pudo firmar. */
-    FAILED("No se firmó");
+    FAILED(translatable("No se firmó"));
 
     private final String description;
 
@@ -61,7 +65,7 @@ public final class BatchViewModel {
 
     /** {@return descripción para el usuario} */
     public String description() {
-      return description;
+      return translate(description);
     }
   }
 
@@ -113,7 +117,8 @@ public final class BatchViewModel {
   private final IntegerProperty done = new SimpleIntegerProperty(0);
   private final ObjectProperty<Status> status =
       new SimpleObjectProperty<>(
-          new Status(Status.Kind.IDLE, "Agregue los PDF que quiere firmar con el mismo sello."));
+          new Status(
+              Status.Kind.IDLE, tr("Agregue los PDF que quiere firmar con el mismo sello.")));
   private final ObjectProperty<Path> outputFolder = new SimpleObjectProperty<>();
   private final ObjectProperty<Path> destination = new SimpleObjectProperty<>();
   private final AtomicBoolean cancelRequested = new AtomicBoolean(false);
@@ -157,14 +162,12 @@ public final class BatchViewModel {
     done.set(0);
     status.set(
         ignored == 0
-            ? Status.info(entries.size() + " documentos en el lote.")
+            ? Status.info(tr("%d documentos en el lote.", entries.size()))
             : Status.info(
-                entries.size()
-                    + " documentos en el lote. Se omitieron "
-                    + ignored
-                    + " archivos que no son PDF, ya estaban o pasaban del máximo de "
-                    + SignBatchUseCase.MAX_DOCUMENTS
-                    + "."));
+                tr(
+                    "%d documentos en el lote. Se omitieron %d archivos que no son PDF, ya estaban o"
+                        + " pasaban del máximo de %d.",
+                    entries.size(), ignored, SignBatchUseCase.MAX_DOCUMENTS)));
   }
 
   /**
@@ -184,7 +187,7 @@ public final class BatchViewModel {
       entries.clear();
       done.set(0);
       outputFolder.set(null);
-      status.set(new Status(Status.Kind.IDLE, "Agregue los PDF que quiere firmar."));
+      status.set(new Status(Status.Kind.IDLE, tr("Agregue los PDF que quiere firmar.")));
     }
   }
 
@@ -207,7 +210,7 @@ public final class BatchViewModel {
     done.set(0);
     busy.set(true);
     status.set(
-        Status.working("Firmando " + items.size() + " documentos… revise la ventana del PIN."));
+        Status.working(tr("Firmando %d documentos… revise la ventana del PIN.", items.size())));
     executor.run(
         () -> {
           try (SignatureToken token = services.tokens().open()) {
@@ -245,7 +248,7 @@ public final class BatchViewModel {
   public void cancel() {
     if (busy.get()) {
       cancelRequested.set(true);
-      status.set(Status.working("Cancelando: se detiene al terminar el documento en curso…"));
+      status.set(Status.working(tr("Cancelando: se detiene al terminar el documento en curso…")));
     }
   }
 
@@ -268,14 +271,23 @@ public final class BatchViewModel {
     long signed = results.stream().filter(BatchItemResult::isSigned).count();
     items.stream()
         .skip(results.size())
-        .forEach(entry -> entry.update(EntryState.PENDING, "No se firmó: el lote se canceló."));
-    String summary = signed + " de " + items.size() + " documentos firmados";
+        .forEach(entry -> entry.update(EntryState.PENDING, tr("No se firmó: el lote se canceló.")));
     if (signed == items.size()) {
-      status.set(Status.success(summary + " (PAdES-BASELINE-LTA verificado)."));
+      status.set(
+          Status.success(
+              tr(
+                  "%d de %d documentos firmados (PAdES-BASELINE-LTA verificado).",
+                  signed, items.size())));
     } else if (results.size() < items.size() && cancelRequested.get()) {
-      status.set(Status.info(summary + ". El lote se canceló."));
+      status.set(
+          Status.info(
+              tr("%d de %d documentos firmados. El lote se canceló.", signed, items.size())));
     } else {
-      status.set(Status.error(summary + ". Revise los que no se firmaron."));
+      status.set(
+          Status.error(
+              tr(
+                  "%d de %d documentos firmados. Revise los que no se firmaron.",
+                  signed, items.size())));
     }
   }
 
@@ -289,7 +301,7 @@ public final class BatchViewModel {
         .findFirst()
         .orElseThrow(() ->
             new SigningException(
-                "El certificado elegido ya no está disponible. Vuelva a leer la tarjeta."));
+                tr("El certificado elegido ya no está disponible. Vuelva a leer la tarjeta.")));
   }
 
   private static Optional<String> optional(String text) {

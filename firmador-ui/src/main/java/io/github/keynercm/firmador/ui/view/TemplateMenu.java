@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.StampTemplate;
 import javafx.beans.property.ObjectProperty;
 import javafx.collections.ListChangeListener;
@@ -44,8 +46,15 @@ final class TemplateMenu extends MenuButton {
     this.editTemplates = editTemplates;
     getStyleClass().add("template-menu");
     setGraphic(Icons.icon(Icons.STAMP, 16, "icon-primary"));
-    textProperty().bind(current.map(template -> "Plantilla: " + template.name()));
-    setAccessibleText("Elegir la plantilla del sello");
+    // La predeterminada se nombra en el idioma de la interfaz; su archivo la llama
+    // «Predeterminado».
+    textProperty()
+        .bind(
+            current.map(template ->
+                tr(
+                    "Plantilla: %s",
+                    template.equals(defaultTemplate) ? tr("Predeterminada") : template.name())));
+    setAccessibleText(tr("Elegir la plantilla del sello"));
     setMaxWidth(Double.MAX_VALUE);
     setOnShowing(event -> rebuild());
     rebuild();
@@ -67,9 +76,9 @@ final class TemplateMenu extends MenuButton {
 
   private void rebuild() {
     ToggleGroup group = new ToggleGroup();
-    getItems().setAll(option(defaultTemplate, "Predeterminada", group));
+    getItems().setAll(option(defaultTemplate, tr("Predeterminada"), group));
     if (saved.isEmpty()) {
-      MenuItem none = new MenuItem("Todavía no tiene plantillas guardadas");
+      MenuItem none = new MenuItem(tr("Todavía no tiene plantillas guardadas"));
       none.setDisable(true);
       getItems().addAll(new SeparatorMenuItem(), none);
     } else {
@@ -78,9 +87,9 @@ final class TemplateMenu extends MenuButton {
         getItems().add(option(template, template.name(), group));
       }
     }
-    MenuItem file = new MenuItem("Desde un archivo…");
+    MenuItem file = new MenuItem(tr("Desde un archivo…"));
     file.setOnAction(event -> fromFile.run());
-    MenuItem edit = new MenuItem("Crear o editar plantillas…");
+    MenuItem edit = new MenuItem(tr("Crear o editar plantillas…"));
     edit.setOnAction(event -> editTemplates.run());
     getItems().addAll(new SeparatorMenuItem(), file, edit);
   }

@@ -1,5 +1,9 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+import static io.github.keynercm.firmador.ui.i18n.Texts.translatable;
+import static io.github.keynercm.firmador.ui.i18n.Texts.translate;
+
 import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.domain.StampBox;
 import io.github.keynercm.firmador.domain.StampElement;
@@ -45,11 +49,11 @@ public final class TemplateEditorViewModel {
   /** Tipo de elemento de la plantilla. */
   public enum Kind {
     /** Texto con variables. */
-    TEXT("Texto"),
+    TEXT(translatable("Texto")),
     /** Imagen PNG o JPEG. */
-    IMAGE("Imagen"),
+    IMAGE(translatable("Imagen")),
     /** Línea o rectángulo de color. */
-    RULE("Línea");
+    RULE(translatable("Línea"));
 
     private final String description;
 
@@ -59,7 +63,7 @@ public final class TemplateEditorViewModel {
 
     /** {@return nombre para el usuario} */
     public String description() {
-      return description;
+      return translate(description);
     }
   }
 
@@ -137,9 +141,9 @@ public final class TemplateEditorViewModel {
     /** {@return descripción corta para la lista de elementos} */
     public String label() {
       return switch (kind) {
-        case TEXT -> "Texto: " + text.get();
-        case IMAGE -> "Imagen";
-        case RULE -> "Línea " + color.get();
+        case TEXT -> tr("Texto: %s", text.get());
+        case IMAGE -> tr("Imagen");
+        case RULE -> tr("Línea %s", color.get());
       };
     }
 
@@ -207,7 +211,7 @@ public final class TemplateEditorViewModel {
   private final BooleanProperty busy = new SimpleBooleanProperty(false);
   private final ObjectProperty<Status> status =
       new SimpleObjectProperty<>(
-          new Status(Status.Kind.IDLE, "Cree una plantilla o elija una para editarla."));
+          new Status(Status.Kind.IDLE, tr("Cree una plantilla o elija una para editarla.")));
   private final BooleanBinding canSave;
 
   /**
@@ -227,7 +231,7 @@ public final class TemplateEditorViewModel {
             elements);
     edit(services.templates().defaultTemplate());
     editingSavedName.set(null);
-    name.set("Mi sello");
+    name.set(tr("Mi sello"));
     dirty.set(false);
   }
 
@@ -243,8 +247,8 @@ public final class TemplateEditorViewModel {
   public void newTemplate() {
     edit(services.templates().defaultTemplate());
     editingSavedName.set(null);
-    name.set("Nueva plantilla");
-    status.set(Status.info("Plantilla nueva. Cambie los elementos y guárdela."));
+    name.set(tr("Nueva plantilla"));
+    status.set(Status.info(tr("Plantilla nueva. Cambie los elementos y guárdela.")));
   }
 
   /**
@@ -270,9 +274,9 @@ public final class TemplateEditorViewModel {
   public void duplicate(StampTemplate template) {
     edit(template);
     editingSavedName.set(null);
-    name.set(uniqueName(template.name() + " (copia)"));
+    name.set(uniqueName(tr("%s (copia)", template.name())));
     dirty.set(true);
-    status.set(Status.info("Copia lista para editar. Guárdela para conservarla."));
+    status.set(Status.info(tr("Copia lista para editar. Guárdela para conservarla.")));
   }
 
   /**
@@ -291,7 +295,7 @@ public final class TemplateEditorViewModel {
           if (template.name().equals(editingSavedName.get())) {
             editingSavedName.set(null);
           }
-          status.set(Status.success("Plantilla borrada: " + template.name()));
+          status.set(Status.success(tr("Plantilla borrada: %s", template.name())));
         });
   }
 
@@ -406,7 +410,7 @@ public final class TemplateEditorViewModel {
     try {
       template = toTemplate();
     } catch (IllegalArgumentException e) {
-      status.set(Status.error("No se puede guardar: " + e.getMessage()));
+      status.set(Status.error(tr("No se puede guardar: %s", e.getMessage())));
       return;
     }
     String previous = editingSavedName.get();
@@ -422,7 +426,7 @@ public final class TemplateEditorViewModel {
           saved.setAll(list);
           editingSavedName.set(template.name());
           dirty.set(false);
-          status.set(Status.success("Plantilla guardada: " + template.name()));
+          status.set(Status.success(tr("Plantilla guardada: %s", template.name())));
         });
   }
 
@@ -436,7 +440,7 @@ public final class TemplateEditorViewModel {
     try {
       template = toTemplate();
     } catch (IllegalArgumentException e) {
-      status.set(Status.error("No se puede exportar: " + e.getMessage()));
+      status.set(Status.error(tr("No se puede exportar: %s", e.getMessage())));
       return;
     }
     run(
@@ -444,7 +448,7 @@ public final class TemplateEditorViewModel {
           services.templates().export(template, target);
           return target;
         },
-        path -> status.set(Status.success("Plantilla exportada: " + path.getFileName())));
+        path -> status.set(Status.success(tr("Plantilla exportada: %s", path.getFileName()))));
   }
 
   /**
@@ -462,7 +466,7 @@ public final class TemplateEditorViewModel {
         imported -> {
           saved.setAll(imported.saved());
           edit(imported.template());
-          status.set(Status.success("Plantilla importada: " + imported.template().name()));
+          status.set(Status.success(tr("Plantilla importada: %s", imported.template().name())));
         });
   }
 
@@ -478,15 +482,15 @@ public final class TemplateEditorViewModel {
           new VisibleStamp(
               template,
               new StampPlacement(1, 0, 0, template.width()),
-              Optional.of("Cargo de ejemplo"));
+              Optional.of(tr("Cargo de ejemplo")));
       StampValues values =
           new StampValues(
-              "Nombre del firmante",
+              tr("Nombre del firmante"),
               Optional.of("0-0000-0000"),
               ZonedDateTime.now(services.clock()),
-              Optional.of("Cargo de ejemplo"),
-              Optional.of("Motivo de ejemplo"),
-              Optional.of("San José"));
+              Optional.of(tr("Cargo de ejemplo")),
+              Optional.of(tr("Motivo de ejemplo")),
+              Optional.of(tr("San José")));
       return Optional.of(services.stampRenderer().render(stamp, values));
     } catch (RuntimeException e) {
       return Optional.empty();
@@ -518,7 +522,7 @@ public final class TemplateEditorViewModel {
     element.x.set(Math.max(0, (width.get() - element.width.get()) / 2));
     element.y.set(Math.max(0, (height.get() - element.height.get()) / 2));
     if (elements.size() >= StampTemplate.MAX_ELEMENTS) {
-      status.set(Status.error("La plantilla admite hasta 20 elementos."));
+      status.set(Status.error(tr("La plantilla admite hasta 20 elementos.")));
       return;
     }
     elements.add(element);

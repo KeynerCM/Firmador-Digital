@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.application.ExtendToLongTermUseCase;
 import io.github.keynercm.firmador.domain.DocumentValidation;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -36,7 +38,7 @@ public final class ValidationViewModel {
   private final BooleanProperty busy = new SimpleBooleanProperty(false);
   private final ObjectProperty<Status> status =
       new SimpleObjectProperty<>(
-          new Status(Status.Kind.IDLE, "Abra un PDF firmado para validarlo."));
+          new Status(Status.Kind.IDLE, tr("Abra un PDF firmado para validarlo.")));
   private final BooleanBinding canExtend;
 
   /**
@@ -68,7 +70,7 @@ public final class ValidationViewModel {
     signatures.clear();
     validation.set(null);
     lastSaved.set(null);
-    status.set(Status.working("Validando " + path.getFileName() + "…"));
+    status.set(Status.working(tr("Validando %s…", path.getFileName())));
     executor.run(
         () -> services.validateDocument().validateInDetail(services.files().read(path)),
         result -> show(path, result, summary(result)),
@@ -107,12 +109,13 @@ public final class ValidationViewModel {
     if (SignViewModel.sameFile(chosenTarget, source)) {
       status.set(
           Status.error(
-              "Elija un nombre distinto del documento original: el original no se reemplaza."));
+              tr("Elija un nombre distinto del documento original: el original no se reemplaza.")));
       return;
     }
     busy.set(true);
     status.set(
-        Status.working("Ampliando las firmas: obteniendo sellos de tiempo y datos de validación…"));
+        Status.working(
+            tr("Ampliando las firmas: obteniendo sellos de tiempo y datos de validación…")));
     executor.run(
         () -> {
           PdfDocument extended = services.extendToLongTerm().extend(services.files().read(source));
@@ -135,8 +138,9 @@ public final class ValidationViewModel {
               extended.path(),
               extended.validation(),
               Status.success(
-                  "Firmas ampliadas a largo plazo (PAdES-BASELINE-LTA verificado): "
-                      + extended.path().getFileName()));
+                  tr(
+                      "Firmas ampliadas a largo plazo (PAdES-BASELINE-LTA verificado): %s",
+                      extended.path().getFileName())));
           lastSaved.set(extended.path());
         },
         this::fail);
@@ -155,7 +159,7 @@ public final class ValidationViewModel {
     }
     ValidationReportExporter exporter = exporter(format);
     busy.set(true);
-    status.set(Status.working("Generando el informe…"));
+    status.set(Status.working(tr("Generando el informe…")));
     executor.run(
         () -> {
           services.files().writeReport(target, exporter.export(current));
@@ -164,7 +168,7 @@ public final class ValidationViewModel {
         saved -> {
           busy.set(false);
           lastSaved.set(saved);
-          status.set(Status.success("Informe guardado: " + saved.getFileName()));
+          status.set(Status.success(tr("Informe guardado: %s", saved.getFileName())));
         },
         this::fail);
   }
@@ -194,7 +198,7 @@ public final class ValidationViewModel {
     return services.reportExporters().stream()
         .filter(exporter -> exporter.format() == format)
         .findFirst()
-        .orElseThrow(() -> new IllegalArgumentException("Formato no disponible: " + format));
+        .orElseThrow(() -> new IllegalArgumentException(tr("Formato no disponible: %s", format)));
   }
 
   private void show(Path path, DocumentValidation result, Status message) {
@@ -209,12 +213,12 @@ public final class ValidationViewModel {
     List<SignatureCheck> checks = result.report().signatures();
     long valid = checks.stream().filter(SignatureCheck::isValidLongTerm).count();
     if (checks.isEmpty()) {
-      return Status.info("El documento no tiene firmas.");
+      return Status.info(tr("El documento no tiene firmas."));
     }
     if (valid == checks.size()) {
-      return Status.success("Todas las firmas son válidas a largo plazo (" + valid + ").");
+      return Status.success(tr("Todas las firmas son válidas a largo plazo (%d).", valid));
     }
-    return Status.error(valid + " de " + checks.size() + " firmas son válidas a largo plazo.");
+    return Status.error(tr("%d de %d firmas son válidas a largo plazo.", valid, checks.size()));
   }
 
   private void fail(Throwable error) {

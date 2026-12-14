@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.ActiveContent;
 import io.github.keynercm.firmador.domain.PageSize;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -160,7 +162,7 @@ public final class SignViewModel {
    * @param path archivo PDF
    */
   public void openDocument(Path path) {
-    startWork("Abriendo el documento…");
+    startWork(tr("Abriendo el documento…"));
     executor.run(
         () -> {
           PdfDocument loaded = services.files().read(path);
@@ -179,14 +181,14 @@ public final class SignViewModel {
           stampPage.set(opened.pages().size());
           placeStampAtDefault();
           finish(
-              Status.info(opened.document().name() + " · " + opened.pages().size() + " páginas"));
+              Status.info(tr("%s · %d páginas", opened.document().name(), opened.pages().size())));
         },
         this::fail);
   }
 
   /** Lee los certificados de firma vigentes de la tarjeta. */
   public void readCard() {
-    startWork("Leyendo la tarjeta…");
+    startWork(tr("Leyendo la tarjeta…"));
     executor.run(
         () -> {
           try (SignatureToken token = services.tokens().open()) {
@@ -203,8 +205,8 @@ public final class SignViewModel {
                   .orElse(found.isEmpty() ? null : found.getFirst()));
           finish(
               found.isEmpty()
-                  ? Status.error("No se encontraron certificados de firma vigentes.")
-                  : Status.info("Certificado de firma listo."));
+                  ? Status.error(tr("No se encontraron certificados de firma vigentes."))
+                  : Status.info(tr("Certificado de firma listo.")));
         },
         this::fail);
   }
@@ -237,7 +239,7 @@ public final class SignViewModel {
     if (chosenTarget != null && sameFile(chosenTarget, documentPath.get())) {
       status.set(
           Status.error(
-              "Elija un nombre distinto del documento original: el original no se reemplaza."));
+              tr("Elija un nombre distinto del documento original: el original no se reemplaza.")));
       return;
     }
     Path source = documentPath.get();
@@ -249,7 +251,7 @@ public final class SignViewModel {
             optional(reason.get()),
             optional(location.get()),
             visibleStamp.get() ? Optional.of(currentStamp()) : Optional.empty());
-    startWork("Firmando… revise la ventana del PIN y espere el sello de tiempo.");
+    startWork(tr("Firmando… revise la ventana del PIN y espere el sello de tiempo."));
     executor.run(
         () -> {
           PdfDocument signed;
@@ -271,9 +273,14 @@ public final class SignViewModel {
           lastSigned.set(saved.target());
           finish(
               Status.success(
-                  "Documento firmado (PAdES-BASELINE-LTA verificado): "
-                      + saved.target().getFileName()
-                      + (saved.noted() ? "" : ". No se pudo anotar en el historial.")));
+                  saved.noted()
+                      ? tr(
+                          "Documento firmado (PAdES-BASELINE-LTA verificado): %s",
+                          saved.target().getFileName())
+                      : tr(
+                          "Documento firmado (PAdES-BASELINE-LTA verificado): %s. No se pudo"
+                              + " anotar en el historial.",
+                          saved.target().getFileName())));
         },
         this::fail);
   }
@@ -417,7 +424,7 @@ public final class SignViewModel {
     SigningKey key = selectedKey.get();
     StampValues values =
         new StampValues(
-            key == null ? "Nombre del firmante" : StampValues.displayName(key.subjectName()),
+            key == null ? tr("Nombre del firmante") : StampValues.displayName(key.subjectName()),
             key == null ? Optional.of("0-0000-0000") : key.holderId().map(StampValues::displayId),
             ZonedDateTime.now(services.clock()),
             optional(position.get()),
@@ -474,7 +481,7 @@ public final class SignViewModel {
         .findFirst()
         .orElseThrow(() ->
             new SigningException(
-                "El certificado elegido ya no está disponible. Vuelva a leer la tarjeta."));
+                tr("El certificado elegido ya no está disponible. Vuelva a leer la tarjeta.")));
   }
 
   private static SignatureRequest withKey(SignatureRequest request, SigningKey key) {
@@ -614,7 +621,7 @@ public final class SignViewModel {
     return Bindings.createStringBinding(
         () ->
             selectedKey.get() == null
-                ? "Sin tarjeta leída"
+                ? tr("Sin tarjeta leída")
                 : StampValues.displayName(selectedKey.get().subjectName()),
         selectedKey);
   }

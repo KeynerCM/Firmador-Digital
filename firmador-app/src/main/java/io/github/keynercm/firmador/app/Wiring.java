@@ -20,6 +20,8 @@ import io.github.keynercm.firmador.domain.PdfContentInspector;
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.ValidationReportExporter;
+import io.github.keynercm.firmador.domain.i18n.Language;
+import io.github.keynercm.firmador.domain.i18n.Translator;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.io.Console;
 import java.nio.file.Path;
@@ -41,6 +43,9 @@ record Wiring(
     PdfContentInspector contentInspector,
     DssTrustServices trustServices,
     Clock clock) {
+
+  /** Configuración regional del sistema, antes de que la cambie el idioma elegido. */
+  private static final Locale SYSTEM_LOCALE = Locale.getDefault();
 
   /** Copia la lista de exportadores. */
   Wiring {
@@ -87,13 +92,21 @@ record Wiring(
    * Servicios para la interfaz gráfica. En Windows usa el almacén de certificados, donde el
    * middleware de la tarjeta pide el PIN en su propia ventana.
    *
-   * <p>Lee los ajustes del usuario y aplica la TSA elegida; la línea de comandos no los usa.
+   * <p>Lee los ajustes del usuario y aplica la TSA y el idioma elegidos; la línea de comandos no
+   * los usa.
    */
   UiServices desktop() {
     SettingsFile settings =
         new SettingsFile(
             DesktopAdapters.dataFolder().resolve("ajustes.properties"),
-            applied -> trustServices.useTimestampAuthority(applied.timestampAuthority()));
+            applied -> {
+              trustServices.useTimestampAuthority(applied.timestampAuthority());
+              Language language = applied.language().resolve(SYSTEM_LOCALE);
+              Translator.setLanguage(language);
+              // Los textos propios de JavaFX (por ejemplo, los nombres de colores) siguen la
+              // configuración regional; JavaFX los lee una vez, así que cambian al reabrir.
+              Locale.setDefault(language.locale());
+            });
     return new UiServices(
         signDocument,
         listSigningKeys,

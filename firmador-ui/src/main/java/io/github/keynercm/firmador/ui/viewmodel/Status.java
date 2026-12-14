@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import java.util.Objects;
 
 /**
@@ -31,7 +33,7 @@ public record Status(Kind kind, String message) {
   }
 
   static Status idle() {
-    return new Status(Kind.IDLE, "Abra un documento PDF para firmarlo.");
+    return new Status(Kind.IDLE, tr("Abra un documento PDF para firmarlo."));
   }
 
   static Status info(String message) {
@@ -53,6 +55,6 @@ public record Status(Kind kind, String message) {
   /** Mensaje para el usuario: el de la excepción, sin trazas ni nombres de clase. */
   static String messageOf(Throwable error) {
     String message = error.getMessage();
-    return message == null || message.isBlank() ? "Ocurrió un error inesperado." : message;
+    return message == null || message.isBlank() ? tr("Ocurrió un error inesperado.") : message;
   }
 }

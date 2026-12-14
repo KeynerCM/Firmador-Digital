@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
@@ -50,7 +52,7 @@ final class DropZone extends StackPane {
     subtitleLabel.setWrapText(true);
     Button open =
         new Button(
-            multiple ? "_Elegir los PDF…" : "_Elegir un PDF…",
+            multiple ? tr("_Elegir los PDF…") : tr("_Elegir un PDF…"),
             Icons.icon(Icons.DOCUMENT, 18, "icon-on-accent"));
     open.getStyleClass().addAll("primary", "large");
     open.setOnAction(event -> {
@@ -61,7 +63,7 @@ final class DropZone extends StackPane {
       }
     });
     Label formats =
-        new Label("Solo archivos PDF de hasta 100 MB · Sus documentos no salen del equipo");
+        new Label(tr("Solo archivos PDF de hasta 100 MB · Sus documentos no salen del equipo"));
     formats.getStyleClass().add("muted-small");
 
     VBox card = new VBox(16, icon, titleLabel, subtitleLabel, open, formats);
@@ -101,7 +103,7 @@ final class DropZone extends StackPane {
 
   static void choosePdf(Window owner, Consumer<Path> onFile) {
     FileChooser chooser = new FileChooser();
-    chooser.setTitle("Elegir documento PDF");
+    chooser.setTitle(tr("Elegir documento PDF"));
     chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Documentos PDF", "*.pdf"));
     File file = chooser.showOpenDialog(owner);
     if (file != null) {
@@ -111,7 +113,7 @@ final class DropZone extends StackPane {
 
   static void choosePdfs(Window owner, Consumer<List<Path>> onFiles) {
     FileChooser chooser = new FileChooser();
-    chooser.setTitle("Elegir documentos PDF");
+    chooser.setTitle(tr("Elegir documentos PDF"));
     chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Documentos PDF", "*.pdf"));
     List<File> files = chooser.showOpenMultipleDialog(owner);
     if (files != null && !files.isEmpty()) {
