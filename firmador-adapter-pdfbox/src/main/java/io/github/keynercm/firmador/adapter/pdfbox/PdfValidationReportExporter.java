@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.pdfbox;
 
+import static io.github.keynercm.firmador.adapter.pdfbox.Texts.tr;
+
 import io.github.keynercm.firmador.domain.CertificateInfo;
 import io.github.keynercm.firmador.domain.DocumentValidation;
 import io.github.keynercm.firmador.domain.LaterChange;
@@ -59,7 +61,6 @@ public final class PdfValidationReportExporter implements ValidationReportExport
 
   private final ZoneId zone;
   private final String generator;
-  private final DateTimeFormatter dateTime;
 
   /**
    * Crea el exportador.
@@ -70,8 +71,13 @@ public final class PdfValidationReportExporter implements ValidationReportExport
   public PdfValidationReportExporter(ZoneId zone, String generator) {
     this.zone = Objects.requireNonNull(zone, "zone");
     this.generator = Objects.requireNonNull(generator, "generator");
-    this.dateTime =
-        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss '(UTC'xxx')'", Locale.ROOT).withZone(zone);
+  }
+
+  /** Fecha y hora con la zona, en el formato del idioma actual. */
+  private String dateTime(Instant instant) {
+    return DateTimeFormatter.ofPattern(tr("dd/MM/yyyy HH:mm:ss '(UTC'xxx')'"), Locale.ROOT)
+        .withZone(zone)
+        .format(instant);
   }
 
   @Override
@@ -93,37 +99,37 @@ public final class PdfValidationReportExporter implements ValidationReportExport
       document.save(out);
       return out.toByteArray();
     } catch (IOException e) {
-      throw new SigningException("No se pudo generar el informe PDF: " + e.getMessage(), e);
+      throw new SigningException(tr("No se pudo generar el informe PDF: %s", e.getMessage()), e);
     }
   }
 
   private void write(Layout layout, DocumentValidation validation) throws IOException {
-    layout.title("Informe de validación de firmas");
+    layout.title(tr("Informe de validación de firmas"));
     layout.paragraph(
-        "Validación PAdES con EU DSS contra la raíz nacional de Costa Rica.", MUTED, BODY_SIZE);
+        tr("Validación PAdES con EU DSS contra la raíz nacional de Costa Rica."), MUTED, BODY_SIZE);
     layout.space(10);
 
-    layout.heading("Documento", PRIMARY);
-    layout.field("Nombre", validation.documentName());
+    layout.heading(tr("Documento"), PRIMARY);
+    layout.field(tr("Nombre"), validation.documentName());
     layout.field("SHA-256", validation.sha256());
     layout.field(
-        "Tamaño", String.format(Locale.ROOT, "%,d bytes", validation.size()).replace(',', ' '));
-    layout.field("Validado el", dateTime.format(validation.validatedAt()));
+        tr("Tamaño"), String.format(Locale.ROOT, "%,d bytes", validation.size()).replace(',', ' '));
+    layout.field(tr("Validado el"), dateTime(validation.validatedAt()));
     layout.space(8);
 
     List<SignatureCheck> signatures = validation.report().signatures();
     long longTerm = signatures.stream().filter(SignatureCheck::isValidLongTerm).count();
     if (signatures.isEmpty()) {
-      layout.banner("El documento no tiene firmas.", MUTED);
+      layout.banner(tr("El documento no tiene firmas."), MUTED);
     } else if (longTerm == signatures.size()) {
       layout.banner(
           signatures.size() == 1
-              ? "La firma es válida a largo plazo."
-              : "Las " + signatures.size() + " firmas son válidas a largo plazo.",
+              ? tr("La firma es válida a largo plazo.")
+              : tr("Las %d firmas son válidas a largo plazo.", signatures.size()),
           OK);
     } else {
       layout.banner(
-          longTerm + " de " + signatures.size() + " firmas son válidas a largo plazo.", WARN);
+          tr("%d de %d firmas son válidas a largo plazo.", longTerm, signatures.size()), WARN);
     }
 
     for (int i = 0; i < signatures.size(); i++) {
@@ -133,10 +139,11 @@ public final class PdfValidationReportExporter implements ValidationReportExport
 
     layout.space(16);
     layout.paragraph(
-        "Este informe resume la validación técnica hecha por Firmador Digital en el momento"
-            + " indicado. Los mensajes del motor de validación se muestran como los entrega EU DSS"
-            + " (en inglés). Para efectos oficiales, el documento también puede verificarse en el"
-            + " validador del Banco Central de Costa Rica.",
+        tr(
+            "Este informe resume la validación técnica hecha por Firmador Digital en el momento"
+                + " indicado. Los mensajes del motor de validación se muestran como los entrega EU"
+                + " DSS (en inglés). Para efectos oficiales, el documento también puede verificarse"
+                + " en el validador del Banco Central de Costa Rica."),
         MUTED,
         8.5f);
   }
@@ -149,43 +156,46 @@ public final class PdfValidationReportExporter implements ValidationReportExport
           case VALID_SHORT_TERM, INDETERMINATE -> WARN;
           case INVALID -> ERROR;
         };
-    layout.heading(
-        "Firma " + number + " de " + total + " · " + check.verdict().description(), tone);
+    layout.heading(tr("Firma %d de %d · %s", number, total, check.verdict().description()), tone);
     Optional<SignatureDetails> details = check.details();
     Optional<CertificateInfo> signer = details.flatMap(SignatureDetails::signer);
 
     if (details.map(SignatureDetails::hasSuspiciousChanges).orElse(false)) {
       layout.field(
-          "Atención",
-          "El documento tuvo cambios después de esta firma que pueden alterar lo que se ve. Revise"
-              + " los cambios posteriores.");
+          tr("Atención"),
+          tr(
+              "El documento tuvo cambios después de esta firma que pueden alterar lo que se ve."
+                  + " Revise los cambios posteriores."));
     }
-    layout.field("Firmante", clean(check.signerName()));
-    signer.flatMap(CertificateInfo::holderId).ifPresent(id -> layout.field("Identificación", id));
+    layout.field(tr("Firmante"), clean(check.signerName()));
+    signer
+        .flatMap(CertificateInfo::holderId)
+        .ifPresent(id -> layout.field(tr("Identificación"), id));
     layout.field(
-        "Nivel",
+        tr("Nivel"),
         check
             .level()
             .map(level -> "PAdES-BASELINE-" + level.name().substring(2))
-            .orElse("No corresponde a un nivel PAdES Baseline"));
+            .orElse(tr("No corresponde a un nivel PAdES Baseline")));
     layout.field(
-        "Resultado técnico",
+        tr("Resultado técnico"),
         check.indication().name() + check.subIndication().map(sub -> " / " + sub).orElse(""));
     layout.field(
-        "Hora declarada",
-        check.signingTime().map(dateTime::format).orElse("No declarada por el firmante"));
+        tr("Hora declarada"),
+        check.signingTime().map(this::dateTime).orElse(tr("No declarada por el firmante")));
     layout.field(
-        "Hora certificada",
+        tr("Hora certificada"),
         details
             .flatMap(SignatureDetails::certifiedTime)
-            .map(dateTime::format)
+            .map(this::dateTime)
             .orElse(
                 details
                         .map(SignatureDetails::timestamps)
                         .filter(list -> !list.isEmpty())
                         .isPresent()
-                    ? "Ningún sello de tiempo es válido: no hay prueba confiable de cuándo se firmó"
-                    : "Sin sello de tiempo: no hay prueba de cuándo se firmó"));
+                    ? tr(
+                        "Ningún sello de tiempo es válido: no hay prueba confiable de cuándo se firmó")
+                    : tr("Sin sello de tiempo: no hay prueba de cuándo se firmó")));
 
     if (details.isEmpty()) {
       return;
@@ -193,55 +203,53 @@ public final class PdfValidationReportExporter implements ValidationReportExport
     SignatureDetails detail = details.get();
     signer.ifPresent(certificate ->
         layout.field(
-            "Certificado",
-            "Emitido por "
-                + clean(certificate.issuerName())
-                + " · serie "
-                + clean(certificate.serialNumber())
-                + " · vigente del "
-                + date(certificate.notBefore())
-                + " al "
-                + date(certificate.notAfter())));
+            tr("Certificado"),
+            tr(
+                "Emitido por %s · serie %s · vigente del %s al %s",
+                clean(certificate.issuerName()),
+                clean(certificate.serialNumber()),
+                date(certificate.notBefore()),
+                date(certificate.notAfter()))));
     layout.field(
-        "Cadena de confianza",
+        tr("Cadena de confianza"),
         detail.chainTrusted()
-            ? "Llega a una raíz de confianza"
-            : "No llega a una raíz de confianza");
-    layout.field("Integridad", integrity(detail));
+            ? tr("Llega a una raíz de confianza")
+            : tr("No llega a una raíz de confianza"));
+    layout.field(tr("Integridad"), integrity(detail));
     layout.field(
-        "Revocación",
+        tr("Revocación"),
         detail.revocation().status().description()
-            + detail.revocation().source().map(source -> " · según " + source).orElse("")
-            + detail.revocation().producedAt().map(at -> " del " + dateTime.format(at)).orElse("")
+            + detail.revocation().source().map(source -> tr(" · según %s", source)).orElse("")
+            + detail.revocation().producedAt().map(at -> tr(" del %s", dateTime(at))).orElse("")
             + detail
                 .revocation()
                 .revokedAt()
-                .map(at -> " · revocado el " + dateTime.format(at))
+                .map(at -> tr(" · revocado el %s", dateTime(at)))
                 .orElse(""));
     layout.field(
-        "Sellos de tiempo",
-        detail.timestamps().isEmpty() ? List.of("Ninguno") : timestamps(detail.timestamps()));
+        tr("Sellos de tiempo"),
+        detail.timestamps().isEmpty() ? List.of(tr("Ninguno")) : timestamps(detail.timestamps()));
     layout.field(
-        "Cambios posteriores",
+        tr("Cambios posteriores"),
         detail.laterChanges().isEmpty()
-            ? List.of("Ninguno: el documento no cambió después de esta firma")
+            ? List.of(tr("Ninguno: el documento no cambió después de esta firma"))
             : detail.laterChanges().stream().map(LaterChange::description).toList());
     if (!detail.errors().isEmpty()) {
-      layout.field("Errores (DSS)", messages(detail.errors()));
+      layout.field(tr("Errores (DSS)"), messages(detail.errors()));
     }
     if (!detail.warnings().isEmpty()) {
-      layout.field("Advertencias (DSS)", messages(detail.warnings()));
+      layout.field(tr("Advertencias (DSS)"), messages(detail.warnings()));
     }
   }
 
   private static String integrity(SignatureDetails detail) {
     if (detail.signatureIntact() && detail.signedDataIntact()) {
-      return "La firma y el contenido firmado están intactos";
+      return tr("La firma y el contenido firmado están intactos");
     }
     if (!detail.signedDataIntact()) {
-      return "El contenido firmado fue alterado o no se encontró";
+      return tr("El contenido firmado fue alterado o no se encontró");
     }
-    return "El valor de la firma no corresponde al certificado";
+    return tr("El valor de la firma no corresponde al certificado");
   }
 
   private List<String> timestamps(List<TimestampInfo> timestamps) {
@@ -249,10 +257,10 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         .map(timestamp ->
             timestamp.kind().description()
                 + " · "
-                + dateTime.format(timestamp.productionTime())
+                + dateTime(timestamp.productionTime())
                 + " · "
                 + clean(timestamp.producer())
-                + (timestamp.valid() ? " · válido" : " · no válido"))
+                + (timestamp.valid() ? tr(" · válido") : tr(" · no válido")))
         .toList();
   }
 
@@ -263,7 +271,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         .map(PdfValidationReportExporter::clean)
         .forEach(shown::add);
     if (messages.size() > MAX_MESSAGES) {
-      shown.add("… y " + (messages.size() - MAX_MESSAGES) + " más");
+      shown.add(tr("… y %d más", messages.size() - MAX_MESSAGES));
     }
     return shown;
   }
@@ -273,12 +281,14 @@ public final class PdfValidationReportExporter implements ValidationReportExport
   }
 
   private String date(Instant instant) {
-    return DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT).withZone(zone).format(instant);
+    return DateTimeFormatter.ofPattern(tr("dd/MM/yyyy"), Locale.ROOT)
+        .withZone(zone)
+        .format(instant);
   }
 
   private void describe(PDDocument document, DocumentValidation validation) {
     PDDocumentInformation info = document.getDocumentInformation();
-    info.setTitle("Informe de validación: " + clean(validation.documentName()));
+    info.setTitle(tr("Informe de validación: %s", clean(validation.documentName())));
     info.setCreator(generator);
     info.setProducer(generator);
     Calendar created = GregorianCalendar.from(validation.validatedAt().atZone(zone));
@@ -377,7 +387,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         stroke(MARGIN, y + LINE - 10, width);
         y -= 3;
       } catch (IOException e) {
-        throw new SigningException("No se pudo generar el informe PDF: " + e.getMessage(), e);
+        throw new SigningException(tr("No se pudo generar el informe PDF: %s", e.getMessage()), e);
       }
     }
 
@@ -407,7 +417,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
           stroke(MARGIN, 42, width);
           String left = fit(footer, regular, 7.5f, width - 80);
           text(left, regular, 7.5f, MARGIN, MUTED, 30);
-          String right = "Página " + (i + 1) + " de " + total;
+          String right = tr("Página %d de %d", i + 1, total);
           float rightWidth = regular.getStringWidth(right) / 1000 * 7.5f;
           text(right, regular, 7.5f, MARGIN + width - rightWidth, MUTED, 30);
         }

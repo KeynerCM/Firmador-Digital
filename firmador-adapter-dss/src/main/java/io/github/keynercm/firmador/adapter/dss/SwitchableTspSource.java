@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import static io.github.keynercm.firmador.adapter.dss.Texts.tr;
+
 import eu.europa.esig.dss.enumerations.DigestAlgorithm;
 import eu.europa.esig.dss.model.TimestampBinary;
 import eu.europa.esig.dss.service.http.commons.TimestampDataLoader;
@@ -78,17 +80,17 @@ final class SwitchableTspSource implements TSPSource {
     String scheme = String.valueOf(address.getScheme());
     if (!scheme.equals("http") && !scheme.equals("https")) {
       throw new IllegalArgumentException(
-          "La dirección de la TSA debe empezar con http:// o https://");
+          tr("La dirección de la TSA debe empezar con http:// o https://"));
     }
     if (address.getHost() == null || address.getHost().isBlank()) {
-      throw new IllegalArgumentException("La dirección de la TSA no indica el servidor");
+      throw new IllegalArgumentException(tr("La dirección de la TSA no indica el servidor"));
     }
     if (address.getRawUserInfo() != null || address.getRawFragment() != null) {
       throw new IllegalArgumentException(
-          "La dirección de la TSA no puede llevar usuario, contraseña ni fragmento (#)");
+          tr("La dirección de la TSA no puede llevar usuario, contraseña ni fragmento (#)"));
     }
     if (address.toString().length() > MAX_URI_LENGTH) {
-      throw new IllegalArgumentException("La dirección de la TSA es demasiado larga");
+      throw new IllegalArgumentException(tr("La dirección de la TSA es demasiado larga"));
     }
     return address;
   }

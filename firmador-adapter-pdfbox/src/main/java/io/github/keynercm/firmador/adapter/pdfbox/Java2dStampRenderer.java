@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.pdfbox;
 
+import static io.github.keynercm.firmador.adapter.pdfbox.Texts.tr;
+
 import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.StampBox;
@@ -166,7 +168,7 @@ public final class Java2dStampRenderer implements StampRenderer {
         ImageIO.createImageInputStream(new ByteArrayInputStream(content))) {
       Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
       if (!readers.hasNext()) {
-        throw new SigningException("La imagen del sello no tiene un formato reconocido.");
+        throw new SigningException(tr("La imagen del sello no tiene un formato reconocido."));
       }
       ImageReader reader = readers.next();
       try {
@@ -175,20 +177,16 @@ public final class Java2dStampRenderer implements StampRenderer {
         int height = reader.getHeight(0);
         if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) {
           throw new SigningException(
-              "La imagen del sello es demasiado grande ("
-                  + width
-                  + "×"
-                  + height
-                  + " px; máximo "
-                  + MAX_IMAGE_DIMENSION
-                  + " px por lado).");
+              tr(
+                  "La imagen del sello es demasiado grande (%d×%d px; máximo %d px por lado).",
+                  width, height, MAX_IMAGE_DIMENSION));
         }
         return reader.read(0);
       } finally {
         reader.dispose();
       }
     } catch (IOException e) {
-      throw new SigningException("No se pudo leer la imagen del sello.", e);
+      throw new SigningException(tr("No se pudo leer la imagen del sello."), e);
     }
   }
 

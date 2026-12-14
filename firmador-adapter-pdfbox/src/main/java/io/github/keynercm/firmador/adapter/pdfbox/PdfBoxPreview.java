@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.pdfbox;
 
+import static io.github.keynercm.firmador.adapter.pdfbox.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PageImage;
 import io.github.keynercm.firmador.domain.PageSize;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -56,7 +58,7 @@ public final class PdfBoxPreview implements PdfPreview {
     } catch (IOException | RuntimeException e) {
       // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
       // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
-      throw new SigningException("No se pudo leer el documento PDF.", e);
+      throw new SigningException(tr("No se pudo leer el documento PDF."), e);
     }
   }
 
@@ -69,11 +71,12 @@ public final class PdfBoxPreview implements PdfPreview {
     try (PDDocument pdf = open(document)) {
       if (page < 1 || page > pdf.getNumberOfPages()) {
         throw new SigningException(
-            "La página " + page + " no existe; el documento tiene " + pdf.getNumberOfPages() + ".");
+            tr("La página %d no existe; el documento tiene %d.", page, pdf.getNumberOfPages()));
       }
       PageSize size = visibleSize(pdf.getPage(page - 1), page);
       if (pixels(size, scale) > MAX_PIXELS) {
-        throw new SigningException("La página es demasiado grande para mostrarla a esta escala.");
+        throw new SigningException(
+            tr("La página es demasiado grande para mostrarla a esta escala."));
       }
       BufferedImage image =
           new PDFRenderer(pdf).renderImage(page - 1, (float) scale, ImageType.RGB);
@@ -83,7 +86,7 @@ public final class PdfBoxPreview implements PdfPreview {
     } catch (IOException | RuntimeException e) {
       // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
       // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
-      throw new SigningException("No se pudo dibujar la página " + page + ".", e);
+      throw new SigningException(tr("No se pudo dibujar la página %d.", page), e);
     }
   }
 
@@ -92,7 +95,8 @@ public final class PdfBoxPreview implements PdfPreview {
       return Loader.loadPDF(document.content(), "", null, null, TEMP_FILE_CACHE);
     } catch (InvalidPasswordException e) {
       throw new SigningException(
-          "El documento está protegido con contraseña. Quite la protección antes de firmarlo.", e);
+          tr("El documento está protegido con contraseña. Quite la protección antes de firmarlo."),
+          e);
     }
   }
 
@@ -119,7 +123,7 @@ public final class PdfBoxPreview implements PdfPreview {
     double height = box.getHeight();
     if (!(width > 0 && height > 0 && Double.isFinite(width) && Double.isFinite(height))) {
       throw new SigningException(
-          "La página " + number + " del documento no tiene un tamaño válido: el PDF está dañado.");
+          tr("La página %d del documento no tiene un tamaño válido: el PDF está dañado.", number));
     }
     boolean rotated = page.getRotation() % 180 != 0;
     return rotated ? new PageSize(height, width) : new PageSize(width, height);

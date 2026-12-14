@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import static io.github.keynercm.firmador.adapter.dss.Texts.tr;
+
 import eu.europa.esig.dss.diagnostic.DiagnosticData;
 import eu.europa.esig.dss.model.DSSDocument;
 import eu.europa.esig.dss.model.InMemoryDocument;
@@ -70,7 +72,7 @@ public final class DssSignatureValidator implements SignatureValidator {
     } catch (SigningException e) {
       throw e;
     } catch (RuntimeException e) {
-      throw new SigningException("No se pudo validar el documento: " + e.getMessage(), e);
+      throw new SigningException(tr("No se pudo validar el documento: %s", e.getMessage()), e);
     }
   }
 
@@ -104,7 +106,7 @@ public final class DssSignatureValidator implements SignatureValidator {
     try (PdfBoxDocumentReader reader = new PdfBoxDocumentReader(content)) {
       return reader.getNumberOfPages();
     } catch (IOException e) {
-      throw new SigningException("No se pudo leer el documento: " + e.getMessage(), e);
+      throw new SigningException(tr("No se pudo leer el documento: %s", e.getMessage()), e);
     }
   }
 

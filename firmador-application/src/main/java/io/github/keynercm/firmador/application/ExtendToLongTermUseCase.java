@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.application;
 
+import static io.github.keynercm.firmador.application.Texts.tr;
+
 import io.github.keynercm.firmador.domain.Indication;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureCheck;
@@ -61,21 +63,19 @@ public final class ExtendToLongTermUseCase {
     Objects.requireNonNull(document, "document");
     ValidationReport before = validator.validate(document);
     if (before.signatures().isEmpty()) {
-      throw new SigningException("El documento no tiene firmas que ampliar.");
+      throw new SigningException(tr("El documento no tiene firmas que ampliar."));
     }
     for (SignatureCheck check : before.signatures()) {
       if (check.indication() == Indication.TOTAL_FAILED) {
         throw new SigningException(
-            "La firma de "
-                + check.signerName()
-                + " no es válida"
-                + check.subIndication().map(sub -> " (" + sub + ")").orElse("")
-                + "; no se puede ampliar una firma inválida.");
+            tr(
+                "La firma de %s no es válida%s; no se puede ampliar una firma inválida.",
+                check.signerName(), check.subIndication().map(sub -> " (" + sub + ")").orElse("")));
       }
     }
     if (before.signatures().stream().allMatch(SignatureCheck::isValidLongTerm)) {
       throw new SigningException(
-          "Todas las firmas ya son válidas a largo plazo; no hace falta ampliarlas.");
+          tr("Todas las firmas ya son válidas a largo plazo; no hace falta ampliarlas."));
     }
 
     PdfDocument extended = extender.extend(document, SignatureLevel.MINIMUM_ACCEPTED);
@@ -87,20 +87,20 @@ public final class ExtendToLongTermUseCase {
   private static void requireAllLongTerm(ValidationReport before, ValidationReport after) {
     if (!after.signatureIds().containsAll(before.signatureIds())) {
       throw new SigningException(
-          "Las firmas del documento ampliado no coinciden con las originales. El documento no se"
-              + " guardó.");
+          tr(
+              "Las firmas del documento ampliado no coinciden con las originales. El documento"
+                  + " no se guardó."));
     }
     for (SignatureCheck check : after.signatures()) {
       if (!check.isValidLongTerm()) {
         throw new SigningException(
-            "La firma de "
-                + check.signerName()
-                + " no alcanzó el nivel PAdES-BASELINE-LTA (nivel: "
-                + check.level().map(Enum::name).orElse("desconocido")
-                + ", resultado: "
-                + check.indication()
-                + check.subIndication().map(sub -> " / " + sub).orElse("")
-                + "). El documento no se guardó.");
+            tr(
+                "La firma de %s no alcanzó el nivel PAdES-BASELINE-LTA (nivel: %s, resultado:"
+                    + " %s%s). El documento no se guardó.",
+                check.signerName(),
+                check.level().map(Enum::name).orElse(tr("desconocido")),
+                check.indication(),
+                check.subIndication().map(sub -> " / " + sub).orElse("")));
       }
     }
   }

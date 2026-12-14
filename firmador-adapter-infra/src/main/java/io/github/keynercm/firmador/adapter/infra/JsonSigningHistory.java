@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.infra;
 
+import static io.github.keynercm.firmador.adapter.infra.Texts.tr;
+
 import io.github.keynercm.firmador.domain.SigningHistory;
 import io.github.keynercm.firmador.domain.SigningRecord;
 import java.io.IOException;
@@ -142,7 +144,7 @@ public final class JsonSigningHistory implements SigningHistory {
   private static String string(JsonNode node, String field) {
     JsonNode value = node.get(field);
     if (value == null || !value.isString()) {
-      throw new IllegalArgumentException("El campo \"" + field + "\" debe ser un texto");
+      throw new IllegalArgumentException(tr("El campo \"%s\" debe ser un texto", field));
     }
     return value.stringValue();
   }

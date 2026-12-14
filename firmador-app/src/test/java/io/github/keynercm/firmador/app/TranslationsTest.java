@@ -47,7 +47,17 @@ class TranslationsTest {
 
   static Stream<Module> modules() {
     return Stream.of(
-        new Module("firmador-domain", "io/github/keynercm/firmador/domain/messages_en.properties"));
+        module("firmador-domain", "domain"),
+        module("firmador-application", "application"),
+        module("firmador-adapter-dss", "adapter/dss"),
+        module("firmador-adapter-pdfbox", "adapter/pdfbox"),
+        module("firmador-adapter-infra", "adapter/infra"),
+        module("firmador-adapter-token", "adapter/token"));
+  }
+
+  private static Module module(String directory, String packagePath) {
+    return new Module(
+        directory, "io/github/keynercm/firmador/" + packagePath + "/messages_en.properties");
   }
 
   @ParameterizedTest

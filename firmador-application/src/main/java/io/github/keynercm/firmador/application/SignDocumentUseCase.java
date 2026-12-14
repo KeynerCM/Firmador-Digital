@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.application;
 
+import static io.github.keynercm.firmador.application.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.PdfSigner;
 import io.github.keynercm.firmador.domain.RenderedStamp;
@@ -97,35 +99,35 @@ public final class SignDocumentUseCase {
   private void requireUsableKey(SigningKey key) {
     if (!key.nonRepudiation()) {
       throw new SigningException(
-          "El certificado seleccionado es de autenticación, no de firma. Elija el certificado"
-              + " de firma.");
+          tr(
+              "El certificado seleccionado es de autenticación, no de firma. Elija el"
+                  + " certificado de firma."));
     }
     if (!key.isValidAt(clock.instant())) {
       throw new SigningException(
-          "El certificado de firma no está vigente (válido del "
-              + key.notBefore()
-              + " al "
-              + key.notAfter()
-              + ").");
+          tr(
+              "El certificado de firma no está vigente (válido del %s al %s).",
+              key.notBefore(), key.notAfter()));
     }
   }
 
   private static void requireValidNewSignature(List<SignatureCheck> added) {
     if (added.size() != 1) {
       throw new SigningException(
-          "No se pudo identificar la firma nueva en el documento firmado ("
-              + added.size()
-              + " firmas nuevas). El documento no se guardó.");
+          tr(
+              "No se pudo identificar la firma nueva en el documento firmado (%d firmas nuevas)."
+                  + " El documento no se guardó.",
+              added.size()));
     }
     SignatureCheck check = added.getFirst();
     if (!check.isValidLongTerm()) {
       throw new SigningException(
-          "La firma generada no alcanzó el nivel exigido PAdES-BASELINE-LTA (nivel: "
-              + check.level().map(Enum::name).orElse("desconocido")
-              + ", resultado: "
-              + check.indication()
-              + check.subIndication().map(sub -> " / " + sub).orElse("")
-              + "). El documento no se guardó.");
+          tr(
+              "La firma generada no alcanzó el nivel exigido PAdES-BASELINE-LTA (nivel: %s,"
+                  + " resultado: %s%s). El documento no se guardó.",
+              check.level().map(Enum::name).orElse(tr("desconocido")),
+              check.indication(),
+              check.subIndication().map(sub -> " / " + sub).orElse("")));
     }
   }
 }

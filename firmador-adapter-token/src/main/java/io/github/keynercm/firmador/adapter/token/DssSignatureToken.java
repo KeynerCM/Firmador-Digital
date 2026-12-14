@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.token;
 
+import static io.github.keynercm.firmador.adapter.token.Texts.tr;
+
 import eu.europa.esig.dss.model.DSSException;
 import eu.europa.esig.dss.model.SignatureValue;
 import eu.europa.esig.dss.model.ToBeSigned;
@@ -92,8 +94,9 @@ public final class DssSignatureToken implements SignatureToken {
       keys = connection.getKeys();
     } catch (DSSException e) {
       throw new TokenException(
-          "No se pudo leer la tarjeta. Verifique que el lector esté conectado y la tarjeta"
-              + " insertada.",
+          tr(
+              "No se pudo leer la tarjeta. Verifique que el lector esté conectado y la tarjeta"
+                  + " insertada."),
           e);
     }
     List<SigningKey> result = new ArrayList<>(keys.size());
@@ -111,7 +114,7 @@ public final class DssSignatureToken implements SignatureToken {
     DSSPrivateKeyEntry entry = entries.get(key.id());
     if (entry == null) {
       throw new SigningException(
-          "La llave seleccionada ya no está disponible. Vuelva a leer la tarjeta.");
+          tr("La llave seleccionada ya no está disponible. Vuelva a leer la tarjeta."));
     }
     try {
       SignatureValue value =
@@ -119,7 +122,7 @@ public final class DssSignatureToken implements SignatureToken {
       return value.getValue();
     } catch (DSSException e) {
       throw new TokenException(
-          "La tarjeta no pudo firmar. Verifique el PIN y que la tarjeta siga conectada.", e);
+          tr("La tarjeta no pudo firmar. Verifique el PIN y que la tarjeta siga conectada."), e);
     }
   }
 
