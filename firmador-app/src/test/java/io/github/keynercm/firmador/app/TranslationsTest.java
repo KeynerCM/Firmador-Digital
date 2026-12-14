@@ -53,7 +53,8 @@ class TranslationsTest {
         module("firmador-adapter-pdfbox", "adapter/pdfbox"),
         module("firmador-adapter-infra", "adapter/infra"),
         module("firmador-adapter-token", "adapter/token"),
-        module("firmador-ui", "ui/i18n"));
+        module("firmador-ui", "ui/i18n"),
+        module("firmador-app", "app"));
   }
 
   private static Module module(String directory, String packagePath) {

@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.domain.ActiveContent;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureRequest;
@@ -70,7 +72,7 @@ final class SignCommand implements Callable<Integer> {
   @Option(names = "--sobrescribir", description = "Reemplaza el archivo de salida si existe.")
   boolean overwrite;
 
-  @ArgGroup(exclusive = false, heading = "%nSello visible:%n")
+  @ArgGroup(exclusive = false, heading = "%nSello visible:%n", headingKey = "selloVisible.heading")
   StampOptions stamp = new StampOptions();
 
   @Option(names = "--depurar", description = "Muestra la traza completa si hay un error.")
@@ -96,8 +98,8 @@ final class SignCommand implements Callable<Integer> {
             pkcs11Slot == null ? OptionalInt.empty() : OptionalInt.of(pkcs11Slot))) {
       SigningKey key =
           KeySelection.choose(wiring.listSigningKeys().usableKeys(token), certificateId);
-      out.println("Firmando con: " + key.subjectName());
-      out.println("Obteniendo sello de tiempo y datos de validación...");
+      out.println(tr("Firmando con: %s", key.subjectName()));
+      out.println(tr("Obteniendo sello de tiempo y datos de validación..."));
       SignatureRequest request =
           new SignatureRequest(
               document,
@@ -108,7 +110,8 @@ final class SignCommand implements Callable<Integer> {
       PdfDocument signed = wiring.signDocument().sign(request, token);
       OutputFiles.writeAtomically(target, signed.content(), overwrite);
     }
-    out.println("Documento firmado (PAdES-BASELINE-LTA verificado): " + target.toAbsolutePath());
+    out.println(
+        tr("Documento firmado (PAdES-BASELINE-LTA verificado): %s", target.toAbsolutePath()));
     return 0;
   }
 
@@ -117,10 +120,10 @@ final class SignCommand implements Callable<Integer> {
       return;
     }
     out.println(
-        "Advertencia: este PDF tiene contenido activo que otros lectores podrían ejecutar:");
+        tr("Advertencia: este PDF tiene contenido activo que otros lectores podrían ejecutar:"));
     for (ActiveContent content : found) {
       out.println("  - " + content.title() + ": " + content.explanation());
     }
-    out.println("Firmador no lo ejecuta. Firme solo si confía en el origen del documento.");
+    out.println(tr("Firmador no lo ejecuta. Firme solo si confía en el origen del documento."));
   }
 }

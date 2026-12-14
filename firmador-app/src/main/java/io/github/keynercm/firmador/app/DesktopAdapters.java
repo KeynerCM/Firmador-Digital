@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.adapter.infra.StampTemplateJson;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.StampElement;
@@ -62,7 +64,7 @@ final class DesktopAdapters {
     @Override
     public PdfDocument read(Path path) throws IOException {
       if (Files.size(path) > PdfDocument.MAX_SIZE_BYTES) {
-        throw new IOException("El documento supera el tamaño máximo de 100 MiB");
+        throw new IOException(tr("El documento supera el tamaño máximo de 100 MiB"));
       }
       return PdfDocument.of(String.valueOf(path.getFileName()), Files.readAllBytes(path));
     }
@@ -192,7 +194,7 @@ final class DesktopAdapters {
     @Override
     public byte[] readImage(Path path) throws IOException {
       if (Files.size(path) > StampElement.Image.MAX_BYTES) {
-        throw new IOException("La imagen supera el tamaño máximo de 2 MiB");
+        throw new IOException(tr("La imagen supera el tamaño máximo de 2 MiB"));
       }
       return Files.readAllBytes(path);
     }
@@ -249,7 +251,7 @@ final class DesktopAdapters {
     @Override
     public StampTemplate load(Path path) throws IOException {
       if (Files.size(path) > StampTemplateJson.MAX_BYTES) {
-        throw new IOException("La plantilla supera el tamaño máximo de 8 MiB");
+        throw new IOException(tr("La plantilla supera el tamaño máximo de 8 MiB"));
       }
       return StampTemplateJson.read(Files.readAllBytes(path));
     }

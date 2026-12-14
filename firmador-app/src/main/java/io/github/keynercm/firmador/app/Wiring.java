@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.adapter.dss.DssPadesExtender;
 import io.github.keynercm.firmador.adapter.dss.DssPadesSigner;
 import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
@@ -134,11 +136,11 @@ record Wiring(
       return DssSignatureToken.pkcs11(pkcs11Library.get(), Wiring::readPinFromConsole, pkcs11Slot);
     }
     if (pkcs11Slot.isPresent()) {
-      throw new SigningException("La opción --slot solo aplica junto con --pkcs11.");
+      throw new SigningException(tr("La opción --slot solo aplica junto con --pkcs11."));
     }
     if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows")) {
       throw new SigningException(
-          "En este sistema operativo indique la librería PKCS#11 de la tarjeta con --pkcs11.");
+          tr("En este sistema operativo indique la librería PKCS#11 de la tarjeta con --pkcs11."));
     }
     return DssSignatureToken.windowsStore();
   }
@@ -149,11 +151,12 @@ record Wiring(
             .filter(Console::isTerminal)
             .orElseThrow(() ->
                 new SigningException(
-                    "No hay una terminal interactiva para pedir el PIN. Ejecute el comando"
-                        + " en una terminal."));
-    char[] pin = console.readPassword("PIN de la tarjeta: ");
+                    tr(
+                        "No hay una terminal interactiva para pedir el PIN. Ejecute el comando"
+                            + " en una terminal.")));
+    char[] pin = console.readPassword("%s", tr("PIN de la tarjeta: "));
     if (pin == null || pin.length == 0) {
-      throw new SigningException("No se ingresó el PIN.");
+      throw new SigningException(tr("No se ingresó el PIN."));
     }
     return pin;
   }
