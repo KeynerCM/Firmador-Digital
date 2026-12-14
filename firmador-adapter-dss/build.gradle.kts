@@ -29,6 +29,8 @@ dependencies {
 
   // Fuzzing con Jazzer (docs/fuzzing.md).
   testImplementation(libs.jazzer.junit)
+  // Corpus de ataques de pdf-insecurity.org: los documentos se arman y manipulan con PDFBox.
+  testImplementation(libs.pdfbox)
 }
 
 // Jazzer instrumenta DSS, PDFBox y Bouncy Castle para guiar el fuzzing dentro de esas librerías, no solo en el

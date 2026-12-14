@@ -12,8 +12,10 @@ import io.github.keynercm.firmador.domain.SigningException;
  * <p>Contrato: con cualquier contenido que el dominio acepte como PDF, la validación devuelve un
  * informe o falla con {@link SigningException}. Usa la PKI de prueba, sin red.
  *
- * <p>Semillas en {@code SignatureValidationFuzzTestInputs}: un PDF sin firma y otros firmados en
- * B-B y B-LTA con la PKI de prueba.
+ * <p>Semillas en {@code SignatureValidationFuzzTestInputs}: un PDF sin firma, otros firmados en B-B
+ * y B-LTA con la PKI de prueba y tres ataques del corpus de pdf-insecurity.org ({@link PdfAttacks}:
+ * guardado incremental, envoltura de la firma y anotación), que llevan al fuzzer al análisis de
+ * modificaciones de DSS.
  */
 class SignatureValidationFuzzTest {
 
