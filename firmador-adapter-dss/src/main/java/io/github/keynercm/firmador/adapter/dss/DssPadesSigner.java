@@ -68,12 +68,12 @@ public final class DssPadesSigner implements PdfSigner {
       throw new SigningException("No hay una autoridad de sellado de tiempo configurada.");
     }
 
-    PAdESService service = createService();
     PAdESSignatureParameters parameters = parameters(request, level);
     appearance.ifPresent(stamp -> parameters.setImageParameters(imageParameters(stamp)));
     DSSDocument document = new InMemoryDocument(request.document().content());
 
-    try {
+    try (PdfObjFactories.Session session = PdfObjFactories.open()) {
+      PAdESService service = createService(session);
       ToBeSigned dataToSign = service.getDataToSign(document, parameters);
       byte[] value = token.sign(request.key(), dataToSign.getBytes(), DIGEST);
       SignatureValue signatureValue =
@@ -87,8 +87,9 @@ public final class DssPadesSigner implements PdfSigner {
     }
   }
 
-  private PAdESService createService() {
+  private PAdESService createService(PdfObjFactories.Session session) {
     PAdESService service = new PAdESService(CertificateVerifiers.forSigning(services));
+    service.setPdfObjFactory(session.factory());
     services.timestampSource().ifPresent(service::setTspSource);
     return service;
   }

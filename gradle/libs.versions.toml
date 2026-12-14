@@ -42,6 +42,7 @@ dss-pades-pdfbox = { module = "eu.europa.ec.joinup.sd-dss:dss-pades-pdfbox" }
 dss-spi = { module = "eu.europa.ec.joinup.sd-dss:dss-spi" }
 dss-model = { module = "eu.europa.ec.joinup.sd-dss:dss-model" }
 dss-service = { module = "eu.europa.ec.joinup.sd-dss:dss-service" }
+dss-document = { module = "eu.europa.ec.joinup.sd-dss:dss-document" }
 dss-validation = { module = "eu.europa.ec.joinup.sd-dss:dss-validation" }
 dss-token = { module = "eu.europa.ec.joinup.sd-dss:dss-token" }
 dss-utils-apache-commons = { module = "eu.europa.ec.joinup.sd-dss:dss-utils-apache-commons" }

@@ -4,8 +4,6 @@ import eu.europa.esig.dss.diagnostic.DiagnosticData;
 import eu.europa.esig.dss.model.DSSDocument;
 import eu.europa.esig.dss.model.InMemoryDocument;
 import eu.europa.esig.dss.pades.validation.PDFDocumentValidator;
-import eu.europa.esig.dss.pdf.modifications.DefaultPdfDifferencesFinder;
-import eu.europa.esig.dss.pdf.pdfbox.PdfBoxDefaultObjectFactory;
 import eu.europa.esig.dss.pdf.pdfbox.PdfBoxDocumentReader;
 import eu.europa.esig.dss.simplereport.SimpleReport;
 import eu.europa.esig.dss.validation.reports.Reports;
@@ -57,8 +55,10 @@ public final class DssSignatureValidator implements SignatureValidator {
   public ValidationReport validate(PdfDocument document) {
     Objects.requireNonNull(document, "document");
     try {
-      DSSDocument content = new InMemoryDocument(document.content());
-      boolean trailingData = TrailingData.present(document.content());
+      // Una sola copia de los bytes: con un documento de 100 MiB, cada copia cuenta.
+      byte[] bytes = document.content();
+      boolean trailingData = TrailingData.present(bytes);
+      DSSDocument content = new InMemoryDocument(bytes);
       ValidationReport report = validate(content, OptionalInt.empty(), trailingData);
       if (needsFullVisualComparison(report)) {
         int pages = pageCount(content);
@@ -76,17 +76,13 @@ public final class DssSignatureValidator implements SignatureValidator {
 
   private ValidationReport validate(
       DSSDocument content, OptionalInt visualComparisonPages, boolean trailingData) {
-    PDFDocumentValidator validator = new PDFDocumentValidator(content);
-    validator.setCertificateVerifier(CertificateVerifiers.forValidation(services));
-    visualComparisonPages.ifPresent(pages -> {
-      DefaultPdfDifferencesFinder differences = new DefaultPdfDifferencesFinder();
-      differences.setMaximalPagesAmountForVisualComparison(pages);
-      PdfBoxDefaultObjectFactory factory = new PdfBoxDefaultObjectFactory();
-      factory.setPdfDifferencesFinder(differences);
-      validator.setPdfObjFactory(factory);
-    });
-    Reports reports = validator.validateDocument();
-    return toReport(reports.getSimpleReport(), reports.getDiagnosticData(), trailingData);
+    try (PdfObjFactories.Session session = PdfObjFactories.open(visualComparisonPages)) {
+      PDFDocumentValidator validator = new PDFDocumentValidator(content);
+      validator.setCertificateVerifier(CertificateVerifiers.forValidation(services));
+      validator.setPdfObjFactory(session.factory());
+      Reports reports = validator.validateDocument();
+      return toReport(reports.getSimpleReport(), reports.getDiagnosticData(), trailingData);
+    }
   }
 
   /** Alguna firma tiene firmas o campos llenados después, sin que DSS haya visto diferencias. */

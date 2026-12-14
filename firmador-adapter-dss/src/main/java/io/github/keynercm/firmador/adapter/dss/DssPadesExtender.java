@@ -40,11 +40,12 @@ public final class DssPadesExtender implements SignatureExtender {
     if (services.timestampSource().isEmpty()) {
       throw new SigningException("No hay una autoridad de sellado de tiempo configurada.");
     }
-    PAdESService service = new PAdESService(CertificateVerifiers.forSigning(services));
-    services.timestampSource().ifPresent(service::setTspSource);
     PAdESSignatureParameters parameters = new PAdESSignatureParameters();
     parameters.setSignatureLevel(LevelMapping.toDss(level));
-    try {
+    try (PdfObjFactories.Session session = PdfObjFactories.open()) {
+      PAdESService service = new PAdESService(CertificateVerifiers.forSigning(services));
+      service.setPdfObjFactory(session.factory());
+      services.timestampSource().ifPresent(service::setTspSource);
       DSSDocument extended =
           service.extendDocument(new InMemoryDocument(document.content()), parameters);
       return PdfDocument.of(document.name(), DSSUtils.toByteArray(extended));

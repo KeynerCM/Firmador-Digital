@@ -13,6 +13,8 @@ dependencies {
   api(libs.dss.model)
   implementation(libs.dss.pades.pdfbox)
   implementation(libs.dss.service)
+  // Archivos temporales para las revisiones que DSS escribe al firmar (PdfObjFactories).
+  implementation(libs.dss.document)
   implementation(libs.dss.validation)
   runtimeOnly(libs.dss.utils.apache.commons)
   runtimeOnly(libs.dss.crl.parser.stream)
