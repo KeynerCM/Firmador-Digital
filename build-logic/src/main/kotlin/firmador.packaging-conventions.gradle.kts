@@ -69,7 +69,19 @@ val iconFile =
       else -> "src/packaging/linux/Firmador.png"
     }
   )
-val licenseFile = rootProject.layout.projectDirectory.file("LICENSE")
+// Términos y condiciones en español que el instalador muestra antes de instalar (en Windows, con
+// "Acepto"). La licencia Apache original, el aviso NOTICE y los términos se copian además a la
+// carpeta de la aplicación.
+val licenseFile = layout.projectDirectory.file("src/packaging/TERMINOS.txt")
+val legalFiles =
+  listOf(
+    rootProject.layout.projectDirectory.file("LICENSE"),
+    rootProject.layout.projectDirectory.file("NOTICE"),
+    licenseFile,
+  )
+// En Windows: textos del instalador en español (MsiInstallerStrings_es.wxl) y su idioma
+// (overrides.wxi). jpackage toma de aquí los archivos que reconoce por su nombre.
+val windowsResources = layout.projectDirectory.dir("src/packaging/windows")
 val applicationMainClass = the<JavaApplication>().mainClass
 
 val toolchainHome =
@@ -131,10 +143,12 @@ val jpackageImage by
     val vendor = vendorName
     val summary = appDescription
     val mac = isMac
+    val legal = legalFiles
     inputs.dir(runtime)
     inputs.dir(input)
     inputs.file(iconFile)
     inputs.property("version", packageVersion)
+    inputs.files(legalFiles)
     outputs.dir(output)
     executable(tool("jpackage").get())
     argumentProviders.add(
@@ -171,6 +185,8 @@ val jpackageImage by
           "--enable-native-access=javafx.graphics,io.github.keynercm.firmador.adapter.token",
           "--add-launcher",
           "firmador-consola=${consoleLauncher.get().asFile.absolutePath}",
+          "--app-content",
+          legal.joinToString(",") { it.asFile.absolutePath },
           "--dest",
           output.get().asFile.absolutePath,
         ) + if (mac) listOf("--mac-package-identifier", "io.github.keynercm.firmador") else emptyList()
@@ -223,6 +239,8 @@ val jpackageInstaller by
     val vendor = vendorName
     val summary = appDescription
     val license = licenseFile
+    val legal = legalFiles
+    val resources = windowsResources
     val url = aboutUrl
     val upgradeUuid = windowsUpgradeUuid
     val windows = isWindows
@@ -231,7 +249,10 @@ val jpackageInstaller by
     inputs.dir(input)
     inputs.file(consoleLauncher)
     inputs.file(iconFile)
-    inputs.file(licenseFile)
+    inputs.files(legalFiles)
+    if (isWindows) {
+      inputs.dir(windowsResources)
+    }
     inputs.property("type", type)
     outputs.dir(output)
     executable(tool("jpackage").get())
@@ -269,6 +290,8 @@ val jpackageInstaller by
             "--enable-native-access=javafx.graphics,io.github.keynercm.firmador.adapter.token",
             "--add-launcher",
             "firmador-consola=${consoleLauncher.get().asFile.absolutePath}",
+            "--app-content",
+            legal.joinToString(",") { it.asFile.absolutePath },
             "--license-file",
             license.asFile.absolutePath,
             "--about-url",
@@ -290,6 +313,8 @@ val jpackageInstaller by
                 "--win-shortcut-prompt",
                 "--win-upgrade-uuid",
                 upgradeUuid,
+                "--resource-dir",
+                resources.asFile.absolutePath,
               )
             mac ->
               listOf(
