@@ -95,9 +95,9 @@ jobs:
             done
             return 1
           }
-          gradle_with_retries :firmador-app:jpackageInstaller
+          gradle_with_retries :firmador-app:jpackageInstaller -PjpackageVerbose
           if [ "$RUNNER_OS" = "Windows" ]; then
-            gradle_with_retries :firmador-app:jpackageInstaller -PinstallerType=msi
+            gradle_with_retries :firmador-app:jpackageInstaller -PinstallerType=msi -PjpackageVerbose
           fi
           mkdir -p dist
           cp firmador-app/build/jpackage/installer/*/* dist/
