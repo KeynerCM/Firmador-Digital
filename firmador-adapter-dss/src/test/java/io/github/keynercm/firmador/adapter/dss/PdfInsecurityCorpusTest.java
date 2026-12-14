@@ -8,14 +8,21 @@ import io.github.keynercm.firmador.adapter.dss.testing.TestPki;
 import io.github.keynercm.firmador.domain.Indication;
 import io.github.keynercm.firmador.domain.LaterChange;
 import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.domain.SignatureCheck;
 import io.github.keynercm.firmador.domain.SignatureDetails;
 import io.github.keynercm.firmador.domain.SignatureLevel;
 import io.github.keynercm.firmador.domain.SignatureRequest;
+import io.github.keynercm.firmador.domain.StampPlacement;
 import io.github.keynercm.firmador.domain.ValidationReport;
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
+import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
@@ -136,7 +143,7 @@ class PdfInsecurityCorpusTest {
 
     assertThat(fieldValue(attacked)).isEqualTo(MALICIOUS);
     // Llenar un formulario es un cambio permitido, pero aquí cambia lo que se ve.
-    assertWarned(attacked, LaterChange.SIGNATURES_OR_FORM_FILL, LaterChange.VISUAL_DIFFERENCE);
+    assertWarned(attacked, LaterChange.FORM_FILL, LaterChange.VISUAL_DIFFERENCE);
   }
 
   @Test
@@ -145,7 +152,7 @@ class PdfInsecurityCorpusTest {
     byte[] attacked = PdfAttacks.shadowReplace(sign(PdfAttacks.contractWithAmountField(pages)));
 
     assertThat(fieldValue(attacked)).isEqualTo(MALICIOUS);
-    assertWarned(attacked, LaterChange.SIGNATURES_OR_FORM_FILL, LaterChange.VISUAL_DIFFERENCE);
+    assertWarned(attacked, LaterChange.FORM_FILL, LaterChange.VISUAL_DIFFERENCE);
   }
 
   @Test
@@ -180,25 +187,34 @@ class PdfInsecurityCorpusTest {
 
   @Test
   void aSecondSignatureIsNotSuspicious() {
-    assertCosignedWithoutWarning(contract);
+    assertCosignedWithoutWarning(contract, Optional.empty());
   }
 
   @Test
-  void aSecondSignatureOnALongDocumentIsNotSuspiciousAfterTheFullComparison() {
+  void aSecondSignatureOnALongDocumentIsNotSuspicious() {
     assertCosignedWithoutWarning(
         sign(
             PdfAttacks.contractWithAmountField(
-                DssSignatureValidator.DSS_VISUAL_COMPARISON_PAGES + 2)));
+                DssSignatureValidator.DSS_VISUAL_COMPARISON_PAGES + 2)),
+        Optional.empty());
   }
 
-  private static void assertCosignedWithoutWarning(byte[] signed) {
+  @Test
+  void aVisibleSecondSignatureOverTheTextIsOnlyAnotherSignature() throws IOException {
+    StampPlacement overTheAmount = new StampPlacement(1, 60, 80, 180);
+    RenderedStamp stamp = new RenderedStamp(stampPng(), overTheAmount, overTheAmount.width() / 2);
+
+    assertCosignedWithoutWarning(contract, Optional.of(stamp));
+  }
+
+  private static void assertCosignedWithoutWarning(byte[] signed, Optional<RenderedStamp> stamp) {
     TestPki secondSigner = TestPki.create();
     byte[] cosigned =
         new DssPadesSigner(secondSigner.trustServices())
             .sign(
                 SignatureRequest.of(
                     PdfDocument.of("contrato.pdf", signed), secondSigner.signingKey()),
-                Optional.empty(),
+                stamp,
                 secondSigner.token(),
                 SignatureLevel.B_LTA)
             .content();
@@ -208,11 +224,23 @@ class PdfInsecurityCorpusTest {
     assertThat(report.signatures()).hasSize(2);
     assertThat(report.signatures())
         .noneMatch(check -> details(check).hasSuspiciousChanges())
-        .anyMatch(
-            check -> details(check).laterChanges().contains(LaterChange.SIGNATURES_OR_FORM_FILL));
+        .noneMatch(check -> details(check).laterChanges().contains(LaterChange.FORM_FILL))
+        .anyMatch(check -> details(check).laterChanges().contains(LaterChange.OTHER_SIGNATURES));
   }
 
   // --- Utilidades ------------------------------------------------------------------------------
+
+  private static byte[] stampPng() throws IOException {
+    BufferedImage image = new BufferedImage(400, 200, BufferedImage.TYPE_INT_RGB);
+    Graphics2D graphics = image.createGraphics();
+    graphics.setColor(new Color(0x2E75B6));
+    graphics.fillRect(0, 0, 400, 200);
+    graphics.dispose();
+    try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+      ImageIO.write(image, "png", out);
+      return out.toByteArray();
+    }
+  }
 
   private static byte[] sign(byte[] unsigned) {
     return new DssPadesSigner(pki.trustServices())

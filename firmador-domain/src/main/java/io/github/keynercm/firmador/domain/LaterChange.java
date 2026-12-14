@@ -2,9 +2,13 @@ package io.github.keynercm.firmador.domain;
 
 /** Tipo de cambio que se hizo al documento después de una firma. */
 public enum LaterChange {
-  /** Se agregaron otras firmas o se llenaron campos de formulario; es lo esperable al cofirmar. */
-  SIGNATURES_OR_FORM_FILL(
-      "Se agregaron otras firmas o se llenaron campos de formulario después de esta firma.", false),
+  /** Se agregaron otras firmas o sellos de tiempo de documento; es lo esperable al cofirmar. */
+  OTHER_SIGNATURES("Se agregaron otras firmas después de esta firma.", false),
+  /**
+   * Se llenaron o cambiaron campos de formulario existentes. Es un cambio permitido; si además
+   * cambió lo que se ve (<em>shadow replace</em>), se informa también {@link #VISUAL_DIFFERENCE}.
+   */
+  FORM_FILL("Se llenaron o cambiaron campos de formulario después de esta firma.", false),
   /**
    * Se agregaron, cambiaron o quitaron anotaciones. Es sospechoso porque la apariencia de cualquier
    * anotación puede tapar o imitar el contenido firmado (<em>evil annotation attack</em>), y la

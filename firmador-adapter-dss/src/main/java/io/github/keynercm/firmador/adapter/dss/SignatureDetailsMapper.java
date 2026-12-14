@@ -6,7 +6,9 @@ import eu.europa.esig.dss.diagnostic.DiagnosticData;
 import eu.europa.esig.dss.diagnostic.SignatureWrapper;
 import eu.europa.esig.dss.diagnostic.TimestampWrapper;
 import eu.europa.esig.dss.diagnostic.jaxb.XmlDigestMatcher;
+import eu.europa.esig.dss.diagnostic.jaxb.XmlObjectModification;
 import eu.europa.esig.dss.enumerations.CertificateStatus;
+import eu.europa.esig.dss.enumerations.PdfObjectModificationType;
 import eu.europa.esig.dss.enumerations.TimestampType;
 import eu.europa.esig.dss.jaxb.object.Message;
 import eu.europa.esig.dss.simplereport.SimpleReport;
@@ -20,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -65,7 +68,7 @@ final class SignatureDetailsMapper {
         dataIntact(signature.getDigestMatchers()),
         revocation(diagnostic, signature.getSigningCertificate()),
         signature.getTimestampList().stream().map(SignatureDetailsMapper::timestamp).toList(),
-        laterChanges(signature, trailing),
+        laterChanges(signature, signatureFields(diagnostic), trailing),
         messages(simple.getAdESValidationErrors(signatureId)),
         messages(simple.getAdESValidationWarnings(signatureId)));
   }
@@ -158,11 +161,53 @@ final class SignatureDetailsMapper {
     return TimestampInfo.Kind.OTHER;
   }
 
+  /** Nombres de los campos de todas las firmas y sellos de tiempo de documento del PDF. */
+  static Set<String> signatureFields(DiagnosticData diagnostic) {
+    Set<String> fields = new HashSet<>();
+    diagnostic
+        .getSignatures()
+        .forEach(signature -> fields.addAll(signature.getSignatureFieldNames()));
+    diagnostic
+        .getTimestampList()
+        .forEach(timestamp -> fields.addAll(timestamp.getSignatureFieldNames()));
+    return fields;
+  }
+
+  /**
+   * Separa lo que DSS agrupa como «firmas o formularios»: crear el campo de una firma o de un sello
+   * de tiempo que está en el documento es cofirmar; cualquier otro cambio de campos es llenar el
+   * formulario. Los objetos nuevos sin campo acompañan al cambio principal; solos, cuentan como
+   * formulario, para que nunca quede un cambio sin informar.
+   */
+  static Set<LaterChange> signatureOrFormFill(
+      List<XmlObjectModification> modifications, Set<String> signatureFields) {
+    EnumSet<LaterChange> changes = EnumSet.noneOf(LaterChange.class);
+    boolean accessories = false;
+    for (XmlObjectModification modification : modifications) {
+      boolean created = modification.getAction() == PdfObjectModificationType.CREATION;
+      String field = modification.getFieldName();
+      if (created && field == null) {
+        // Objetos nuevos sin campo, como el perfil de color (/OutputIntents) que acompaña al sello
+        // de una firma visible: van con el cambio principal.
+        accessories = true;
+      } else if (created && signatureFields.contains(field)) {
+        changes.add(LaterChange.OTHER_SIGNATURES);
+      } else {
+        changes.add(LaterChange.FORM_FILL);
+      }
+    }
+    if (accessories && changes.isEmpty()) {
+      changes.add(LaterChange.FORM_FILL);
+    }
+    return changes;
+  }
+
   private static Set<LaterChange> laterChanges(
-      SignatureWrapper signature, EnumSet<LaterChange> trailing) {
+      SignatureWrapper signature, Set<String> signatureFields, EnumSet<LaterChange> trailing) {
     EnumSet<LaterChange> changes = EnumSet.copyOf(trailing);
-    if (notEmpty(signature.getPdfSignatureOrFormFillChanges())) {
-      changes.add(LaterChange.SIGNATURES_OR_FORM_FILL);
+    List<XmlObjectModification> signatureOrFormFill = signature.getPdfSignatureOrFormFillChanges();
+    if (signatureOrFormFill != null) {
+      changes.addAll(signatureOrFormFill(signatureOrFormFill, signatureFields));
     }
     if (notEmpty(signature.getPdfAnnotationChanges())
         || notEmpty(signature.getPdfAnnotationsOverlapConcernedPages())) {
