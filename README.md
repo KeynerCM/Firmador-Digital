@@ -135,6 +135,7 @@ Cada build ejecuta:
 - **Firma LTA sin red:** una PKI de prueba en memoria (raíz, TSA y CRL) prueba la firma PAdES-BASELINE-LTA completa y la falla segura.
 - **Fuzzing:** [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer) prueba con entradas generadas la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas y los hallazgos corren en cada compilación, y la búsqueda de entradas nuevas cada semana ([docs/fuzzing.md](docs/fuzzing.md)).
 - **Ataques a firmas PDF:** un corpus reproduce los ataques de [pdf-insecurity.org](https://pdf-insecurity.org) (USF, ISA, SWA, *shadow* y EAA) y comprueba que Validar no muestre ninguno como una firma válida sin advertencia ([docs/ataques-pdf.md](docs/ataques-pdf.md)).
+- **Documentos grandes:** un expediente de 500 páginas y un escaneado de 94 MiB se firman en LTA, se validan y se cofirman en las pruebas, con el heap de un equipo de 4 GB ([docs/documentos-grandes.md](docs/documentos-grandes.md)).
 
 En GitHub además corren CodeQL, revisión de dependencias en cada PR, una prueba de PKCS#11 contra un token SoftHSM, Dependabot y OpenSSF Scorecard. El modelo de amenazas está en [docs/seguridad.md](docs/seguridad.md).
 

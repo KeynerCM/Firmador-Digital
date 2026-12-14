@@ -28,7 +28,7 @@ Los documentos de partida se validan antes como firmas LTA limpias, sin cambios 
 | Shadow hide-and-replace | Antes de firmar incluye otro árbol de páginas sin usar; después cambia solo la referencia del catálogo | Atención: cambios no clasificados y diferencia visual |
 | EAA | Agrega una anotación cuya apariencia tapa el monto con el falso | Atención: anotaciones agregadas |
 
-Dos casos legítimos comprueban que no haya falsas alarmas: **cofirmar** (en un documento corto y en uno largo) no se advierte. Una **nota de un revisor** sí se advierte, por la decisión que se explica más abajo.
+Los casos legítimos comprueban que no haya falsas alarmas: **cofirmar** (en un documento corto, en uno largo y con el sello encima del texto) no se advierte. Una **nota de un revisor** sí se advierte, por la decisión que se explica más abajo.
 
 ## Hallazgos
 
@@ -38,7 +38,7 @@ El corpus encontró tres casos que el validador daba como válidos sin advertenc
 |---|---|---|
 | EAA | DSS compara a ojo la revisión firmada con el documento final, pero quita las anotaciones nuevas antes de comparar y las informa aparte como cambio permitido. Una anotación que tapaba el monto salía como «firma válida a largo plazo», y el aviso quedaba escondido en el detalle | Las anotaciones agregadas, cambiadas o quitadas después de firmar cuentan como cambio sospechoso. La apariencia de cualquier anotación puede dibujar lo que quiera, así que no se puede distinguir una nota de un engaño sin mirarla |
 | ISA sin xref | DSS y PDFBox siguen el último `startxref` y no ven los objetos agregados sin tabla de referencias. La firma salía limpia, aunque un lector que reconstruye el archivo los muestra | `TrailingData` advierte si después del último `%%EOF` hay algo más que espacios en blanco |
-| Shadow replace en documentos largos | DSS solo compara a ojo documentos de hasta 10 páginas. En uno de 11 páginas, llenar un campo con el monto falso salía como «se llenó un formulario», sin advertencia | Si alguna firma tiene firmas o campos llenados después y DSS no vio diferencias, y el documento tiene más de 10 páginas, se valida otra vez comparando todas las páginas. Solo pagan esa segunda pasada los documentos con ese tipo de cambio |
+| Shadow replace en documentos largos | DSS solo compara a ojo documentos de hasta 10 páginas. En uno de 11 páginas, llenar un campo con el monto falso salía como «se llenó un formulario», sin advertencia | Si alguna firma tiene campos llenados después y DSS no vio diferencias, y el documento tiene más de 10 páginas, se valida otra vez comparando todas las páginas. Solo pagan esa segunda pasada los documentos con campos llenados; las firmas agregadas después se distinguen de los campos llenados y no la necesitan ([documentos-grandes.md](documentos-grandes.md)) |
 
 ## Límites
 

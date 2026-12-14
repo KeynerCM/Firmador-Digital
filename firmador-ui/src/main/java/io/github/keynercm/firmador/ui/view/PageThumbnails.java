@@ -42,8 +42,8 @@ final class PageThumbnails extends ListView<Integer> {
     this.executor = executor;
     getStyleClass().add("thumbnails");
     setItems(pageNumbers);
-    setPrefWidth(156);
-    setMinWidth(156);
+    setPrefWidth(170);
+    setMinWidth(170);
     setCellFactory(list -> new ThumbnailCell());
 
     model

@@ -238,7 +238,7 @@ class MainViewSnapshotTest {
                     new TimestampInfo(
                         TimestampInfo.Kind.DOCUMENT, signed.plusSeconds(60), "TSA SINPE v3", true))
                 : List.of(),
-            longTerm ? Set.of() : Set.of(LaterChange.SIGNATURES_OR_FORM_FILL),
+            longTerm ? Set.of() : Set.of(LaterChange.OTHER_SIGNATURES),
             List.of(),
             longTerm ? List.of() : List.of("The signature does not contain a time-stamp."));
     return new SignatureCheck(

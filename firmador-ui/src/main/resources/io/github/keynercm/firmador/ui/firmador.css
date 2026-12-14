@@ -337,6 +337,38 @@
 .scroll-bar { -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: -fd-thumb; -fx-background-radius: 999; }
 .scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-padding: 0; -fx-pref-height: 0; -fx-pref-width: 0; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-padding: 0; -fx-shape: null; }
+/*
+ * En las listas el ancho de la barra sale de los botones de flecha, que aquí miden 0, y Modena le
+ * resta un píxel más: sin un ancho propio la barra queda en ~3 px y el pulgar no se ve.
+ */
+.list-view > .virtual-flow > .scroll-bar:vertical { -fx-pref-width: 12; -fx-padding: 0; }
+.list-view > .virtual-flow > .scroll-bar:horizontal { -fx-pref-height: 12; -fx-padding: 0; }
+.list-view > .virtual-flow > .corner { -fx-background-color: transparent; }
+/*
+ * Las miniaturas pueden ser cientos: su barra es más ancha, tiene flechas para avanzar de a poco y
+ * el pulgar se oscurece al pasar el puntero para que se note que se puede arrastrar.
+ */
+.thumbnails > .virtual-flow > .scroll-bar:vertical { -fx-pref-width: 18; }
+.thumbnails > .virtual-flow > .scroll-bar > .thumb { -fx-background-insets: 2 3 2 3; }
+.thumbnails > .virtual-flow > .scroll-bar > .thumb:hover,
+.thumbnails > .virtual-flow > .scroll-bar > .thumb:pressed { -fx-background-color: -fd-muted; }
+.thumbnails > .virtual-flow > .scroll-bar > .increment-button,
+.thumbnails > .virtual-flow > .scroll-bar > .decrement-button {
+  -fx-background-color: transparent;
+  -fx-padding: 5 4 5 4;
+  -fx-pref-width: -1;
+  -fx-pref-height: -1;
+}
+.thumbnails > .virtual-flow > .scroll-bar > .increment-button > .increment-arrow,
+.thumbnails > .virtual-flow > .scroll-bar > .decrement-button > .decrement-arrow {
+  -fx-background-color: -fd-muted;
+  -fx-padding: 3 5 3 5;
+}
+.thumbnails > .virtual-flow > .scroll-bar > .increment-button > .increment-arrow { -fx-shape: "M0 0 H10 L5 6 Z"; }
+.thumbnails > .virtual-flow > .scroll-bar > .decrement-button > .decrement-arrow { -fx-shape: "M0 6 H10 L5 0 Z"; }
+.thumbnails > .virtual-flow > .scroll-bar > .increment-button:hover > .increment-arrow,
+.thumbnails > .virtual-flow > .scroll-bar > .decrement-button:hover > .decrement-arrow { -fx-background-color: -fd-text; }
 
 /* Validación detallada */
 .doc-bar {
@@ -506,7 +538,7 @@
   -fd-muted: #9aa8bd;
   -fd-placeholder: #7d8ca3;
   -fd-faint: #6c7a90;
-  -fd-thumb: #3a4963;
+  -fd-thumb: #5b6b86;
   -fd-link: #7aa7ff;
   -fd-link-strong: #9cbcff;
   -fd-info-text: #bfd4ff;
