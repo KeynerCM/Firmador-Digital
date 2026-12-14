@@ -337,6 +337,14 @@
 .scroll-bar { -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: -fd-thumb; -fx-background-radius: 999; }
 .scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-padding: 0; -fx-pref-height: 0; -fx-pref-width: 0; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-padding: 0; -fx-shape: null; }
+/*
+ * En las listas el ancho de la barra sale de los botones de flecha, que aquí miden 0, y Modena le
+ * resta un píxel más: sin un ancho propio la barra queda en ~3 px y el pulgar no se ve.
+ */
+.list-view > .virtual-flow > .scroll-bar:vertical { -fx-pref-width: 12; -fx-padding: 0; }
+.list-view > .virtual-flow > .scroll-bar:horizontal { -fx-pref-height: 12; -fx-padding: 0; }
+.list-view > .virtual-flow > .corner { -fx-background-color: transparent; }
 
 /* Validación detallada */
 .doc-bar {
@@ -506,7 +514,7 @@
   -fd-muted: #9aa8bd;
   -fd-placeholder: #7d8ca3;
   -fd-faint: #6c7a90;
-  -fd-thumb: #3a4963;
+  -fd-thumb: #5b6b86;
   -fd-link: #7aa7ff;
   -fd-link-strong: #9cbcff;
   -fd-info-text: #bfd4ff;
