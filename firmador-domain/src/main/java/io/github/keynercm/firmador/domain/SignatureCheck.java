@@ -1,5 +1,8 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.translatable;
+import static io.github.keynercm.firmador.domain.Texts.translate;
+
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
@@ -82,13 +85,13 @@ public record SignatureCheck(
   /** Veredicto de una firma, tal como lo resume GAUDI. */
   public enum Verdict {
     /** Válida y con validez a largo plazo (LTA). */
-    VALID_LONG_TERM("Firma válida a largo plazo"),
+    VALID_LONG_TERM(translatable("Firma válida a largo plazo")),
     /** Válida hoy, pero sin garantía de validez en el tiempo (no es LTA). */
-    VALID_SHORT_TERM("Firma válida, sin garantía de validez en el tiempo"),
+    VALID_SHORT_TERM(translatable("Firma válida, sin garantía de validez en el tiempo")),
     /** No se pudo determinar la validez. */
-    INDETERMINATE("Validez indeterminada"),
+    INDETERMINATE(translatable("Validez indeterminada")),
     /** La firma no es válida. */
-    INVALID("Firma inválida");
+    INVALID(translatable("Firma inválida"));
 
     private final String description;
 
@@ -98,7 +101,7 @@ public record SignatureCheck(
 
     /** {@return descripción para el usuario} */
     public String description() {
-      return description;
+      return translate(description);
     }
   }
 }

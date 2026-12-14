@@ -1,37 +1,45 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.translatable;
+import static io.github.keynercm.firmador.domain.Texts.translate;
+
 /** Tipo de cambio que se hizo al documento después de una firma. */
 public enum LaterChange {
   /** Se agregaron otras firmas o sellos de tiempo de documento; es lo esperable al cofirmar. */
-  OTHER_SIGNATURES("Se agregaron otras firmas después de esta firma.", false),
+  OTHER_SIGNATURES(translatable("Se agregaron otras firmas después de esta firma."), false),
   /**
    * Se llenaron o cambiaron campos de formulario existentes. Es un cambio permitido; si además
    * cambió lo que se ve (<em>shadow replace</em>), se informa también {@link #VISUAL_DIFFERENCE}.
    */
-  FORM_FILL("Se llenaron o cambiaron campos de formulario después de esta firma.", false),
+  FORM_FILL(
+      translatable("Se llenaron o cambiaron campos de formulario después de esta firma."), false),
   /**
    * Se agregaron, cambiaron o quitaron anotaciones. Es sospechoso porque la apariencia de cualquier
    * anotación puede tapar o imitar el contenido firmado (<em>evil annotation attack</em>), y la
    * comparación visual de DSS deja fuera las anotaciones nuevas.
    */
   ANNOTATIONS(
-      "Se agregaron, cambiaron o quitaron anotaciones (comentarios, marcas o cuadros de texto)"
-          + " después de esta firma. Una anotación puede tapar o imitar el contenido firmado.",
+      translatable(
+          "Se agregaron, cambiaron o quitaron anotaciones (comentarios, marcas o cuadros de texto)"
+              + " después de esta firma. Una anotación puede tapar o imitar el contenido firmado."),
       true),
   /** Hay cambios que no encajan en ninguna categoría permitida. */
   UNDEFINED(
-      "Hay cambios no clasificados después de esta firma: el contenido pudo haberse alterado.",
+      translatable(
+          "Hay cambios no clasificados después de esta firma: el contenido pudo haberse"
+              + " alterado."),
       true),
   /** Alguna página se ve distinta de como estaba al firmar. */
-  VISUAL_DIFFERENCE("Alguna página se ve distinta de como estaba al firmar.", true),
+  VISUAL_DIFFERENCE(translatable("Alguna página se ve distinta de como estaba al firmar."), true),
   /**
    * El archivo sigue después de su último fin ({@code %%EOF}) con datos que no forman una revisión
    * (<em>incremental saving attack</em> sin tabla de referencias). Este programa y DSS los ignoran,
    * pero un lector que reconstruye el archivo podría mostrarlos.
    */
   TRAILING_DATA(
-      "El archivo tiene datos después de su final que no forman parte de ninguna revisión. Otros"
-          + " lectores de PDF podrían mostrarlos en lugar de lo firmado.",
+      translatable(
+          "El archivo tiene datos después de su final que no forman parte de ninguna revisión. Otros"
+              + " lectores de PDF podrían mostrarlos en lugar de lo firmado."),
       true);
 
   private final String description;
@@ -44,7 +52,7 @@ public enum LaterChange {
 
   /** {@return descripción para el usuario} */
   public String description() {
-    return description;
+    return translate(description);
   }
 
   /**

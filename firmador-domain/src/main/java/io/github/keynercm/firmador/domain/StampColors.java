@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.util.regex.Pattern;
 
 /** Validación de los colores de las plantillas de sello. */
@@ -12,7 +14,7 @@ final class StampColors {
 
   static void requireHex(String color) {
     if (!HEX_COLOR.matcher(color).matches()) {
-      throw new IllegalArgumentException("El color debe tener el formato #RRGGBB: " + color);
+      throw new IllegalArgumentException(tr("El color debe tener el formato #RRGGBB: %s", color));
     }
   }
 }

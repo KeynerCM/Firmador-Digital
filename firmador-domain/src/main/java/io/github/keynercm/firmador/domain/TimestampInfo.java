@@ -1,5 +1,8 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.translatable;
+import static io.github.keynercm.firmador.domain.Texts.translate;
+
 import java.time.Instant;
 import java.util.Objects;
 
@@ -16,13 +19,13 @@ public record TimestampInfo(Kind kind, Instant productionTime, String producer, 
   /** Tipo de sello de tiempo. */
   public enum Kind {
     /** Sello sobre el valor de la firma (nivel B-T). */
-    SIGNATURE("Sello de tiempo de la firma"),
+    SIGNATURE(translatable("Sello de tiempo de la firma")),
     /** Sello de tiempo de documento, que protege también los datos de validación (nivel LTA). */
-    DOCUMENT("Sello de tiempo de documento"),
+    DOCUMENT(translatable("Sello de tiempo de documento")),
     /** Sello sobre el contenido, previo a la firma. */
-    CONTENT("Sello de tiempo del contenido"),
+    CONTENT(translatable("Sello de tiempo del contenido")),
     /** Otro tipo de sello. */
-    OTHER("Sello de tiempo");
+    OTHER(translatable("Sello de tiempo"));
 
     private final String description;
 
@@ -32,7 +35,7 @@ public record TimestampInfo(Kind kind, Instant productionTime, String producer, 
 
     /** {@return descripción para el usuario} */
     public String description() {
-      return description;
+      return translate(description);
     }
   }
 

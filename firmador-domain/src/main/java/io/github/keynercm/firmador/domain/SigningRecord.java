@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.time.Instant;
 import java.util.Objects;
 
@@ -42,12 +44,12 @@ public record SigningRecord(
     check(signer, "signer", MAX_NAME_LENGTH);
     Objects.requireNonNull(sha256, "sha256");
     if (sha256.length() != 64) {
-      throw new IllegalArgumentException("El resumen debe ser SHA-256 en hexadecimal");
+      throw new IllegalArgumentException(tr("El resumen debe ser SHA-256 en hexadecimal"));
     }
     for (int index = 0; index < sha256.length(); index++) {
       char character = sha256.charAt(index);
       if ((character < '0' || character > '9') && (character < 'a' || character > 'f')) {
-        throw new IllegalArgumentException("El resumen debe ser SHA-256 en hexadecimal");
+        throw new IllegalArgumentException(tr("El resumen debe ser SHA-256 en hexadecimal"));
       }
     }
   }
@@ -55,11 +57,11 @@ public record SigningRecord(
   private static void check(String value, String field, int maxLength) {
     Objects.requireNonNull(value, field);
     if (value.isBlank() || value.length() > maxLength) {
-      throw new IllegalArgumentException(field + " vacío o demasiado largo");
+      throw new IllegalArgumentException(tr("%s vacío o demasiado largo", field));
     }
     for (int index = 0; index < value.length(); index++) {
       if (Character.isISOControl(value.charAt(index))) {
-        throw new IllegalArgumentException(field + " con caracteres de control");
+        throw new IllegalArgumentException(tr("%s con caracteres de control", field));
       }
     }
   }

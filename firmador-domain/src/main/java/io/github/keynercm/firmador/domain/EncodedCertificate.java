@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -27,7 +29,7 @@ public final class EncodedCertificate {
   public static EncodedCertificate ofDer(byte[] der) {
     Objects.requireNonNull(der, "der");
     if (der.length == 0) {
-      throw new IllegalArgumentException("El certificado no puede estar vacío");
+      throw new IllegalArgumentException(tr("El certificado no puede estar vacío"));
     }
     return new EncodedCertificate(der.clone());
   }

@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -20,13 +22,13 @@ public record RelativeStampPosition(
   /** Valida la posición. */
   public RelativeStampPosition {
     if (page < 1) {
-      throw new IllegalArgumentException("La página debe ser 1 o mayor");
+      throw new IllegalArgumentException(tr("La página debe ser 1 o mayor"));
     }
     if (!inUnitRange(xRatio) || !inUnitRange(yRatio)) {
-      throw new IllegalArgumentException("La posición relativa debe estar entre 0 y 1");
+      throw new IllegalArgumentException(tr("La posición relativa debe estar entre 0 y 1"));
     }
     if (!(Double.isFinite(width) && width > 0 && width <= StampTemplate.MAX_SIZE)) {
-      throw new IllegalArgumentException("El ancho del sello debe estar entre 0 y 600 puntos");
+      throw new IllegalArgumentException(tr("El ancho del sello debe estar entre 0 y 600 puntos"));
     }
   }
 
@@ -128,12 +130,11 @@ public record RelativeStampPosition(
     Objects.requireNonNull(template, "template");
     if (page > pages.size()) {
       throw new SigningException(
-          "El documento tiene "
-              + pages.size()
-              + (pages.size() == 1 ? " página" : " páginas")
-              + "; no existe la página "
-              + describePage()
-              + ".");
+          pages.size() == 1
+              ? tr("El documento tiene 1 página; no existe la página %s.", describePage())
+              : tr(
+                  "El documento tiene %d páginas; no existe la página %s.",
+                  pages.size(), describePage()));
     }
     int number = fromEnd ? pages.size() - page + 1 : page;
     PageSize size = pages.get(number - 1);
@@ -156,9 +157,9 @@ public record RelativeStampPosition(
       return String.valueOf(page);
     }
     return switch (page) {
-      case 1 -> "última";
-      case 2 -> "penúltima";
-      default -> page + " desde el final";
+      case 1 -> tr("última");
+      case 2 -> tr("penúltima");
+      default -> tr("%d desde el final", page);
     };
   }
 

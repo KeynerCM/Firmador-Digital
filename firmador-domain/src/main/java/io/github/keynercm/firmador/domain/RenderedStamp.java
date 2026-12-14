@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -25,10 +27,10 @@ public final class RenderedStamp {
     Objects.requireNonNull(png, "png");
     this.placement = Objects.requireNonNull(placement, "placement");
     if (png.length == 0) {
-      throw new IllegalArgumentException("La imagen del sello está vacía");
+      throw new IllegalArgumentException(tr("La imagen del sello está vacía"));
     }
     if (!(height > 0 && Double.isFinite(height))) {
-      throw new IllegalArgumentException("El alto del sello debe ser positivo");
+      throw new IllegalArgumentException(tr("El alto del sello debe ser positivo"));
     }
     this.png = png.clone();
     this.height = height;
