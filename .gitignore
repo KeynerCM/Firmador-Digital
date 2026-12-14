@@ -35,3 +35,6 @@ private/
 
 # Registros
 *.log
+
+# Corpus que Jazzer genera al hacer fuzzing (las semillas versionadas están en src/test/resources)
+.cifuzz-corpus/

@@ -48,10 +48,14 @@ public final class PdfBoxPreview implements PdfPreview {
     try (PDDocument pdf = open(document)) {
       List<PageSize> sizes = new ArrayList<>(pdf.getNumberOfPages());
       for (PDPage page : pdf.getPages()) {
-        sizes.add(visibleSize(page));
+        sizes.add(visibleSize(page, sizes.size() + 1));
       }
       return List.copyOf(sizes);
-    } catch (IOException e) {
+    } catch (SigningException e) {
+      throw e;
+    } catch (IOException | RuntimeException e) {
+      // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
+      // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
       throw new SigningException("No se pudo leer el documento PDF.", e);
     }
   }
@@ -67,15 +71,18 @@ public final class PdfBoxPreview implements PdfPreview {
         throw new SigningException(
             "La página " + page + " no existe; el documento tiene " + pdf.getNumberOfPages() + ".");
       }
-      PageSize size = visibleSize(pdf.getPage(page - 1));
-      double pixels = size.width() * scale * size.height() * scale;
-      if (pixels > MAX_PIXELS) {
+      PageSize size = visibleSize(pdf.getPage(page - 1), page);
+      if (pixels(size, scale) > MAX_PIXELS) {
         throw new SigningException("La página es demasiado grande para mostrarla a esta escala.");
       }
       BufferedImage image =
           new PDFRenderer(pdf).renderImage(page - 1, (float) scale, ImageType.RGB);
       return new PageImage(toPng(image), image.getWidth(), image.getHeight());
-    } catch (IOException e) {
+    } catch (SigningException e) {
+      throw e;
+    } catch (IOException | RuntimeException e) {
+      // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
+      // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
       throw new SigningException("No se pudo dibujar la página " + page + ".", e);
     }
   }
@@ -89,12 +96,33 @@ public final class PdfBoxPreview implements PdfPreview {
     }
   }
 
-  private static PageSize visibleSize(PDPage page) {
+  /**
+   * Píxeles de la imagen que PDFBox reservaría para la página: cada lado se redondea hacia arriba y
+   * tiene al menos un píxel. Multiplicar los puntos no basta: una página de 10⁵⁷ por 0,01 puntos da
+   * un producto pequeño, pero una imagen de miles de millones de píxeles de ancho por uno de alto
+   * (hallazgo del fuzzing, docs/fuzzing.md).
+   */
+  static double pixels(PageSize size, double scale) {
+    double width = Math.max(1, Math.ceil(size.width() * scale));
+    double height = Math.max(1, Math.ceil(size.height() * scale));
+    return width * height;
+  }
+
+  /**
+   * Tamaño visible de la página. Un PDF dañado o manipulado puede declarar un recuadro sin
+   * superficie (ancho o alto cero) o con números que no son finitos; ese documento se rechaza con
+   * un mensaje en vez de dejar pasar un tamaño inválido (hallazgo del fuzzing, docs/fuzzing.md).
+   */
+  private static PageSize visibleSize(PDPage page, int number) {
     PDRectangle box = page.getCropBox();
+    double width = box.getWidth();
+    double height = box.getHeight();
+    if (!(width > 0 && height > 0 && Double.isFinite(width) && Double.isFinite(height))) {
+      throw new SigningException(
+          "La página " + number + " del documento no tiene un tamaño válido: el PDF está dañado.");
+    }
     boolean rotated = page.getRotation() % 180 != 0;
-    return rotated
-        ? new PageSize(box.getHeight(), box.getWidth())
-        : new PageSize(box.getWidth(), box.getHeight());
+    return rotated ? new PageSize(height, width) : new PageSize(width, height);
   }
 
   private static byte[] toPng(BufferedImage image) throws IOException {

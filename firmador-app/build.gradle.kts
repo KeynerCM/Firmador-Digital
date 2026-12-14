@@ -17,6 +17,8 @@ dependencies {
 
   testImplementation(libs.archunit)
   testImplementation(testFixtures(project(":firmador-adapter-dss")))
+  // Fuzzing con Jazzer (docs/fuzzing.md).
+  testImplementation(libs.jazzer.junit)
 }
 
 application {

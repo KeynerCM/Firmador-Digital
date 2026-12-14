@@ -63,7 +63,9 @@ public final class PdfBoxContentInspector implements PdfContentInspector {
     } catch (InvalidPasswordException e) {
       throw new SigningException(
           "El documento está protegido con contraseña. Quite la protección antes de firmarlo.", e);
-    } catch (IOException e) {
+    } catch (IOException | RuntimeException e) {
+      // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
+      // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
       throw new SigningException("No se pudo leer el documento PDF.", e);
     }
   }

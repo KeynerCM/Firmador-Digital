@@ -12,6 +12,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import javax.imageio.ImageIO;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
@@ -49,6 +52,68 @@ class PdfBoxPreviewTest {
         .containsExactly(
             new PageSize(PDRectangle.LETTER.getWidth(), PDRectangle.LETTER.getHeight()),
             new PageSize(PDRectangle.A4.getHeight(), PDRectangle.A4.getWidth()));
+  }
+
+  @Test
+  void rejectsAPageWithoutAreaWithAMessage() throws IOException {
+    // Hallazgo del fuzzing: un recuadro sin superficie dejaba escapar IllegalArgumentException.
+    PdfDocument flat;
+    try (PDDocument document = new PDDocument()) {
+      document.addPage(new PDPage(PDRectangle.LETTER));
+      document.addPage(new PDPage(new PDRectangle(0, 0, 612, 0)));
+      flat = PdfDocument.of("sin-alto.pdf", save(document));
+    }
+
+    assertThatThrownBy(() -> PREVIEW.pageSizes(flat))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("La página 2 del documento no tiene un tamaño válido");
+    assertThatThrownBy(() -> PREVIEW.renderPage(flat, 2, 1.0))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("página 2");
+    assertThat(PREVIEW.renderPage(flat, 1, 0.25).widthPixels()).isPositive();
+  }
+
+  @Test
+  void rejectsABrokenPageTreeWithAMessage() throws IOException {
+    // Hallazgo del fuzzing: el árbol declara una página que no tiene y PDFBox lanzaba
+    // IllegalStateException al pedirla.
+    PdfDocument broken;
+    try (PDDocument document = new PDDocument()) {
+      document.addPage(new PDPage(PDRectangle.LETTER));
+      COSDictionary pages = document.getDocumentCatalog().getPages().getCOSObject();
+      pages.setItem(COSName.KIDS, new COSArray());
+      pages.setInt(COSName.COUNT, 1);
+      broken = PdfDocument.of("arbol-roto.pdf", save(document));
+    }
+
+    assertThatThrownBy(() -> PREVIEW.renderPage(broken, 1, 1.0))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("No se pudo dibujar la página 1");
+  }
+
+  @Test
+  void countsThePixelsOfEachSideRoundedUpLikeTheRenderer() {
+    // Hallazgo del fuzzing: el producto de los puntos es pequeño, la imagen no.
+    PageSize sliver = new PageSize(1e9, 0.001);
+
+    assertThat(sliver.width() * sliver.height()).isLessThan(PdfBoxPreview.MAX_PIXELS);
+    assertThat(PdfBoxPreview.pixels(sliver, 1.0)).isGreaterThan(PdfBoxPreview.MAX_PIXELS);
+    assertThat(PdfBoxPreview.pixels(new PageSize(612, 792), 1.0)).isEqualTo(612.0 * 792);
+    assertThat(PdfBoxPreview.pixels(new PageSize(0.2, 0.2), 1.0)).isEqualTo(1.0);
+  }
+
+  @Test
+  void refusesToDrawASliverPageInsteadOfRunningOutOfMemory() throws IOException {
+    PdfDocument sliver;
+    try (PDDocument document = new PDDocument()) {
+      // 10⁹ × 0,001 puntos: el producto (10⁶) pasaba el límite; la imagen no cabe en memoria.
+      document.addPage(new PDPage(new PDRectangle(1e9f, 0.001f)));
+      sliver = PdfDocument.of("tira.pdf", save(document));
+    }
+
+    assertThatThrownBy(() -> PREVIEW.renderPage(sliver, 1, 0.25))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("demasiado grande");
   }
 
   @Test

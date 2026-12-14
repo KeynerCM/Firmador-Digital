@@ -133,6 +133,7 @@ Cada build ejecuta:
 - **Dependencias:** versiones bloqueadas y verificación de sumas SHA-256 de cada artefacto.
 
 - **Firma LTA sin red:** una PKI de prueba en memoria (raíz, TSA y CRL) prueba la firma PAdES-BASELINE-LTA completa y la falla segura.
+- **Fuzzing:** [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer) prueba con entradas generadas la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas y los hallazgos corren en cada compilación, y la búsqueda de entradas nuevas cada semana ([docs/fuzzing.md](docs/fuzzing.md)).
 
 En GitHub además corren CodeQL, revisión de dependencias en cada PR, una prueba de PKCS#11 contra un token SoftHSM, Dependabot y OpenSSF Scorecard. El modelo de amenazas está en [docs/seguridad.md](docs/seguridad.md).
 
