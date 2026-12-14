@@ -23,7 +23,7 @@ La herramienta es [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer), c
 Cada objetivo tiene sus semillas en `src/test/resources/<paquete>/<Prueba>Inputs/<método>/`:
 
 - **PDFBox:** un PDF con texto y una página girada con recorte, y otro con JavaScript al abrir, un enlace y un archivo incrustado.
-- **DSS:** un PDF sin firma y dos firmados (B-B y B-LTA) con la PKI de prueba.
+- **DSS:** un PDF sin firma, dos firmados (B-B y B-LTA) con la PKI de prueba y tres ataques del [corpus de pdf-insecurity.org](ataques-pdf.md) (guardado incremental, envoltura de la firma y anotación), que llevan al fuzzer al análisis de modificaciones de DSS.
 - **JSON y ajustes:** archivos completos y otros con valores inválidos.
 
 Cuando Jazzer encuentra una entrada que rompe el contrato, la guarda en esa misma carpeta (`crash-…`, `timeout-…`). Al corregir el error, la entrada se versiona y queda como prueba de regresión.

@@ -63,16 +63,18 @@ class SignatureDetailsTest {
   }
 
   @Test
-  void onlyUndefinedOrVisualChangesAreSuspicious() {
+  void onlyOtherSignaturesAndFormFillAreNotSuspicious() {
     assertThat(
             details(List.of(), EnumSet.of(LaterChange.SIGNATURES_OR_FORM_FILL))
                 .hasSuspiciousChanges())
         .isFalse();
     assertThat(details(List.of(), EnumSet.of(LaterChange.ANNOTATIONS)).hasSuspiciousChanges())
-        .isFalse();
+        .isTrue();
     assertThat(details(List.of(), EnumSet.of(LaterChange.UNDEFINED)).hasSuspiciousChanges())
         .isTrue();
     assertThat(details(List.of(), EnumSet.of(LaterChange.VISUAL_DIFFERENCE)).hasSuspiciousChanges())
+        .isTrue();
+    assertThat(details(List.of(), EnumSet.of(LaterChange.TRAILING_DATA)).hasSuspiciousChanges())
         .isTrue();
   }
 
