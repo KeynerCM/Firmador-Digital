@@ -37,7 +37,10 @@ public final class DssSignatureValidator implements SignatureValidator {
           new PDFDocumentValidator(new InMemoryDocument(document.content()));
       validator.setCertificateVerifier(CertificateVerifiers.forValidation(services));
       Reports reports = validator.validateDocument();
-      return toReport(reports.getSimpleReport(), reports.getDiagnosticData());
+      return toReport(
+          reports.getSimpleReport(),
+          reports.getDiagnosticData(),
+          TrailingData.present(document.content()));
     } catch (SigningException e) {
       throw e;
     } catch (RuntimeException e) {
@@ -45,7 +48,8 @@ public final class DssSignatureValidator implements SignatureValidator {
     }
   }
 
-  private static ValidationReport toReport(SimpleReport report, DiagnosticData diagnostic) {
+  private static ValidationReport toReport(
+      SimpleReport report, DiagnosticData diagnostic, boolean trailingData) {
     List<SignatureCheck> checks =
         report.getSignatureIdList().stream()
             .map(id ->
@@ -56,7 +60,7 @@ public final class DssSignatureValidator implements SignatureValidator {
                     Optional.ofNullable(report.getSubIndication(id)).map(Enum::name),
                     LevelMapping.fromDss(report.getSignatureFormat(id)),
                     Optional.ofNullable(report.getSigningTime(id)).map(Date::toInstant),
-                    Optional.of(SignatureDetailsMapper.map(id, report, diagnostic))))
+                    Optional.of(SignatureDetailsMapper.map(id, report, diagnostic, trailingData))))
             .toList();
     return new ValidationReport(checks);
   }

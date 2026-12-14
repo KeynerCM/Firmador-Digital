@@ -5,17 +5,30 @@ public enum LaterChange {
   /** Se agregaron otras firmas o se llenaron campos de formulario; es lo esperable al cofirmar. */
   SIGNATURES_OR_FORM_FILL(
       "Se agregaron otras firmas o se llenaron campos de formulario después de esta firma.", false),
-  /** Se agregaron, cambiaron o quitaron anotaciones. */
+  /**
+   * Se agregaron, cambiaron o quitaron anotaciones. Es sospechoso porque la apariencia de cualquier
+   * anotación puede tapar o imitar el contenido firmado (<em>evil annotation attack</em>), y la
+   * comparación visual de DSS deja fuera las anotaciones nuevas.
+   */
   ANNOTATIONS(
-      "Se agregaron, cambiaron o quitaron anotaciones (comentarios o marcas) después de esta"
-          + " firma.",
-      false),
+      "Se agregaron, cambiaron o quitaron anotaciones (comentarios, marcas o cuadros de texto)"
+          + " después de esta firma. Una anotación puede tapar o imitar el contenido firmado.",
+      true),
   /** Hay cambios que no encajan en ninguna categoría permitida. */
   UNDEFINED(
       "Hay cambios no clasificados después de esta firma: el contenido pudo haberse alterado.",
       true),
   /** Alguna página se ve distinta de como estaba al firmar. */
-  VISUAL_DIFFERENCE("Alguna página se ve distinta de como estaba al firmar.", true);
+  VISUAL_DIFFERENCE("Alguna página se ve distinta de como estaba al firmar.", true),
+  /**
+   * El archivo sigue después de su último fin ({@code %%EOF}) con datos que no forman una revisión
+   * (<em>incremental saving attack</em> sin tabla de referencias). Este programa y DSS los ignoran,
+   * pero un lector que reconstruye el archivo podría mostrarlos.
+   */
+  TRAILING_DATA(
+      "El archivo tiene datos después de su final que no forman parte de ninguna revisión. Otros"
+          + " lectores de PDF podrían mostrarlos en lugar de lo firmado.",
+      true);
 
   private final String description;
   private final boolean suspicious;

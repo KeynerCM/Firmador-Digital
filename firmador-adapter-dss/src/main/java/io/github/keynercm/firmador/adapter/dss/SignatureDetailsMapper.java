@@ -31,8 +31,21 @@ final class SignatureDetailsMapper {
 
   private SignatureDetailsMapper() {}
 
-  static SignatureDetails map(String signatureId, SimpleReport simple, DiagnosticData diagnostic) {
+  /**
+   * Arma el detalle de una firma.
+   *
+   * @param signatureId identificador de la firma en los informes
+   * @param simple informe simple
+   * @param diagnostic datos de diagnóstico
+   * @param trailingData si el archivo tiene datos después de su final ({@link TrailingData}), que
+   *     se anotan como cambio posterior a todas las firmas
+   * @return el detalle
+   */
+  static SignatureDetails map(
+      String signatureId, SimpleReport simple, DiagnosticData diagnostic, boolean trailingData) {
     SignatureWrapper signature = diagnostic.getSignatureById(signatureId);
+    EnumSet<LaterChange> trailing =
+        trailingData ? EnumSet.of(LaterChange.TRAILING_DATA) : EnumSet.noneOf(LaterChange.class);
     if (signature == null) {
       return new SignatureDetails(
           List.of(),
@@ -41,7 +54,7 @@ final class SignatureDetailsMapper {
           false,
           RevocationInfo.unknown(),
           List.of(),
-          Set.of(),
+          trailing,
           messages(simple.getAdESValidationErrors(signatureId)),
           messages(simple.getAdESValidationWarnings(signatureId)));
     }
@@ -52,7 +65,7 @@ final class SignatureDetailsMapper {
         dataIntact(signature.getDigestMatchers()),
         revocation(diagnostic, signature.getSigningCertificate()),
         signature.getTimestampList().stream().map(SignatureDetailsMapper::timestamp).toList(),
-        laterChanges(signature),
+        laterChanges(signature, trailing),
         messages(simple.getAdESValidationErrors(signatureId)),
         messages(simple.getAdESValidationWarnings(signatureId)));
   }
@@ -145,8 +158,9 @@ final class SignatureDetailsMapper {
     return TimestampInfo.Kind.OTHER;
   }
 
-  private static Set<LaterChange> laterChanges(SignatureWrapper signature) {
-    Set<LaterChange> changes = EnumSet.noneOf(LaterChange.class);
+  private static Set<LaterChange> laterChanges(
+      SignatureWrapper signature, EnumSet<LaterChange> trailing) {
+    EnumSet<LaterChange> changes = EnumSet.copyOf(trailing);
     if (notEmpty(signature.getPdfSignatureOrFormFillChanges())) {
       changes.add(LaterChange.SIGNATURES_OR_FORM_FILL);
     }
