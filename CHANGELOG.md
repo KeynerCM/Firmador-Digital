@@ -17,6 +17,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Security
 
+- **Corpus de ataques a firmas PDF** de pdf-insecurity.org (USF, ISA, SWA, *shadow* y EAA) en las pruebas (amenaza T9, `docs/ataques-pdf.md`). Encontró tres casos que Validar daba como válidos sin advertencia, corregidos en las entradas siguientes.
+- Validar advierte en la tarjeta cuando se agregaron, cambiaron o quitaron anotaciones después de una firma: una anotación puede tapar o imitar el contenido firmado. Antes solo figuraba en el detalle.
+- Validar advierte si el archivo tiene datos después de su final que no forman parte de ninguna revisión, que otros lectores de PDF podrían mostrar.
+- En documentos de más de 10 páginas, si después de una firma se llenaron campos o se agregaron firmas, Validar compara todas las páginas con la versión firmada. Antes DSS se saltaba esa comparación y un campo llenado con otro contenido pasaba sin advertencia.
 - Con PKCS#11, el PIN se borra de la memoria apenas la tarjeta inicia sesión, también si el PIN es incorrecto (amenaza T4).
 - En Windows, la librería PKCS#11 indicada con `--pkcs11` solo se carga si tiene una firma Authenticode válida (amenaza T5).
 - Cada release incluye su atestación de procedencia como `firmador-vX.Y.Z.intoto.jsonl`, para verificar los instaladores sin consultar a GitHub.
