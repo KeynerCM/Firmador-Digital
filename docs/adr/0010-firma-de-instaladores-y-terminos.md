@@ -30,7 +30,7 @@ Los instaladores de Windows se publican sin firma Authenticode. SmartScreen advi
    - sin garantía y la responsabilidad de quien firma (Ley 8454);
    - privacidad: qué se envía a la TSA y a las autoridades certificadoras, qué queda en el equipo y cómo desactivarlo.
 
-   Son la misma política de privacidad que pide SignPath. En Windows se muestran con la casilla "Acepto", con los diálogos de WiX en español (`MsiInstallerStrings_es.wxl` e idioma 3082 en `overrides.wxi`). En macOS y Linux jpackage los incluye como licencia del paquete.
+   Son la misma política de privacidad que pide SignPath. En Windows se muestran con la casilla "Acepto", con los diálogos de WiX en español (`MsiInstallerStrings_en.wxl`, que reemplaza al de jpackage con la cultura es-es, e idioma 3082 en `overrides.wxi`). En macOS y Linux jpackage los incluye como licencia del paquete.
 4. `LICENSE`, `NOTICE` y `TERMINOS.txt` se copian a la carpeta de la aplicación, como pide la licencia Apache al redistribuir.
 
 ## Consecuencias

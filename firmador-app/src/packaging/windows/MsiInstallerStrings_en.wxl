@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Textos en español de los diálogos propios de jpackage. Su cultura (es-es) pasa a ser la primera
-  del instalador, así que WiX también muestra en español sus diálogos estándar, entre ellos el de
-  los términos y condiciones.
+  Textos en español de los diálogos propios de jpackage. Reemplaza al archivo principal de jpackage
+  (por eso conserva su nombre, MsiInstallerStrings_en.wxl): así es-es es la única cultura del
+  instalador y WiX también muestra en español sus diálogos estándar, entre ellos el de los términos
+  y condiciones. Agregarlo como archivo aparte no sirve: WiX 5 rechaza los mismos identificadores
+  en dos culturas (WIX0100).
 -->
 <WixLocalization Culture="es-es" xmlns="http://schemas.microsoft.com/wix/2006/localization" Codepage="1252">
   <String Id="MainFeatureTitle">Firmador Digital</String>

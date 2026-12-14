@@ -79,7 +79,7 @@ val legalFiles =
     rootProject.layout.projectDirectory.file("NOTICE"),
     licenseFile,
   )
-// En Windows: textos del instalador en español (MsiInstallerStrings_es.wxl) y su idioma
+// En Windows: textos del instalador en español (MsiInstallerStrings_en.wxl, en es-es) y su idioma
 // (overrides.wxi). jpackage toma de aquí los archivos que reconoce por su nombre.
 val windowsResources = layout.projectDirectory.dir("src/packaging/windows")
 val applicationMainClass = the<JavaApplication>().mainClass
