@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Textos en español de los diálogos propios de jpackage. Reemplaza al archivo principal de jpackage
+  (por eso conserva su nombre, MsiInstallerStrings_en.wxl): así es-es es la única cultura del
+  instalador y WiX también muestra en español sus diálogos estándar, entre ellos el de los términos
+  y condiciones. Agregarlo como archivo aparte no sirve: WiX 5 rechaza los mismos identificadores
+  en dos culturas (WIX0100).
+-->
+<WixLocalization Culture="es-es" xmlns="http://schemas.microsoft.com/wix/2006/localization" Codepage="1252">
+  <String Id="MainFeatureTitle">Firmador Digital</String>
+  <String Id="DowngradeErrorMessage">Ya está instalada una versión más reciente de [ProductName]. No se puede instalar una versión anterior encima; desinstale la actual primero.</String>
+  <String Id="DisallowUpgradeErrorMessage">Ya está instalada una versión anterior de [ProductName] y no se puede actualizar. La instalación terminará.</String>
+
+  <String Id="ShortcutPromptDlg_Title">Instalación de [ProductName]</String>
+  <String Id="ShortcutPromptDlgTitle">{\WixUI_Font_Title}Accesos directos</String>
+  <String Id="ShortcutPromptDlgBannerBitmap">WixUI_Bmp_Banner</String>
+  <String Id="ShortcutPromptDlgDescription">Elija qué accesos directos crear.</String>
+  <String Id="ShortcutPromptDlgDesktopShortcutControlLabel">Crear un acceso directo en el escritorio</String>
+  <String Id="ShortcutPromptDlgStartMenuShortcutControlLabel">Crear un acceso directo en el menú Inicio</String>
+
+  <String Id="InstallDirNotEmptyDlg_Title">Instalación de [ProductName]</String>
+  <String Id="InstallDirNotEmptyDlgInstallDirExistMessage">La carpeta [INSTALLDIR] ya existe. ¿Desea instalar en ella de todas formas?</String>
+
+  <String Id="ContextMenuCommandLabel">Abrir con [ProductName]</String>
+
+  <String Id="OsConditionMessage">[ProductName] [ProductVersion] no funciona en esta versión de Windows.</String>
+</WixLocalization>

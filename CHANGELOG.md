@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Added
 
+- **Términos y condiciones en español** en el instalador: qué es el programa, la licencia, la falta de garantía, la responsabilidad de quien firma y qué datos salen del equipo. En Windows hay que aceptarlos para instalar, con los diálogos del instalador en español. `LICENSE`, `NOTICE` y los términos quedan en la carpeta de la aplicación.
 - **Fuzzing con Jazzer** de la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas corren en cada compilación y la CI busca entradas nuevas cada semana (`docs/fuzzing.md`).
 - Menú **Plantilla ▾** en Firmar y Lote: la predeterminada, las plantillas guardadas (marcada la que está en uso), "Desde un archivo…" y un atajo al editor. Si se edita y guarda la plantilla en uso, se toma la versión nueva.
 - La plantilla elegida se recuerda y vuelve a usarse al abrir el programa, si sigue guardada.
@@ -17,6 +18,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Security
 
+- **Firma de los instaladores de Windows** con SignPath Foundation (amenaza T15, ADR 0010): el workflow de releases firma el `.exe` y el `.msi` cuando el proyecto esté aprobado, con aprobación manual de cada solicitud, y comprueba la firma antes de publicar. La política de firma de código está en `docs/politica-firma-de-codigo.md`.
 - **Pruebas de documentos grandes** (caso crítico 5): un expediente de 500 páginas y un escaneado de 94 MiB recorren la vista previa, la firma LTA, la validación y la cofirma con 1 GiB de heap (`docs/documentos-grandes.md`).
 - Firmar, ampliar y validar usan archivos temporales en lugar de la memoria para el trabajo de DSS, y los borran al terminar. Un documento de 94 MiB ya no necesita 1 GiB de heap: le bastan 640 MiB.
 - Validar distingue las firmas agregadas después («Se agregaron otras firmas») de los campos de formulario llenados después. Cofirmar un documento de 500 páginas ya no dispara la comparación visual de todas las páginas: pasó de 31 s a menos de 1 s.

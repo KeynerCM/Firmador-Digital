@@ -69,7 +69,19 @@ val iconFile =
       else -> "src/packaging/linux/Firmador.png"
     }
   )
-val licenseFile = rootProject.layout.projectDirectory.file("LICENSE")
+// Términos y condiciones en español que el instalador muestra antes de instalar (en Windows, con
+// "Acepto"). La licencia Apache original, el aviso NOTICE y los términos se copian además a la
+// carpeta de la aplicación.
+val licenseFile = layout.projectDirectory.file("src/packaging/TERMINOS.txt")
+val legalFiles =
+  listOf(
+    rootProject.layout.projectDirectory.file("LICENSE"),
+    rootProject.layout.projectDirectory.file("NOTICE"),
+    licenseFile,
+  )
+// En Windows: textos del instalador en español (MsiInstallerStrings_en.wxl, en es-es) y su idioma
+// (overrides.wxi). jpackage toma de aquí los archivos que reconoce por su nombre.
+val windowsResources = layout.projectDirectory.dir("src/packaging/windows")
 val applicationMainClass = the<JavaApplication>().mainClass
 
 val toolchainHome =
@@ -106,6 +118,26 @@ val jlinkRuntime by
     doFirst { PackagingFiles.deleteOutput(output.get().asFile) }
   }
 
+// Lo que se agrega con --app-content. En macOS, codesign rechaza archivos sueltos en Contents/:
+// ahí van dentro de una carpeta Resources, que jpackage une con Contents/Resources.
+val jpackageLegal by
+  tasks.registering(Sync::class) {
+    description = "Reúne la licencia, el aviso y los términos para la carpeta de la aplicación."
+    from(legalFiles)
+    into(packaging.map { it.dir(if (isMac) "legal/Resources" else "legal/files") })
+  }
+val appContent: Provider<String> =
+  packaging.map { directory ->
+    if (isMac) {
+      directory.dir("legal/Resources").asFile.absolutePath
+    } else {
+      legalFiles.joinToString(",") { directory.file("legal/files/${it.asFile.name}").asFile.absolutePath }
+    }
+  }
+
+// Con -PjpackageVerbose, jpackage muestra la salida de WiX y de las demás herramientas.
+val jpackageVerbose = providers.gradleProperty("jpackageVerbose").map { it != "false" }.orElse(false)
+
 val jpackageInput by
   tasks.registering(Sync::class) {
     description = "Reúne los JAR de la aplicación para jpackage."
@@ -118,7 +150,7 @@ val jpackageImage by
   tasks.registering(Exec::class) {
     group = "distribution"
     description = "Crea la carpeta de la aplicación con su ejecutable (sin instalador)."
-    dependsOn(jlinkRuntime, jpackageInput)
+    dependsOn(jlinkRuntime, jpackageInput, jpackageLegal)
     val runtime = packaging.map { it.dir("runtime") }
     val input = packaging.map { it.dir("input") }
     val output = packaging.map { it.dir("image") }
@@ -131,10 +163,13 @@ val jpackageImage by
     val vendor = vendorName
     val summary = appDescription
     val mac = isMac
+    val legal = appContent
+    val verbose = jpackageVerbose
     inputs.dir(runtime)
     inputs.dir(input)
     inputs.file(iconFile)
     inputs.property("version", packageVersion)
+    inputs.files(legalFiles)
     outputs.dir(output)
     executable(tool("jpackage").get())
     argumentProviders.add(
@@ -171,9 +206,14 @@ val jpackageImage by
           "--enable-native-access=javafx.graphics,io.github.keynercm.firmador.adapter.token",
           "--add-launcher",
           "firmador-consola=${consoleLauncher.get().asFile.absolutePath}",
+          "--app-content",
+          legal.get(),
           "--dest",
           output.get().asFile.absolutePath,
-        ) + if (mac) listOf("--mac-package-identifier", "io.github.keynercm.firmador") else emptyList()
+        ) +
+          (if (mac) listOf("--mac-package-identifier", "io.github.keynercm.firmador")
+          else emptyList()) +
+          if (verbose.get()) listOf("--verbose") else emptyList()
       }
     )
     doFirst {
@@ -199,7 +239,7 @@ val jpackageInstaller by
     // Se construye desde los JAR y el runtime, no desde la carpeta de jpackageImage: con
     // --app-image, jpackage pierde la configuración de cada lanzador y crea accesos directos
     // también para firmador-consola. jpackageImage deja escrito el archivo de ese lanzador.
-    dependsOn(jpackageImage)
+    dependsOn(jpackageImage, jpackageLegal)
     val runtime = packaging.map { it.dir("runtime") }
     val input = packaging.map { it.dir("input") }
     val consoleLauncher = packaging.map { it.file("firmador-consola.properties") }
@@ -223,6 +263,9 @@ val jpackageInstaller by
     val vendor = vendorName
     val summary = appDescription
     val license = licenseFile
+    val legal = appContent
+    val verbose = jpackageVerbose
+    val resources = windowsResources
     val url = aboutUrl
     val upgradeUuid = windowsUpgradeUuid
     val windows = isWindows
@@ -231,7 +274,10 @@ val jpackageInstaller by
     inputs.dir(input)
     inputs.file(consoleLauncher)
     inputs.file(iconFile)
-    inputs.file(licenseFile)
+    inputs.files(legalFiles)
+    if (isWindows) {
+      inputs.dir(windowsResources)
+    }
     inputs.property("type", type)
     outputs.dir(output)
     executable(tool("jpackage").get())
@@ -269,6 +315,8 @@ val jpackageInstaller by
             "--enable-native-access=javafx.graphics,io.github.keynercm.firmador.adapter.token",
             "--add-launcher",
             "firmador-consola=${consoleLauncher.get().asFile.absolutePath}",
+            "--app-content",
+            legal.get(),
             "--license-file",
             license.asFile.absolutePath,
             "--about-url",
@@ -290,6 +338,8 @@ val jpackageInstaller by
                 "--win-shortcut-prompt",
                 "--win-upgrade-uuid",
                 upgradeUuid,
+                "--resource-dir",
+                resources.asFile.absolutePath,
               )
             mac ->
               listOf(
@@ -309,7 +359,7 @@ val jpackageInstaller by
                 "office",
               )
           }
-        common + platform
+        common + platform + if (verbose.get()) listOf("--verbose") else emptyList()
       }
     )
     doFirst { PackagingFiles.deleteOutput(output.get().asFile) }
