@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -423,6 +424,16 @@ public final class SignViewModel {
    * @return el sello dibujado
    */
   public RenderedStamp renderStampPreview() {
+    return stampPreviewTask().get();
+  }
+
+  /**
+   * Trabajo que dibuja el sello. Los datos se toman ahora, en el hilo de la interfaz; el trabajo
+   * solo dibuja, así que puede correr en segundo plano sin leer propiedades de JavaFX.
+   *
+   * @return el trabajo
+   */
+  public Supplier<RenderedStamp> stampPreviewTask() {
     SigningKey key = selectedKey.get();
     StampValues values =
         new StampValues(
@@ -432,7 +443,8 @@ public final class SignViewModel {
             optional(position.get()),
             optional(reason.get()),
             optional(location.get()));
-    return services.stampRenderer().render(currentStamp(), values);
+    VisibleStamp stamp = currentStamp();
+    return () -> services.stampRenderer().render(stamp, values);
   }
 
   /**

@@ -20,6 +20,20 @@ public interface UiExecutor {
   <T> void run(Callable<T> work, Consumer<T> onSuccess, Consumer<Throwable> onError);
 
   /**
+   * Ejecuta trabajo de fondo que no debe demorar lo que pide el usuario, como revisar los archivos
+   * del historial o dibujar miniaturas. Por omisión, igual que {@link #run}.
+   *
+   * @param work trabajo a ejecutar en segundo plano
+   * @param onSuccess recibe el resultado en el hilo de la interfaz
+   * @param onError recibe el error en el hilo de la interfaz
+   * @param <T> tipo del resultado
+   */
+  default <T> void runInBackground(
+      Callable<T> work, Consumer<T> onSuccess, Consumer<Throwable> onError) {
+    run(work, onSuccess, onError);
+  }
+
+  /**
    * Ejecuta una acción en el hilo de la interfaz, por ejemplo para informar el avance de un trabajo
    * largo desde el hilo de fondo.
    *

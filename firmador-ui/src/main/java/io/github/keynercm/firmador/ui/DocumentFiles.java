@@ -8,6 +8,18 @@ import java.nio.file.Path;
 public interface DocumentFiles {
 
   /**
+   * SHA-256 de un archivo, para saber si cambió. Por omisión lo lee entero; la implementación de
+   * disco lo calcula leyendo por partes, sin cargarlo en memoria.
+   *
+   * @param path archivo
+   * @return el resumen en hexadecimal en minúsculas
+   * @throws IOException si no existe o no se puede leer
+   */
+  default String sha256(Path path) throws IOException {
+    return read(path).sha256();
+  }
+
+  /**
    * Lee un PDF.
    *
    * @param path archivo
