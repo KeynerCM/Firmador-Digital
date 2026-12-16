@@ -29,7 +29,7 @@ Sus documentos nunca salen de su equipo. El programa no tiene cuentas, no recopi
 - Sello de tiempo: envía a la autoridad de sellado de tiempo (por defecto, la del SINPE del BCCR, o la que usted configure) solo el resumen criptográfico (hash) del documento, nunca su contenido.
 - Revocación y cadena de confianza: consulta a las autoridades certificadoras (OCSP, listas de revocación y certificados intermedios) si un certificado sigue vigente. Estas consultas identifican el certificado, no el documento.
 
-Cada uno de esos servicios tiene su propia política de privacidad. En su equipo, en la carpeta de datos del usuario, el programa guarda sus ajustes y un historial de las firmas (fecha, nombre y ruta del documento, resumen SHA-256 y nombre de quien firmó). Puede desactivar el historial en Ajustes y borrarlo desde la pantalla Historial; al desinstalar puede borrar esa carpeta.
+Cada uno de esos servicios tiene su propia política de privacidad. En su equipo, en la carpeta de datos del usuario, el programa guarda sus ajustes, las plantillas de sello que usted cree (con las imágenes que les agregue, como un logo o una firma escaneada) y un historial de las firmas (fecha, nombre y ruta del documento, resumen SHA-256 y nombre de quien firmó). Puede desactivar el historial en Ajustes y borrarlo desde la pantalla Historial; al desinstalar puede borrar esa carpeta.
 
 6. LO QUE NO INCLUYE
 

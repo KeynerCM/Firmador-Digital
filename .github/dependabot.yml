@@ -24,7 +24,6 @@ updates:
         patterns:
           - "org.junit*"
           - "org.assertj*"
-          - "org.mockito*"
           - "com.tngtech.archunit*"
 
   - package-ecosystem: github-actions
