@@ -5,14 +5,12 @@ import static io.github.keynercm.firmador.app.Texts.tr;
 import io.github.keynercm.firmador.domain.CertificateInfo;
 import io.github.keynercm.firmador.domain.DocumentValidation;
 import io.github.keynercm.firmador.domain.LaterChange;
-import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureCheck;
 import io.github.keynercm.firmador.domain.SignatureDetails;
 import io.github.keynercm.firmador.domain.TimestampInfo;
 import io.github.keynercm.firmador.domain.ValidationReportExporter.ReportFormat;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -62,10 +60,7 @@ final class ValidateCommand implements Callable<Integer> {
     PrintWriter out = spec.commandLine().getOut();
     ReportFormat format = reportFile == null ? null : formatOf(reportFile);
     DocumentValidation validation =
-        wiring
-            .validateDocument()
-            .validateInDetail(
-                PdfDocument.of(String.valueOf(file.getFileName()), Files.readAllBytes(file)));
+        wiring.validateDocument().validateInDetail(InputFiles.readPdf(file));
     print(out, validation, wiring.clock().getZone());
     if (reportFile != null) {
       byte[] report = wiring.exporter(format).export(validation);
