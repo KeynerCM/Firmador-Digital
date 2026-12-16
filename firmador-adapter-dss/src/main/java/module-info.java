@@ -16,6 +16,12 @@ module io.github.keynercm.firmador.adapter.dss {
   requires jpms_dss_simple_report;
   requires transitive jpms_dss_spi;
   requires jpms_dss_validation;
+  // Conexiones endurecidas (SafeNetwork): resolución de nombres y lectura acotada de respuestas.
+  requires org.apache.httpcomponents.client5.httpclient5;
+  requires org.apache.httpcomponents.core5.httpcore5;
+  // Sellos de tiempo de documento visibles (VisibleDocumentTimestamps).
+  requires org.apache.pdfbox;
+  requires org.apache.pdfbox.io;
   requires org.slf4j;
 
   exports io.github.keynercm.firmador.adapter.dss;

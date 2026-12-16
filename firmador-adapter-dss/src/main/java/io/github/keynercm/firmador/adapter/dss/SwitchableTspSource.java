@@ -4,7 +4,6 @@ import static io.github.keynercm.firmador.adapter.dss.Texts.tr;
 
 import eu.europa.esig.dss.enumerations.DigestAlgorithm;
 import eu.europa.esig.dss.model.TimestampBinary;
-import eu.europa.esig.dss.service.http.commons.TimestampDataLoader;
 import eu.europa.esig.dss.service.tsp.OnlineTSPSource;
 import eu.europa.esig.dss.spi.x509.tsp.TSPSource;
 import java.io.Serial;
@@ -61,9 +60,7 @@ final class SwitchableTspSource implements TSPSource {
     URI checked = checkAddress(address);
     return new Current(
         checked,
-        new OnlineTSPSource(
-            checked.toString(),
-            DssTrustServices.withTimeouts(new TimestampDataLoader(), timeoutMillis)));
+        new OnlineTSPSource(checked.toString(), SafeNetwork.timestampLoader(timeoutMillis)));
   }
 
   /**

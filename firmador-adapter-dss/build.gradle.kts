@@ -16,6 +16,8 @@ dependencies {
   // Archivos temporales para las revisiones que DSS escribe al firmar (PdfObjFactories).
   implementation(libs.dss.document)
   implementation(libs.dss.validation)
+  // Sellos de tiempo de documento visibles (VisibleDocumentTimestamps); ya llega con DSS.
+  implementation(libs.pdfbox)
   runtimeOnly(libs.dss.utils.apache.commons)
   runtimeOnly(libs.dss.crl.parser.stream)
   // Implementación CMS en memoria y política de validación predeterminada (constraint.xml).
