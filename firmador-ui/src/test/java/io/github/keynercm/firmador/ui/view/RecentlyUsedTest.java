@@ -17,4 +17,17 @@ class RecentlyUsedTest {
 
     assertThat(cache).containsOnlyKeys(1, 3);
   }
+
+  @Test
+  void aCopyKeepsTheSameMaximum() {
+    PageThumbnails.RecentlyUsed<Integer, String> cache = new PageThumbnails.RecentlyUsed<>(2);
+    cache.put(1, "uno");
+    cache.put(2, "dos");
+
+    PageThumbnails.RecentlyUsed<Integer, String> copy = cache.clone();
+    copy.put(3, "tres");
+
+    assertThat(copy).containsOnlyKeys(2, 3);
+    assertThat(cache).containsOnlyKeys(1, 2);
+  }
 }
