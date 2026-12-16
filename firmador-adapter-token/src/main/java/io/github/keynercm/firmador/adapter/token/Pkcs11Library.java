@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
-import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Valida la ruta de la librería PKCS#11 del fabricante de la tarjeta antes de cargarla.
@@ -19,7 +19,8 @@ import java.util.Set;
  */
 final class Pkcs11Library {
 
-  private static final Set<String> EXTENSIONS = Set.of(".dll", ".so", ".dylib");
+  /** {@code .dll}, {@code .dylib}, {@code .so} y {@code .so} con versión ({@code .so.1}). */
+  private static final Pattern LIBRARY_NAME = Pattern.compile(".*\\.(dll|dylib|so(\\.\\d+)*)");
 
   private Pkcs11Library() {}
 
@@ -47,11 +48,20 @@ final class Pkcs11Library {
       throw new SigningException(
           tr("La ruta de la librería PKCS#11 debe ser absoluta: %s", library));
     }
-    String fileName = String.valueOf(library.getFileName()).toLowerCase(Locale.ROOT);
-    if (EXTENSIONS.stream().noneMatch(fileName::endsWith)) {
+    String text = library.toString();
+    // Una ruta de red (\\\\servidor\\recurso) haría que Windows se conecte y entregue las
+    // credenciales del usuario antes de comprobar nada.
+    if (text.startsWith("\\\\") || text.startsWith("//")) {
       throw new SigningException(
-          tr("El archivo indicado no es una librería (.dll, .so o .dylib): %s", library));
+          tr("La librería PKCS#11 tiene que estar en este equipo, no en la red: %s", library));
     }
+    // DSS escribe la ruta entre comillas en la configuración de SunPKCS11: una comilla o un salto
+    // de línea agregarían opciones a esa configuración.
+    if (text.chars().anyMatch(character -> character == '"' || Character.isISOControl(character))) {
+      throw new SigningException(
+          tr("La ruta de la librería PKCS#11 tiene caracteres no admitidos: %s", library));
+    }
+    requireLibraryName(library);
     if (!Files.isRegularFile(library) || !Files.isReadable(library)) {
       throw new SigningException(tr("No se encontró la librería PKCS#11: %s", library));
     }
@@ -61,8 +71,18 @@ final class Pkcs11Library {
     } catch (IOException e) {
       throw new SigningException(tr("No se pudo acceder a la librería PKCS#11: %s", library), e);
     }
-    // Se comprueba el archivo real, el mismo que después se carga.
+    // Se comprueban el nombre y la firma del archivo real, el mismo que después se carga: un enlace
+    // con nombre de librería no alcanza.
+    requireLibraryName(real);
     signature.check(real);
     return real;
+  }
+
+  private static void requireLibraryName(Path path) {
+    String fileName = String.valueOf(path.getFileName()).toLowerCase(Locale.ROOT);
+    if (!LIBRARY_NAME.matcher(fileName).matches()) {
+      throw new SigningException(
+          tr("El archivo indicado no es una librería (.dll, .so o .dylib): %s", path));
+    }
   }
 }
