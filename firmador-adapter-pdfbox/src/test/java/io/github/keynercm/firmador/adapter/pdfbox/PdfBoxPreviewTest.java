@@ -92,6 +92,18 @@ class PdfBoxPreviewTest {
   }
 
   @Test
+  void aForgedPageCountDoesNotReserveMemoryForMillionsOfPages() throws IOException {
+    PdfDocument forged;
+    try (PDDocument document = new PDDocument()) {
+      document.addPage(new PDPage());
+      document.getPages().getCOSObject().setInt(COSName.COUNT, 500_000_000);
+      forged = PdfDocument.of("cuenta-falsa.pdf", save(document));
+    }
+
+    assertThat(PREVIEW.pageSizes(forged)).hasSize(1);
+  }
+
+  @Test
   void countsThePixelsOfEachSideRoundedUpLikeTheRenderer() {
     // Hallazgo del fuzzing: el producto de los puntos es pequeño, la imagen no.
     PageSize sliver = new PageSize(1e9, 0.001);
