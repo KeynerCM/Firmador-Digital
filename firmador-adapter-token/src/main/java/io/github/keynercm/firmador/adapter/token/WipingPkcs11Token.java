@@ -20,8 +20,13 @@ final class WipingPkcs11Token extends Pkcs11SignatureToken {
 
   private final WipingPin pin;
 
+  /**
+   * Primer slot de la lista. El constructor de DSS sin slot escribe {@code slot = 0}, que es el
+   * slot con identificador 0, no el primero: falla en lectores y tokens cuyo primer slot tiene otro
+   * identificador.
+   */
   private WipingPkcs11Token(String library, WipingPin pin) {
-    super(library, pin);
+    super(library, pin, -1, 0, null);
     this.pin = pin;
   }
 
