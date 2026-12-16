@@ -52,7 +52,9 @@ jobs:
       # SignPath descarga el artefacto sin firmar desde esta ejecución.
       actions: read
     env:
-      SIGN_WINDOWS: ${{ matrix.os == 'windows-latest' && vars.SIGNPATH_ORGANIZATION_ID != '' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
+      # Solo los releases (etiqueta vX.Y.Z) se firman, como dice docs/politica-firma-de-codigo.md: una
+      # ejecución manual desde otra rama no puede pedir una firma.
+      SIGN_WINDOWS: ${{ matrix.os == 'windows-latest' && vars.SIGNPATH_ORGANIZATION_ID != '' && startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -175,11 +177,17 @@ jobs:
         if: env.SIGN_WINDOWS == 'true'
         shell: pwsh
         run: |
+          # Los firmados tienen que ser exactamente los mismos archivos que se enviaron.
+          $sent = (Get-ChildItem dist -Include *.exe, *.msi -Recurse | ForEach-Object Name | Sort-Object) -join ','
+          $received = (Get-ChildItem signed -Include *.exe, *.msi -Recurse | ForEach-Object Name | Sort-Object) -join ','
+          if ($sent -ne $received) { throw "SignPath devolvió otros archivos: $received (se enviaron $sent)" }
           Copy-Item signed/* dist/ -Force
           foreach ($file in Get-ChildItem dist -Include *.exe, *.msi -Recurse) {
             $signature = Get-AuthenticodeSignature $file.FullName
-            Write-Host "$($file.Name): $($signature.Status) - $($signature.SignerCertificate.Subject)"
+            $subject = $signature.SignerCertificate.Subject
+            Write-Host "$($file.Name): $($signature.Status) - $subject"
             if ($signature.Status -ne 'Valid') { throw "$($file.Name) no quedó firmado" }
+            if ($subject -notmatch 'O=SignPath Foundation') { throw "$($file.Name) no lo firmó SignPath Foundation: $subject" }
           }
 
       - name: Checksums
@@ -243,6 +251,13 @@ jobs:
           path: dist
           merge-multiple: true
 
+      # Un solo archivo con el SHA-256 de todo lo que se publica, incluido el SBOM.
+      - name: Checksums of the release
+        working-directory: dist
+        run: |
+          sha256sum -- * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Attest provenance
         id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -273,7 +288,7 @@ jobs:
             echo
             echo "### Verificación"
             echo
-            echo "Cada archivo tiene su SHA-256 en \`SHA256SUMS-*.txt\` y una atestación de procedencia,"
+            echo "Cada archivo, incluido el SBOM, tiene su SHA-256 en \`SHA256SUMS.txt\` y una atestación de procedencia,"
             echo "también incluida como \`firmador-${GITHUB_REF_NAME}.intoto.jsonl\`:"
             echo
             echo '```'
