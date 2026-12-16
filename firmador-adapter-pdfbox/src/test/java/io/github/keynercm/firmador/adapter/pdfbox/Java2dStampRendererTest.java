@@ -173,4 +173,28 @@ class Java2dStampRendererTest {
 
     assertThatThrownBy(() -> Java2dStampRenderer.decode(fake)).isInstanceOf(SigningException.class);
   }
+
+  @Test
+  void anAlmostZeroSizeNeverCreatesAnEmptyImage() {
+    // SEC-M4: 1e-11 puntos daban 0 píxeles y BufferedImage fallaba.
+    assertThat(Java2dStampRenderer.pixels(1e-11)).isEqualTo(1);
+    assertThat(Java2dStampRenderer.pixels(240)).isEqualTo(1000);
+  }
+
+  @Test
+  void textDirectionAndControlCharactersAreNotDrawn() {
+    assertThat(Java2dStampRenderer.printable("ANA\u202EZEREP\u0000\u2028")).isEqualTo("ANAZEREP");
+  }
+
+  @Test
+  void imagesThatAreNotPngOrJpegAreRejected() throws IOException {
+    java.awt.image.BufferedImage image =
+        new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
+    java.io.ByteArrayOutputStream bmp = new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(image, "bmp", bmp);
+
+    assertThatThrownBy(() -> Java2dStampRenderer.decode(bmp.toByteArray()))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("formato");
+  }
 }
