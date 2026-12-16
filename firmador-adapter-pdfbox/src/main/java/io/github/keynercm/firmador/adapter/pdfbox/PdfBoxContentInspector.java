@@ -7,8 +7,11 @@ import io.github.keynercm.firmador.domain.PdfContentInspector;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SigningException;
 import java.io.IOException;
+import java.util.ArrayDeque;
 import java.util.Collections;
+import java.util.Deque;
 import java.util.EnumSet;
+import java.util.IdentityHashMap;
 import java.util.Objects;
 import java.util.Set;
 import org.apache.pdfbox.Loader;
@@ -16,30 +19,36 @@ import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.io.IOUtils;
 import org.apache.pdfbox.pdmodel.PDDocument;
-import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.encryption.InvalidPasswordException;
 
 /**
  * Busca contenido activo con PDFBox leyendo la estructura del PDF, sin ejecutar nada.
  *
- * <p>Revisa el catálogo (acciones al abrir, árboles de JavaScript y de archivos incrustados, XFA) y
- * las acciones de las páginas y de sus anotaciones. Los recorridos están acotados para que un PDF
- * hostil no cuelgue la revisión.
+ * <p>Recorre todos los objetos que se alcanzan desde el tráiler del documento (catálogo, páginas,
+ * anotaciones, campos de formulario, marcadores, árboles de nombres y las acciones encadenadas con
+ * {@code /Next}, también cuando son una lista) y clasifica cada diccionario. El recorrido visita
+ * cada objeto una sola vez y tiene un tope: si un PDF hostil lo alcanza, el resultado incluye
+ * {@link ActiveContent#INCOMPLETE_INSPECTION} en lugar de dar por revisado lo que no se miró.
  */
 public final class PdfBoxContentInspector implements PdfContentInspector {
 
-  /** Páginas que se revisan como máximo. */
-  static final int MAX_PAGES = 5_000;
-
-  /** Anotaciones por página que se revisan como máximo. */
-  static final int MAX_ANNOTATIONS = 2_000;
-
-  /** Acciones encadenadas (/Next) que se siguen como máximo. */
-  static final int MAX_CHAINED_ACTIONS = 50;
+  /** Objetos que se visitan como máximo. */
+  static final int MAX_OBJECTS = 1_000_000;
 
   private static final COSName XFA = COSName.getPDFName("XFA");
+  private static final COSName ON_INSTANTIATE = COSName.getPDFName("OnInstantiate");
+  private static final COSName OC_PROPERTIES = COSName.getPDFName("OCProperties");
+
+  private static final Set<String> EXTERNAL_ACTIONS =
+      Set.of("GoToR", "GoToE", "ImportData", "SubmitForm");
+  private static final Set<String> MULTIMEDIA_ACTIONS =
+      Set.of("Rendition", "Movie", "Sound", "RichMediaExecute");
+  private static final Set<String> MULTIMEDIA_ANNOTATIONS =
+      Set.of("RichMedia", "3D", "Screen", "Movie", "Sound");
 
   /** Crea el inspector. */
   public PdfBoxContentInspector() {
@@ -53,13 +62,8 @@ public final class PdfBoxContentInspector implements PdfContentInspector {
         Loader.loadPDF(
             document.content(), "", null, null, IOUtils.createTempFileOnlyStreamCache())) {
       Set<ActiveContent> found = EnumSet.noneOf(ActiveContent.class);
-      inspectCatalog(pdf.getDocumentCatalog().getCOSObject(), found);
-      int pages = 0;
-      for (PDPage page : pdf.getPages()) {
-        if (++pages > MAX_PAGES) {
-          break;
-        }
-        inspectPage(page.getCOSObject(), found);
+      if (!walk(pdf.getDocument().getTrailer(), found, MAX_OBJECTS)) {
+        found.add(ActiveContent.INCOMPLETE_INSPECTION);
       }
       return Collections.unmodifiableSet(found);
     } catch (InvalidPasswordException e) {
@@ -73,76 +77,79 @@ public final class PdfBoxContentInspector implements PdfContentInspector {
     }
   }
 
-  private static void inspectCatalog(COSDictionary catalog, Set<ActiveContent> found) {
-    COSDictionary names = dictionary(catalog.getDictionaryObject(COSName.NAMES));
-    if (names != null) {
-      if (names.containsKey(COSName.JAVA_SCRIPT)) {
-        found.add(ActiveContent.JAVASCRIPT);
+  /**
+   * Recorre la estructura desde un objeto y clasifica cada diccionario.
+   *
+   * @param root objeto inicial
+   * @param found contenido activo encontrado
+   * @param maxObjects objetos que se visitan como máximo
+   * @return si se recorrió todo; falso si se alcanzó el tope
+   */
+  static boolean walk(COSBase root, Set<ActiveContent> found, int maxObjects) {
+    Set<COSBase> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+    Deque<COSBase> pending = new ArrayDeque<>();
+    pending.push(root);
+    int remaining = maxObjects;
+    while (!pending.isEmpty()) {
+      COSBase node = pending.pop();
+      if (node instanceof COSObject reference) {
+        node = reference.getObject();
       }
-      if (names.containsKey(COSName.EMBEDDED_FILES)) {
-        found.add(ActiveContent.EMBEDDED_FILES);
-      }
-    }
-    inspectAction(catalog.getDictionaryObject(COSName.OPEN_ACTION), found);
-    inspectAdditionalActions(catalog, found);
-    COSDictionary form = dictionary(catalog.getDictionaryObject(COSName.ACRO_FORM));
-    if (form != null && form.containsKey(XFA)) {
-      found.add(ActiveContent.XFA_FORMS);
-    }
-  }
-
-  private static void inspectPage(COSDictionary page, Set<ActiveContent> found) {
-    inspectAdditionalActions(page, found);
-    if (!(page.getDictionaryObject(COSName.ANNOTS) instanceof COSArray annotations)) {
-      return;
-    }
-    int count = Math.min(annotations.size(), MAX_ANNOTATIONS);
-    for (int index = 0; index < count; index++) {
-      COSDictionary annotation = dictionary(annotations.getObject(index));
-      if (annotation == null) {
+      if (node == null || !visited.add(node)) {
         continue;
       }
-      if ("FileAttachment".equals(annotation.getNameAsString(COSName.SUBTYPE))) {
-        found.add(ActiveContent.EMBEDDED_FILES);
+      if (--remaining < 0) {
+        return false;
       }
-      inspectAction(annotation.getDictionaryObject(COSName.A), found);
-      inspectAdditionalActions(annotation, found);
-    }
-  }
-
-  private static void inspectAdditionalActions(COSDictionary owner, Set<ActiveContent> found) {
-    COSDictionary actions = dictionary(owner.getDictionaryObject(COSName.AA));
-    if (actions == null) {
-      return;
-    }
-    for (COSName trigger : actions.keySet()) {
-      inspectAction(actions.getDictionaryObject(trigger), found);
-    }
-  }
-
-  /** Clasifica una acción y las que se encadenan con /Next. */
-  private static void inspectAction(COSBase value, Set<ActiveContent> found) {
-    COSBase current = value;
-    for (int step = 0; step < MAX_CHAINED_ACTIONS && current != null; step++) {
-      COSDictionary action = dictionary(current);
-      if (action == null) {
-        if (current instanceof COSArray array && array.size() > 0) {
-          current = array.getObject(0);
-          continue;
+      if (node instanceof COSDictionary dictionary) {
+        classify(dictionary, found);
+        for (COSBase value : dictionary.getValues()) {
+          push(pending, value);
         }
-        return;
+      } else if (node instanceof COSArray array) {
+        for (COSBase value : array) {
+          push(pending, value);
+        }
       }
-      String type = action.getNameAsString(COSName.S);
-      if ("JavaScript".equals(type)) {
-        found.add(ActiveContent.JAVASCRIPT);
-      } else if ("Launch".equals(type)) {
-        found.add(ActiveContent.LAUNCH_ACTIONS);
-      }
-      current = action.getDictionaryObject(COSName.NEXT);
+    }
+    return true;
+  }
+
+  /** Las listas de PDFBox pueden tener posiciones vacías; la cola no admite nulos. */
+  private static void push(Deque<COSBase> pending, COSBase value) {
+    if (value != null) {
+      pending.push(value);
     }
   }
 
-  private static COSDictionary dictionary(COSBase value) {
-    return value instanceof COSDictionary dictionary ? dictionary : null;
+  private static void classify(COSDictionary dictionary, Set<ActiveContent> found) {
+    // Set.of no admite consultar por null: sin /S o /Subtype se compara con texto vacío.
+    String action = Objects.requireNonNullElse(dictionary.getNameAsString(COSName.S), "");
+    if ("JavaScript".equals(action)
+        || dictionary.containsKey(COSName.JS)
+        || dictionary.containsKey(ON_INSTANTIATE)) {
+      found.add(ActiveContent.JAVASCRIPT);
+    }
+    if ("Launch".equals(action)) {
+      found.add(ActiveContent.LAUNCH_ACTIONS);
+    }
+    if (EXTERNAL_ACTIONS.contains(action)
+        || (dictionary instanceof COSStream && dictionary.containsKey(COSName.F))) {
+      // Un flujo con /F toma sus datos de un archivo externo.
+      found.add(ActiveContent.EXTERNAL_ACTIONS);
+    }
+    String subtype = Objects.requireNonNullElse(dictionary.getNameAsString(COSName.SUBTYPE), "");
+    if (MULTIMEDIA_ACTIONS.contains(action) || MULTIMEDIA_ANNOTATIONS.contains(subtype)) {
+      found.add(ActiveContent.MULTIMEDIA);
+    }
+    if ("FileAttachment".equals(subtype) || dictionary.containsKey(COSName.EF)) {
+      found.add(ActiveContent.EMBEDDED_FILES);
+    }
+    if (dictionary.containsKey(XFA)) {
+      found.add(ActiveContent.XFA_FORMS);
+    }
+    if (dictionary.containsKey(OC_PROPERTIES)) {
+      found.add(ActiveContent.OPTIONAL_CONTENT);
+    }
   }
 }

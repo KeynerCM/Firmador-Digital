@@ -33,8 +33,14 @@ import org.apache.pdfbox.rendering.PDFRenderer;
  */
 public final class PdfBoxPreview implements PdfPreview {
 
-  /** Píxeles máximos de una página dibujada (unos 64 megapíxeles). */
-  static final long MAX_PIXELS = 64L * 1024 * 1024;
+  /**
+   * Píxeles máximos de una página dibujada (unos 32 megapíxeles, 128 MiB de imagen): alcanza para
+   * una hoja A2 a la escala máxima y deja memoria de sobra en un equipo de 4 GB.
+   */
+  static final long MAX_PIXELS = 32L * 1024 * 1024;
+
+  /** Páginas que se aceptan como máximo. */
+  static final int MAX_PAGES = 10_000;
 
   private static final StreamCacheCreateFunction TEMP_FILE_CACHE =
       IOUtils.createTempFileOnlyStreamCache();
@@ -48,8 +54,14 @@ public final class PdfBoxPreview implements PdfPreview {
   public List<PageSize> pageSizes(PdfDocument document) {
     Objects.requireNonNull(document, "document");
     try (PDDocument pdf = open(document)) {
-      List<PageSize> sizes = new ArrayList<>(pdf.getNumberOfPages());
+      // El tamaño inicial no sale de /Count: un PDF de pocos bytes puede declarar 500 millones de
+      // páginas y agotar la memoria al reservar la lista.
+      List<PageSize> sizes = new ArrayList<>();
       for (PDPage page : pdf.getPages()) {
+        if (sizes.size() >= MAX_PAGES) {
+          throw new SigningException(
+              tr("El documento tiene más de %d páginas, el máximo que se admite.", MAX_PAGES));
+        }
         sizes.add(visibleSize(page, sizes.size() + 1));
       }
       return List.copyOf(sizes);
@@ -66,7 +78,7 @@ public final class PdfBoxPreview implements PdfPreview {
   public PageImage renderPage(PdfDocument document, int page, double scale) {
     Objects.requireNonNull(document, "document");
     if (!(scale > 0 && scale <= MAX_SCALE)) {
-      throw new IllegalArgumentException("La escala debe estar entre 0 y " + MAX_SCALE);
+      throw new IllegalArgumentException(tr("La escala debe estar entre 0 y %s", MAX_SCALE));
     }
     try (PDDocument pdf = open(document)) {
       if (page < 1 || page > pdf.getNumberOfPages()) {
@@ -78,8 +90,11 @@ public final class PdfBoxPreview implements PdfPreview {
         throw new SigningException(
             tr("La página es demasiado grande para mostrarla a esta escala."));
       }
-      BufferedImage image =
-          new PDFRenderer(pdf).renderImage(page - 1, (float) scale, ImageType.RGB);
+      PDFRenderer renderer = new PDFRenderer(pdf);
+      // Las imágenes del PDF se reducen al leerlas si la página se dibuja más chica que ellas: un
+      // escaneo de 10 000 × 10 000 px no se descomprime entero para una miniatura.
+      renderer.setSubsamplingAllowed(true);
+      BufferedImage image = renderer.renderImage(page - 1, (float) scale, ImageType.RGB);
       return new PageImage(toPng(image), image.getWidth(), image.getHeight());
     } catch (SigningException e) {
       throw e;

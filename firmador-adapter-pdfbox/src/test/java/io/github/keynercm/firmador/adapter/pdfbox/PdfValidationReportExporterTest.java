@@ -185,4 +185,47 @@ class PdfValidationReportExporterTest {
     assertThat(text).contains("No corresponde a un nivel PAdES Baseline");
     assertThat(EXPORTER.format()).isEqualTo(ReportFormat.PDF);
   }
+
+  @Test
+  void aLongTimestampAuthorityNameNeverHidesThatTheTimestampIsNotValid() throws IOException {
+    // SEC-A9: el nombre se recortaba junto con lo que venía detrás.
+    String longName = "TSA " + "x".repeat(290);
+    SignatureCheck base = validSignature("ANA PÉREZ");
+    SignatureDetails details = base.details().orElseThrow();
+    SignatureDetails withInvalidTimestamp =
+        new SignatureDetails(
+            details.certificateChain(),
+            details.chainTrusted(),
+            details.signatureIntact(),
+            details.signedDataIntact(),
+            details.revocation(),
+            List.of(new TimestampInfo(TimestampInfo.Kind.SIGNATURE, SIGNED, longName, false)),
+            details.laterChanges(),
+            details.errors(),
+            details.warnings());
+    SignatureCheck check =
+        new SignatureCheck(
+            base.id(),
+            base.signerName(),
+            base.indication(),
+            base.subIndication(),
+            base.level(),
+            base.signingTime(),
+            Optional.of(withInvalidTimestamp));
+
+    String text =
+        text(
+            EXPORTER.export(
+                new DocumentValidation(
+                    "a.pdf", "00".repeat(32), 1, SIGNED, new ValidationReport(List.of(check)))));
+
+    assertThat(text.replaceAll("\\s+", " ")).contains("no válido");
+  }
+
+  @Test
+  void textDirectionCharactersCannotDisguiseANameInTheReport() {
+    assertThat(PdfValidationReportExporter.visibleText("ANA\u202Efdp.exe"))
+        .isEqualTo("ANA fdp.exe");
+    assertThat(PdfValidationReportExporter.clean("a\u2066b\u2028c")).isEqualTo("a b c");
+  }
 }

@@ -25,7 +25,27 @@ public enum ActiveContent {
   /** Formularios XFA, que cada lector puede mostrar de forma distinta. */
   XFA_FORMS(
       translatable("Formulario XFA"),
-      translatable("un formulario dinámico que puede verse distinto en otros lectores"));
+      translatable("un formulario dinámico que puede verse distinto en otros lectores")),
+  /** Acciones que envían datos, importan archivos, abren otros documentos o datos externos. */
+  EXTERNAL_ACTIONS(
+      translatable("Acciones externas"),
+      translatable("acciones que envían datos, importan archivos o abren otros documentos")),
+  /** Video, sonido, contenido 3D o multimedia enriquecido, que puede traer su propio código. */
+  MULTIMEDIA(
+      translatable("Multimedia"),
+      translatable("video, sonido o 3D que otros lectores pueden reproducir, a veces con código")),
+  /** Capas opcionales: contenido que se puede mostrar u ocultar. */
+  OPTIONAL_CONTENT(
+      translatable("Capas opcionales"),
+      translatable(
+          "partes que se pueden mostrar u ocultar: otro lector o la impresión pueden mostrar algo"
+              + " distinto")),
+  /** El documento es demasiado grande o complejo para revisarlo entero. */
+  INCOMPLETE_INSPECTION(
+      translatable("Revisión incompleta"),
+      translatable(
+          "el documento es demasiado complejo para revisarlo entero y puede tener contenido activo"
+              + " que no se detectó"));
 
   private final String title;
   private final String explanation;
