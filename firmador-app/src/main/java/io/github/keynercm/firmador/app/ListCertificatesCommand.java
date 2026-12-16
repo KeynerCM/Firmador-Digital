@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningKey;
 import java.io.PrintWriter;
@@ -51,11 +53,11 @@ final class ListCertificatesCommand implements Callable<Integer> {
             pkcs11Slot == null ? OptionalInt.empty() : OptionalInt.of(pkcs11Slot))) {
       List<SigningKey> keys = wiring.listSigningKeys().usableKeys(token);
       if (keys.isEmpty()) {
-        out.println("No se encontraron certificados de firma vigentes.");
+        out.println(tr("No se encontraron certificados de firma vigentes."));
         return 1;
       }
       for (SigningKey key : keys) {
-        out.printf("%s%n  id: %s%n  vence: %s%n", key.subjectName(), key.id(), key.notAfter());
+        out.print(tr("%s%n  id: %s%n  vence: %s%n", key.subjectName(), key.id(), key.notAfter()));
       }
       return 0;
     }

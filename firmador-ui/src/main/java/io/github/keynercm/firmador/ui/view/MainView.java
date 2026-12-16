@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.ui.Settings;
@@ -42,6 +44,7 @@ public final class MainView extends BorderPane {
   static final double COMPACT_HEADER_BELOW = 1100;
 
   private final InvalidationListener themeListener;
+  private final ToggleButton settingsTab;
 
   /**
    * Crea la ventana principal.
@@ -101,12 +104,12 @@ public final class MainView extends BorderPane {
         new StackPane(signView, batchView, validateView, templateView, historyView, settingsView);
 
     ToggleGroup sections = new ToggleGroup();
-    ToggleButton signTab = section("Firmar", Icons.PEN, sections);
-    ToggleButton batchTab = section("Lote", Icons.LAYERS, sections);
-    ToggleButton validateTab = section("Validar", Icons.SHIELD, sections);
-    ToggleButton templatesTab = section("Plantillas", Icons.STAMP, sections);
-    ToggleButton historyTab = section("Historial", Icons.CLOCK, sections);
-    ToggleButton settingsTab = section("Ajustes", Icons.SLIDERS, sections);
+    ToggleButton signTab = section(tr("Firmar"), Icons.PEN, sections);
+    ToggleButton batchTab = section(tr("Lote"), Icons.LAYERS, sections);
+    ToggleButton validateTab = section(tr("Validar"), Icons.SHIELD, sections);
+    ToggleButton templatesTab = section(tr("Plantillas"), Icons.STAMP, sections);
+    ToggleButton historyTab = section(tr("Historial"), Icons.CLOCK, sections);
+    settingsTab = section(tr("Ajustes"), Icons.SLIDERS, sections);
     validateTabHolder[0] = validateTab;
     templatesTabHolder[0] = templatesTab;
     historyTabHolder[0] = historyTab;
@@ -159,6 +162,11 @@ public final class MainView extends BorderPane {
     themeListener.invalidated(saved);
   }
 
+  /** Muestra la sección de ajustes, por ejemplo al volver a armar la ventana en otro idioma. */
+  public void showSettings() {
+    settingsTab.setSelected(true);
+  }
+
   /**
    * Aplica el tema: los colores con la clase de estilo y la barra de título de la ventana con la
    * preferencia de color de la escena.
@@ -181,9 +189,9 @@ public final class MainView extends BorderPane {
     logo.getStyleClass().add("logo");
     logo.setMinSize(40, 40);
     logo.setMaxSize(40, 40);
-    Label title = new Label("Firmador Digital");
+    Label title = new Label(tr("Firmador Digital"));
     title.getStyleClass().add("app-title");
-    Label subtitle = new Label("Firma digital de Costa Rica");
+    Label subtitle = new Label(tr("Firma digital de Costa Rica"));
     subtitle.getStyleClass().add("app-subtitle");
     VBox brandText = new VBox(0, title, subtitle);
     // En ventanas angostas (o con fuentes más anchas, como en Linux) queda solo el logo, para que
@@ -200,7 +208,7 @@ public final class MainView extends BorderPane {
         .bind(
             sign.selectedKeyProperty()
                 .map(key -> StampValues.displayName(key.subjectName()))
-                .orElse("Tarjeta sin leer"));
+                .orElse(tr("Tarjeta sin leer")));
 
     Region left = new Region();
     Region right = new Region();

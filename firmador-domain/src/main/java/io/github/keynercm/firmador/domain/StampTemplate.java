@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -25,18 +27,18 @@ public record StampTemplate(String name, double width, double height, List<Stamp
     Objects.requireNonNull(elements, "elements");
     if (name.isBlank() || name.length() > 80) {
       throw new IllegalArgumentException(
-          "El nombre de la plantilla debe tener entre 1 y 80 caracteres");
+          tr("El nombre de la plantilla debe tener entre 1 y 80 caracteres"));
     }
     if (!(width > 0 && width <= MAX_SIZE && height > 0 && height <= MAX_SIZE)) {
-      throw new IllegalArgumentException("El sello debe medir entre 0 y 600 puntos por lado");
+      throw new IllegalArgumentException(tr("El sello debe medir entre 0 y 600 puntos por lado"));
     }
     elements = List.copyOf(elements);
     if (elements.isEmpty() || elements.size() > MAX_ELEMENTS) {
-      throw new IllegalArgumentException("La plantilla debe tener entre 1 y 20 elementos");
+      throw new IllegalArgumentException(tr("La plantilla debe tener entre 1 y 20 elementos"));
     }
     for (StampElement element : elements) {
       if (!element.box().fitsWithin(width, height)) {
-        throw new IllegalArgumentException("Un elemento se sale del sello: " + element.box());
+        throw new IllegalArgumentException(tr("Un elemento se sale del sello: %s", element.box()));
       }
     }
   }

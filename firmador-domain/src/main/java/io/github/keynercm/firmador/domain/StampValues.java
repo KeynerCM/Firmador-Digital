@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -64,7 +66,7 @@ public record StampValues(
     while (matcher.find()) {
       String name = matcher.group(1);
       if (!values.containsKey(name)) {
-        throw new IllegalArgumentException("Variable desconocida en el sello: {" + name + "}");
+        throw new IllegalArgumentException(tr("Variable desconocida en el sello: {%s}", name));
       }
       matcher.appendReplacement(result, Matcher.quoteReplacement(values.get(name)));
     }
@@ -83,7 +85,7 @@ public record StampValues(
     while (matcher.find()) {
       if (!VARIABLES.contains(matcher.group(1))) {
         throw new IllegalArgumentException(
-            "Variable desconocida en el sello: {" + matcher.group(1) + "}");
+            tr("Variable desconocida en el sello: {%s}", matcher.group(1)));
       }
     }
   }

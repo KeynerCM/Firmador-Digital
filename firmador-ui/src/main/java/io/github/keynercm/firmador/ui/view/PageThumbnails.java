@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PageImage;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.PdfPreview;
@@ -79,7 +81,7 @@ final class PageThumbnails extends ListView<Integer> {
   private final class ThumbnailCell extends ListCell<Integer> {
     private final ImageView image = new ImageView();
     private final Label number = new Label();
-    private final Label stampBadge = new Label("Sello");
+    private final Label stampBadge = new Label(tr("Sello"));
     private final StackPane frame = new StackPane(image, stampBadge);
     private final VBox content = new VBox(6, frame, number);
 
@@ -111,7 +113,7 @@ final class PageThumbnails extends ListView<Integer> {
         load(page, this);
       }
       setGraphic(content);
-      setAccessibleText("Página " + page);
+      setAccessibleText(tr("Página %d", page));
     }
   }
 

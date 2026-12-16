@@ -13,6 +13,8 @@ import io.github.keynercm.firmador.domain.SignatureLevel;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.TimestampInfo;
 import io.github.keynercm.firmador.domain.ValidationReport;
+import io.github.keynercm.firmador.domain.i18n.Language;
+import io.github.keynercm.firmador.domain.i18n.Translator;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
 import io.github.keynercm.firmador.ui.view.MainView;
@@ -77,27 +79,9 @@ class MainViewSnapshotTest {
   @BeforeEach
   void showWindow() throws InterruptedException, ExecutionException, TimeoutException {
     fake = new FakeUi();
-    UiServices services = fake.services();
-    sign = new SignViewModel(services, UiExecutor.direct());
-    batch = new BatchViewModel(services, UiExecutor.direct(), sign);
-    validation = new ValidationViewModel(services, UiExecutor.direct());
-    editor = new TemplateEditorViewModel(services, UiExecutor.direct());
-    settings = new SettingsViewModel(services, UiExecutor.direct());
     stage =
         FxTestSupport.onFxThread(() -> {
-          MainView main =
-              new MainView(
-                  sign,
-                  batch,
-                  validation,
-                  editor,
-                  settings,
-                  new HistoryViewModel(services, UiExecutor.direct()),
-                  services.preview(),
-                  services.templates(),
-                  UiExecutor.direct(),
-                  uri -> {});
-          Scene scene = new Scene(main, 1180, 760);
+          Scene scene = new Scene(mainView(), 1180, 760);
           scene
               .getStylesheets()
               .add(
@@ -113,8 +97,30 @@ class MainViewSnapshotTest {
     FxTestSupport.settle();
   }
 
+  /** Crea los ViewModels y la ventana, en el idioma actual, como al abrir la aplicación. */
+  private MainView mainView() {
+    UiServices services = fake.services();
+    sign = new SignViewModel(services, UiExecutor.direct());
+    batch = new BatchViewModel(services, UiExecutor.direct(), sign);
+    validation = new ValidationViewModel(services, UiExecutor.direct());
+    editor = new TemplateEditorViewModel(services, UiExecutor.direct());
+    settings = new SettingsViewModel(services, UiExecutor.direct());
+    return new MainView(
+        sign,
+        batch,
+        validation,
+        editor,
+        settings,
+        new HistoryViewModel(services, UiExecutor.direct()),
+        services.preview(),
+        services.templates(),
+        UiExecutor.direct(),
+        uri -> {});
+  }
+
   @AfterEach
   void closeWindow() throws InterruptedException, ExecutionException, TimeoutException {
+    Translator.setLanguage(Language.SPANISH);
     FxTestSupport.onFxThread(() -> {
       stage.close();
       return null;
@@ -321,6 +327,48 @@ class MainViewSnapshotTest {
   }
 
   @Test
+  void theWholeWindowCanBeShownInEnglish()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    Translator.setLanguage(Language.ENGLISH);
+    run(() -> stage.getScene().setRoot(mainView()));
+    snapshot("en-01-sign.png");
+
+    run(() -> {
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+    });
+    snapshot("en-02-document.png");
+    assertThat(button("Sign document")).isNotNull();
+    assertThat(sign.statusProperty().get().message()).isEqualTo("Signing certificate ready.");
+
+    run(() -> {
+      toggle("Validate").fire();
+      fake.validationReport =
+          new ValidationReport(
+              List.of(
+                  detailed(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B), false),
+                  detailed(
+                      FakeUi.check("b", Indication.TOTAL_PASSED, SignatureLevel.B_LTA), true)));
+      validation.validate(Path.of("validar.pdf"));
+      root().lookupAll(".detail-toggle").forEach(node -> ((ToggleButton) node).fire());
+    });
+    snapshot("en-03-validate.png");
+    assertThat(validation.statusProperty().get().message())
+        .isEqualTo("1 of 2 signatures are valid long term.");
+
+    run(() -> toggle("Batch").fire());
+    snapshot("en-04-batch.png");
+    run(() -> toggle("Templates").fire());
+    snapshot("en-05-templates.png");
+    run(() -> toggle("History").fire());
+    snapshot("en-06-history.png");
+    run(() -> toggle("Settings").fire());
+    snapshot("en-07-settings.png");
+    assertThat(toggle("English")).isNotNull();
+    assertThat(toggle("Español")).isNotNull();
+  }
+
+  @Test
   void historyListsSignaturesAndOpensOneInValidar()
       throws InterruptedException, ExecutionException, TimeoutException {
     run(() -> {
@@ -376,7 +424,7 @@ class MainViewSnapshotTest {
     });
     javafx.scene.control.MenuButton menu =
         (javafx.scene.control.MenuButton) root().lookup(".template-menu");
-    assertThat(menu.getText()).isEqualTo("Plantilla: Predeterminado");
+    assertThat(menu.getText()).isEqualTo("Plantilla: Predeterminada");
 
     run(menu::show);
     snapshot("20-menu-plantillas.png");

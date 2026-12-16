@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.SigningRecord;
 import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel.FileState;
@@ -53,21 +55,21 @@ final class HistoryView extends BorderPane {
     this.openUri = openUri;
     getStyleClass().add("settings-view");
 
-    Label title = new Label("Historial");
+    Label title = new Label(tr("Historial"));
     title.getStyleClass().add("section-title");
     Label summary = new Label();
     summary.getStyleClass().add("muted");
     summary.textProperty().bind(model.summaryBinding());
     TextField search = new TextField();
-    search.setPromptText("Buscar por nombre, firmante o carpeta");
-    search.setAccessibleText("Buscar en el historial");
+    search.setPromptText(tr("Buscar por nombre, firmante o carpeta"));
+    search.setAccessibleText(tr("Buscar en el historial"));
     search.setPrefColumnCount(26);
     search.textProperty().bindBidirectional(model.searchProperty());
     Button refresh = new Button();
     refresh.setGraphic(Icons.icon(Icons.REFRESH, 16, "icon-primary"));
     refresh.getStyleClass().add("icon-button");
-    refresh.setAccessibleText("Volver a revisar los archivos");
-    refresh.setTooltip(new Tooltip("Volver a revisar los archivos"));
+    refresh.setAccessibleText(tr("Volver a revisar los archivos"));
+    refresh.setTooltip(new Tooltip(tr("Volver a revisar los archivos")));
     refresh.setOnAction(event -> model.refresh());
     Region spacer = new Region();
     HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -76,8 +78,9 @@ final class HistoryView extends BorderPane {
 
     Label disabled =
         new Label(
-            "El historial está desactivado en Ajustes: las firmas nuevas no se anotan. Las"
-                + " anteriores siguen aquí hasta que las borre.");
+            tr(
+                "El historial está desactivado en Ajustes: las firmas nuevas no se anotan. Las"
+                    + " anteriores siguen aquí hasta que las borre."));
     disabled.getStyleClass().add("change-warning");
     disabled.setGraphic(Icons.icon(Icons.WARNING, 14, "icon-warn"));
     disabled.setWrapText(true);
@@ -89,7 +92,8 @@ final class HistoryView extends BorderPane {
     list.getStyleClass().add("batch-list");
     list.setCellFactory(view -> new RecordCell());
     list.setFocusTraversable(false);
-    Label empty = new Label("Cuando firme un documento, aparecerá aquí con su fecha y su SHA-256.");
+    Label empty =
+        new Label(tr("Cuando firme un documento, aparecerá aquí con su fecha y su SHA-256."));
     empty.getStyleClass().add("muted");
     empty.setWrapText(true);
     list.setPlaceholder(empty);
@@ -110,19 +114,19 @@ final class HistoryView extends BorderPane {
     HBox.setHgrow(status, Priority.ALWAYS);
 
     BooleanProperty confirming = new SimpleBooleanProperty();
-    Button clear = new Button("Borrar historial…");
+    Button clear = new Button(tr("Borrar historial…"));
     clear.getStyleClass().addAll("link-button", "danger-link");
     clear.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(model.rows()));
     clear.setOnAction(event -> confirming.set(true));
-    Label question = new Label("¿Borrar todas las anotaciones? Los documentos no se tocan.");
+    Label question = new Label(tr("¿Borrar todas las anotaciones? Los documentos no se tocan."));
     question.getStyleClass().add("strong");
-    Button yes = new Button("Sí, borrar");
+    Button yes = new Button(tr("Sí, borrar"));
     yes.getStyleClass().add("danger-link");
     yes.setOnAction(event -> {
       confirming.set(false);
       model.clear();
     });
-    Button no = new Button("Cancelar");
+    Button no = new Button(tr("Cancelar"));
     no.setOnAction(event -> confirming.set(false));
     HBox confirm = new HBox(10, question, no, yes);
     confirm.setAlignment(Pos.CENTER_RIGHT);
@@ -170,9 +174,9 @@ final class HistoryView extends BorderPane {
       where.setTooltip(new Tooltip(record.signedPath()));
       Label hash = new Label("SHA-256 " + record.sha256().substring(0, 16) + "…");
       hash.getStyleClass().add("muted-small");
-      Button copy = new Button("Copiar");
+      Button copy = new Button(tr("Copiar"));
       copy.getStyleClass().add("link-button");
-      copy.setAccessibleText("Copiar el SHA-256 de " + record.documentName());
+      copy.setAccessibleText(tr("Copiar el SHA-256 de %s", record.documentName()));
       copy.setOnAction(event -> {
         ClipboardContent content = new ClipboardContent();
         content.putString(record.sha256());
@@ -185,21 +189,22 @@ final class HistoryView extends BorderPane {
       text.setMinWidth(0);
 
       Label state = new Label();
-      Button validateButton = new Button("Validar", Icons.icon(Icons.SHIELD, 14, "icon-primary"));
+      Button validateButton =
+          new Button(tr("Validar"), Icons.icon(Icons.SHIELD, 14, "icon-primary"));
       validateButton.setOnAction(event -> validate.accept(row.signedPath()));
       Button folder = new Button();
       folder.setGraphic(Icons.icon(Icons.FOLDER, 16, "icon-primary"));
       folder.getStyleClass().add("icon-button");
-      folder.setAccessibleText("Mostrar la carpeta de " + record.documentName());
-      folder.setTooltip(new Tooltip("Mostrar la carpeta"));
+      folder.setAccessibleText(tr("Mostrar la carpeta de %s", record.documentName()));
+      folder.setTooltip(new Tooltip(tr("Mostrar la carpeta")));
       folder.setOnAction(event ->
           Optional.ofNullable(row.signedPath().getParent())
               .ifPresent(parent -> openUri.accept(parent.toUri().toString())));
       Button remove = new Button();
       remove.setGraphic(Icons.icon(Icons.CLOSE, 14, "icon-muted"));
       remove.getStyleClass().add("icon-button");
-      remove.setAccessibleText("Quitar " + record.documentName() + " del historial");
-      remove.setTooltip(new Tooltip("Quitar del historial (el documento no se toca)"));
+      remove.setAccessibleText(tr("Quitar %s del historial", record.documentName()));
+      remove.setTooltip(new Tooltip(tr("Quitar del historial (el documento no se toca)")));
       remove.setOnAction(event -> model.remove(row));
 
       HBox actions = new HBox(4, validateButton, folder, remove);

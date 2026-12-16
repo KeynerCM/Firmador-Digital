@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
 import java.util.List;
@@ -20,24 +22,25 @@ final class KeySelection {
   static SigningKey choose(List<SigningKey> keys, String certificateId) {
     if (keys.isEmpty()) {
       throw new SigningException(
-          "No se encontraron certificados de firma vigentes. Verifique que la tarjeta esté"
-              + " insertada.");
+          tr(
+              "No se encontraron certificados de firma vigentes. Verifique que la tarjeta esté"
+                  + " insertada."));
     }
     if (certificateId != null) {
       List<SigningKey> matches =
           keys.stream().filter(key -> key.id().startsWith(certificateId)).toList();
       if (matches.size() != 1) {
         throw new SigningException(
-            "El id '" + certificateId + "' coincide con " + matches.size() + " certificados.");
+            tr("El id '%s' coincide con %d certificados.", certificateId, matches.size()));
       }
       return matches.getFirst();
     }
     if (keys.size() > 1) {
       throw new SigningException(
-          "Hay "
-              + keys.size()
-              + " certificados de firma. Indique cuál usar con --certificado (vea el comando"
-              + " 'certificados').");
+          tr(
+              "Hay %d certificados de firma. Indique cuál usar con --certificado (vea el comando"
+                  + " 'certificados').",
+              keys.size()));
     }
     return keys.getFirst();
   }

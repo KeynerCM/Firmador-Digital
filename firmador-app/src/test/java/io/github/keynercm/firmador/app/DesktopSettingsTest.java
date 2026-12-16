@@ -47,7 +47,8 @@ class DesktopSettingsTest {
             "_(firmado)",
             URI.create("https://tsa.example.org/tsr"),
             Settings.Theme.DARK,
-            false);
+            false,
+            Settings.LanguageChoice.ENGLISH);
 
     settingsFile().save(chosen);
 
@@ -65,6 +66,7 @@ class DesktopSettingsTest {
         sufijo=../../fuera
         tsa=file:///C:/tsa
         tema=oscuro
+        idioma=klingon
         """,
         StandardCharsets.UTF_8);
 
@@ -74,6 +76,17 @@ class DesktopSettingsTest {
     assertThat(settings.signedSuffix()).isEqualTo(Settings.DEFAULT_SUFFIX);
     assertThat(settings.timestampAuthority()).isEqualTo(Settings.SINPE_TSA);
     assertThat(settings.theme()).isEqualTo(Settings.Theme.DARK);
+    assertThat(settings.language()).isEqualTo(Settings.LanguageChoice.SYSTEM);
+  }
+
+  @Test
+  void theSystemLanguageIsSpanishOnlyOnASpanishSystem() {
+    assertThat(Settings.LanguageChoice.SYSTEM.resolve(java.util.Locale.of("es", "CR")))
+        .isEqualTo(io.github.keynercm.firmador.domain.i18n.Language.SPANISH);
+    assertThat(Settings.LanguageChoice.SYSTEM.resolve(java.util.Locale.US))
+        .isEqualTo(io.github.keynercm.firmador.domain.i18n.Language.ENGLISH);
+    assertThat(Settings.LanguageChoice.SPANISH.resolve(java.util.Locale.US))
+        .isEqualTo(io.github.keynercm.firmador.domain.i18n.Language.SPANISH);
   }
 
   @Test

@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.token;
 
+import static io.github.keynercm.firmador.adapter.token.Texts.tr;
+
 import io.github.keynercm.firmador.domain.SigningException;
 import java.lang.foreign.AddressLayout;
 import java.lang.foreign.Arena;
@@ -129,15 +131,14 @@ interface LibrarySignature {
         result = verify(library);
       } catch (RuntimeException e) {
         throw new SigningException(
-            "No se pudo comprobar la firma de la librería PKCS#11: " + library, e);
+            tr("No se pudo comprobar la firma de la librería PKCS#11: %s", library), e);
       }
       if (result != 0) {
         throw new SigningException(
-            "La librería PKCS#11 no tiene una firma de código válida ("
-                + describe(result)
-                + "), así que no se carga: "
-                + library
-                + ". Use la librería que instala el controlador de la tarjeta.");
+            tr(
+                "La librería PKCS#11 no tiene una firma de código válida (%s), así que no se"
+                    + " carga: %s. Use la librería que instala el controlador de la tarjeta.",
+                describe(result), library));
       }
     }
 
@@ -202,14 +203,16 @@ interface LibrarySignature {
      */
     static String describe(int result) {
       return switch (result) {
-        case TRUST_E_NOSIGNATURE, TRUST_E_SUBJECT_FORM_UNKNOWN -> "no está firmada";
-        case TRUST_E_BAD_DIGEST -> "el archivo cambió después de firmarse";
-        case CERT_E_UNTRUSTEDROOT -> "la firma no encadena a una raíz de confianza";
+        case TRUST_E_NOSIGNATURE, TRUST_E_SUBJECT_FORM_UNKNOWN -> tr("no está firmada");
+        case TRUST_E_BAD_DIGEST -> tr("el archivo cambió después de firmarse");
+        case CERT_E_UNTRUSTEDROOT -> tr("la firma no encadena a una raíz de confianza");
         case CERT_E_REVOKED, TRUST_E_EXPLICIT_DISTRUST ->
-            "el certificado de la firma no es de fiar";
-        case CRYPT_E_SECURITY_SETTINGS -> "la política del equipo no la acepta";
+            tr("el certificado de la firma no es de fiar");
+        case CRYPT_E_SECURITY_SETTINGS -> tr("la política del equipo no la acepta");
         default ->
-            "WinVerifyTrust devolvió 0x" + Integer.toHexString(result).toUpperCase(Locale.ROOT);
+            tr(
+                "WinVerifyTrust devolvió 0x%s",
+                Integer.toHexString(result).toUpperCase(Locale.ROOT));
       };
     }
   }

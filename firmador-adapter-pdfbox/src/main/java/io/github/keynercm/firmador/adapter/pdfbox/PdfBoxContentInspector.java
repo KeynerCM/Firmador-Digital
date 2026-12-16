@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.pdfbox;
 
+import static io.github.keynercm.firmador.adapter.pdfbox.Texts.tr;
+
 import io.github.keynercm.firmador.domain.ActiveContent;
 import io.github.keynercm.firmador.domain.PdfContentInspector;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -62,11 +64,12 @@ public final class PdfBoxContentInspector implements PdfContentInspector {
       return Collections.unmodifiableSet(found);
     } catch (InvalidPasswordException e) {
       throw new SigningException(
-          "El documento está protegido con contraseña. Quite la protección antes de firmarlo.", e);
+          tr("El documento está protegido con contraseña. Quite la protección antes de firmarlo."),
+          e);
     } catch (IOException | RuntimeException e) {
       // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
       // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
-      throw new SigningException("No se pudo leer el documento PDF.", e);
+      throw new SigningException(tr("No se pudo leer el documento PDF."), e);
     }
   }
 

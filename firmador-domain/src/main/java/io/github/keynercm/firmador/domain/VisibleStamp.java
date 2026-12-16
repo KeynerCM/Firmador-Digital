@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.util.Objects;
 import java.util.Optional;
 
@@ -20,7 +22,7 @@ public record VisibleStamp(
     Objects.requireNonNull(position, "position");
     position.ifPresent(text -> {
       if (text.isBlank() || text.length() > 80) {
-        throw new IllegalArgumentException("El cargo debe tener entre 1 y 80 caracteres");
+        throw new IllegalArgumentException(tr("El cargo debe tener entre 1 y 80 caracteres"));
       }
     });
   }

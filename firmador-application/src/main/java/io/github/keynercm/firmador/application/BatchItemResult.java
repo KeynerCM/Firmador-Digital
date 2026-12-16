@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.application;
 
+import static io.github.keynercm.firmador.application.Texts.tr;
+
 import java.util.Objects;
 import java.util.Optional;
 
@@ -18,7 +20,7 @@ public record BatchItemResult(String name, Optional<String> output, Optional<Str
     Objects.requireNonNull(output, "output");
     Objects.requireNonNull(error, "error");
     if (output.isPresent() == error.isPresent()) {
-      throw new IllegalArgumentException("El resultado debe tener salida o error, no ambos");
+      throw new IllegalArgumentException(tr("El resultado debe tener salida o error, no ambos"));
     }
   }
 

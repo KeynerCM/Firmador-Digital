@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PdfDocument;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -52,10 +54,11 @@ final class ExtendCommand implements Callable<Integer> {
         PdfDocument.of(String.valueOf(input.getFileName()), Files.readAllBytes(input));
     Path target =
         output != null ? output : OutputFiles.withSuffix(input, OutputFiles.LONG_TERM_SUFFIX);
-    out.println("Obteniendo sellos de tiempo y datos de validación...");
+    out.println(tr("Obteniendo sellos de tiempo y datos de validación..."));
     PdfDocument extended = wiring.extendToLongTerm().extend(document);
     OutputFiles.writeAtomically(target, extended.content(), overwrite);
-    out.println("Firmas ampliadas (PAdES-BASELINE-LTA verificado): " + target.toAbsolutePath());
+    out.println(
+        tr("Firmas ampliadas (PAdES-BASELINE-LTA verificado): %s", target.toAbsolutePath()));
     return 0;
   }
 }

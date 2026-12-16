@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -82,13 +84,13 @@ final class OutputFiles {
     Path absolute = target.toAbsolutePath();
     if (!overwrite && Files.exists(absolute)) {
       throw new IOException(
-          "El archivo de salida ya existe: "
-              + absolute
-              + ". Use --sobrescribir para reemplazarlo.");
+          tr(
+              "El archivo de salida ya existe: %s. Use --sobrescribir para reemplazarlo.",
+              absolute));
     }
     Path directory = absolute.getParent();
     if (directory == null) {
-      throw new IOException("Ruta de salida inválida: " + absolute);
+      throw new IOException(tr("Ruta de salida inválida: %s", absolute));
     }
     Path temporary = Files.createTempFile(directory, ".firmador-", ".tmp");
     try {

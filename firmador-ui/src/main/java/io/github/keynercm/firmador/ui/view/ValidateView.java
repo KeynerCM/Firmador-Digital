@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.CertificateInfo;
 import io.github.keynercm.firmador.domain.DocumentValidation;
 import io.github.keynercm.firmador.domain.LaterChange;
@@ -44,12 +46,6 @@ import javafx.stage.FileChooser;
  */
 final class ValidateView extends StackPane {
 
-  private static final DateTimeFormatter TIME =
-      DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss", Locale.ROOT)
-          .withZone(ZoneId.systemDefault());
-  private static final DateTimeFormatter DATE =
-      DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT).withZone(ZoneId.systemDefault());
-
   private final ValidationViewModel model;
   private final VBox results = new VBox(12);
 
@@ -59,9 +55,10 @@ final class ValidateView extends StackPane {
 
     DropZone dropZone =
         new DropZone(
-            "Valide un documento firmado",
-            "Compruebe quién firmó, cuándo, si el documento cambió después y si la firma conserva"
-                + " su validez a largo plazo.",
+            tr("Valide un documento firmado"),
+            tr(
+                "Compruebe quién firmó, cuándo, si el documento cambió después y si la firma conserva"
+                    + " su validez a largo plazo."),
             model::validate);
     dropZone
         .visibleProperty()
@@ -103,15 +100,14 @@ final class ValidateView extends StackPane {
             model
                 .validationProperty()
                 .map(validation ->
-                    "SHA-256 "
-                        + validation.sha256().substring(0, 16)
-                        + "… · "
-                        + count(validation.report().signatures().size())
-                        + " · validado el "
-                        + TIME.format(validation.validatedAt()))
+                    tr(
+                        "SHA-256 %s… · %s · validado el %s",
+                        validation.sha256().substring(0, 16),
+                        count(validation.report().signatures().size()),
+                        time(validation.validatedAt())))
                 .orElse(""));
 
-    MenuButton export = new MenuButton("Exportar informe");
+    MenuButton export = new MenuButton(tr("Exportar informe"));
     export.setGraphic(Icons.icon(Icons.DOWNLOAD, 16, "icon-primary"));
     export.getStyleClass().add("export-button");
     for (ReportFormat format : model.reportFormats()) {
@@ -121,7 +117,7 @@ final class ValidateView extends StackPane {
     }
     export.disableProperty().bind(model.validationProperty().isNull());
 
-    Button other = new Button("Validar otro…");
+    Button other = new Button(tr("Validar otro…"));
     other.setOnAction(event -> DropZone.choosePdf(getScene().getWindow(), model::validate));
 
     HBox bar =
@@ -145,12 +141,12 @@ final class ValidateView extends StackPane {
         .bind(
             model
                 .lastSavedProperty()
-                .map(path -> "Guardado como " + path.getFileName())
+                .map(path -> tr("Guardado como %s", path.getFileName()))
                 .orElse(""));
-    Button open = new Button("Abrir");
+    Button open = new Button(tr("Abrir"));
     open.getStyleClass().add("link-button");
     open.setOnAction(event -> Overlays.openPath(model.lastSavedProperty().get(), false, openUri));
-    Button folder = new Button("Mostrar carpeta");
+    Button folder = new Button(tr("Mostrar carpeta"));
     folder.getStyleClass().add("link-button");
     folder.setOnAction(event -> Overlays.openPath(model.lastSavedProperty().get(), true, openUri));
     HBox row = new HBox(6, Icons.icon(Icons.FOLDER, 16, "icon-muted"), saved, open, folder);
@@ -165,22 +161,23 @@ final class ValidateView extends StackPane {
     icon.getStyleClass().addAll("result-icon", "result-icon-warn");
     icon.setMinSize(40, 40);
     icon.setMaxSize(40, 40);
-    Label title = new Label("Hay firmas sin garantía de validez en el tiempo");
+    Label title = new Label(tr("Hay firmas sin garantía de validez en el tiempo"));
     title.getStyleClass().add("strong");
     Label text =
         new Label(
-            "Puede ampliarlas a largo plazo (PAdES-BASELINE-LTA) sin usar su tarjeta: se agregan"
-                + " sellos de tiempo de la TSA configurada y los datos de validación. Se guarda una copia"
-                + " donde usted elija (por defecto con el sufijo -lta) y el original no cambia.");
+            tr(
+                "Puede ampliarlas a largo plazo (PAdES-BASELINE-LTA) sin usar su tarjeta: se agregan"
+                    + " sellos de tiempo de la TSA configurada y los datos de validación. Se guarda una copia"
+                    + " donde usted elija (por defecto con el sufijo -lta) y el original no cambia."));
     text.getStyleClass().add("muted");
     text.setWrapText(true);
     Button extend =
-        new Button("Ampliar a largo plazo", Icons.icon(Icons.SHIELD, 16, "icon-on-accent"));
+        new Button(tr("Ampliar a largo plazo"), Icons.icon(Icons.SHIELD, 16, "icon-on-accent"));
     extend.getStyleClass().add("primary");
     extend.setOnAction(event ->
         SaveDialogs.choosePdf(
                 getScene().getWindow(),
-                "Guardar el documento ampliado a largo plazo",
+                tr("Guardar el documento ampliado a largo plazo"),
                 model.suggestedExtendedPath())
             .ifPresent(model::extend));
     extend.setMinWidth(Region.USE_PREF_SIZE);
@@ -196,7 +193,7 @@ final class ValidateView extends StackPane {
 
   private void chooseReportFile(ReportFormat format) {
     FileChooser chooser = new FileChooser();
-    chooser.setTitle("Guardar informe de validación");
+    chooser.setTitle(tr("Guardar informe de validación"));
     chooser.setInitialFileName(model.suggestedReportName(format));
     Optional.ofNullable(model.documentPathProperty().get())
         .map(document -> document.toAbsolutePath().getParent())
@@ -247,15 +244,16 @@ final class ValidateView extends StackPane {
     Label line = new Label(summaryLine(check));
     line.getStyleClass().add("muted");
     line.setWrapText(true);
-    Label position = new Label("Firma " + number + " de " + total);
+    Label position = new Label(tr("Firma %d de %d", number, total));
     position.getStyleClass().add("muted-small");
 
     VBox texts = new VBox(4, name, verdict, line);
     if (check.details().map(SignatureDetails::hasSuspiciousChanges).orElse(false)) {
       Label warning =
           new Label(
-              "Atención: el documento tuvo cambios después de esta firma que pueden alterar lo"
-                  + " que se ve. Revise el detalle.");
+              tr(
+                  "Atención: el documento tuvo cambios después de esta firma que pueden alterar lo"
+                      + " que se ve. Revise el detalle."));
       warning.getStyleClass().add("change-warning");
       warning.setGraphic(Icons.icon(Icons.WARNING, 14, "icon-warn"));
       warning.setWrapText(true);
@@ -274,14 +272,15 @@ final class ValidateView extends StackPane {
           grid.setVisible(false);
           grid.setManaged(false);
           ToggleButton toggle =
-              new ToggleButton("Ver detalle", Icons.icon(Icons.CHEVRON_DOWN, 14, "icon-primary"));
+              new ToggleButton(
+                  tr("Ver detalle"), Icons.icon(Icons.CHEVRON_DOWN, 14, "icon-primary"));
           toggle.getStyleClass().add("detail-toggle");
           toggle
               .selectedProperty()
               .addListener((observable, previous, shown) -> {
                 grid.setVisible(shown);
                 grid.setManaged(shown);
-                toggle.setText(shown ? "Ocultar detalle" : "Ver detalle");
+                toggle.setText(shown ? tr("Ocultar detalle") : tr("Ver detalle"));
               });
           card.getChildren().addAll(toggle, grid);
         });
@@ -293,17 +292,15 @@ final class ValidateView extends StackPane {
         check
             .level()
             .map(value -> "PAdES-BASELINE-" + value.name().substring(2))
-            .orElse("no PAdES");
+            .orElse(tr("no PAdES"));
     Optional<Instant> certified = check.details().flatMap(SignatureDetails::certifiedTime);
-    return "Nivel "
-        + level
-        + certified
-            .map(time -> " · Hora certificada " + TIME.format(time))
-            .orElseGet(() ->
-                check
-                    .signingTime()
-                    .map(time -> " · Hora declarada " + TIME.format(time) + " (sin sello)")
-                    .orElse(""));
+    return certified
+        .map(at -> tr("Nivel %s · Hora certificada %s", level, time(at)))
+        .orElseGet(() ->
+            check
+                .signingTime()
+                .map(at -> tr("Nivel %s · Hora declarada %s (sin sello)", level, time(at)))
+                .orElse(tr("Nivel %s", level)));
   }
 
   private static GridPane detailGrid(SignatureCheck check, SignatureDetails details) {
@@ -318,100 +315,96 @@ final class ValidateView extends StackPane {
     int row = 0;
     Optional<CertificateInfo> signer = details.signer();
     if (signer.flatMap(CertificateInfo::holderId).isPresent()) {
-      row = add(grid, row, "Identificación", signer.flatMap(CertificateInfo::holderId).get());
+      row = add(grid, row, tr("Identificación"), signer.flatMap(CertificateInfo::holderId).get());
     }
     row =
         add(
             grid,
             row,
-            "Resultado técnico",
+            tr("Resultado técnico"),
             check.indication().name() + check.subIndication().map(sub -> " / " + sub).orElse(""));
     row =
         add(
             grid,
             row,
-            "Hora declarada",
-            check.signingTime().map(TIME::format).orElse("No declarada por el firmante"));
+            tr("Hora declarada"),
+            check.signingTime().map(ValidateView::time).orElse(tr("No declarada por el firmante")));
     row =
         add(
             grid,
             row,
-            "Hora certificada",
+            tr("Hora certificada"),
             details
                 .certifiedTime()
-                .map(TIME::format)
+                .map(ValidateView::time)
                 .orElse(
                     details.timestamps().isEmpty()
-                        ? "Sin sello de tiempo: no hay prueba de cuándo se firmó"
-                        : "Ningún sello de tiempo es válido: no hay prueba confiable de cuándo se"
-                            + " firmó"));
+                        ? tr("Sin sello de tiempo: no hay prueba de cuándo se firmó")
+                        : tr(
+                            "Ningún sello de tiempo es válido: no hay prueba confiable de cuándo se"
+                                + " firmó")));
     if (signer.isPresent()) {
       CertificateInfo certificate = signer.get();
       row =
           add(
               grid,
               row,
-              "Certificado",
-              "Emitido por "
-                  + certificate.issuerName()
-                  + " · vigente del "
-                  + DATE.format(certificate.notBefore())
-                  + " al "
-                  + DATE.format(certificate.notAfter()));
+              tr("Certificado"),
+              tr(
+                  "Emitido por %s · vigente del %s al %s",
+                  certificate.issuerName(),
+                  date(certificate.notBefore()),
+                  date(certificate.notAfter())));
     }
     row =
         add(
             grid,
             row,
-            "Cadena de confianza",
+            tr("Cadena de confianza"),
             details.chainTrusted()
-                ? "Llega a una raíz de confianza"
-                : "No llega a una raíz de confianza");
+                ? tr("Llega a una raíz de confianza")
+                : tr("No llega a una raíz de confianza"));
     row =
         add(
             grid,
             row,
-            "Integridad",
+            tr("Integridad"),
             details.signatureIntact() && details.signedDataIntact()
-                ? "La firma y el contenido firmado están intactos"
+                ? tr("La firma y el contenido firmado están intactos")
                 : details.signedDataIntact()
-                    ? "El valor de la firma no corresponde al certificado"
-                    : "El contenido firmado fue alterado o no se encontró");
+                    ? tr("El valor de la firma no corresponde al certificado")
+                    : tr("El contenido firmado fue alterado o no se encontró"));
     row =
         add(
             grid,
             row,
-            "Revocación",
+            tr("Revocación"),
             details.revocation().status().description()
-                + details.revocation().source().map(source -> " · según " + source).orElse("")
-                + details
-                    .revocation()
-                    .producedAt()
-                    .map(time -> " del " + TIME.format(time))
-                    .orElse(""));
+                + details.revocation().source().map(source -> tr(" · según %s", source)).orElse("")
+                + details.revocation().producedAt().map(at -> tr(" del %s", time(at))).orElse(""));
     row =
         add(
             grid,
             row,
-            "Sellos de tiempo",
+            tr("Sellos de tiempo"),
             details.timestamps().isEmpty()
-                ? "Ninguno"
+                ? tr("Ninguno")
                 : String.join(
                     "\n", details.timestamps().stream().map(ValidateView::describe).toList()));
     row =
         add(
             grid,
             row,
-            "Cambios posteriores",
+            tr("Cambios posteriores"),
             details.laterChanges().isEmpty()
-                ? "Ninguno: el documento no cambió después de esta firma"
+                ? tr("Ninguno: el documento no cambió después de esta firma")
                 : String.join(
                     "\n", details.laterChanges().stream().map(LaterChange::description).toList()));
     if (!details.errors().isEmpty()) {
-      row = add(grid, row, "Errores (DSS)", String.join("\n", details.errors()));
+      row = add(grid, row, tr("Errores (DSS)"), String.join("\n", details.errors()));
     }
     if (!details.warnings().isEmpty()) {
-      add(grid, row, "Advertencias (DSS)", String.join("\n", details.warnings()));
+      add(grid, row, tr("Advertencias (DSS)"), String.join("\n", details.warnings()));
     }
     return grid;
   }
@@ -419,10 +412,10 @@ final class ValidateView extends StackPane {
   private static String describe(TimestampInfo timestamp) {
     return timestamp.kind().description()
         + " · "
-        + TIME.format(timestamp.productionTime())
+        + time(timestamp.productionTime())
         + " · "
         + timestamp.producer()
-        + (timestamp.valid() ? "" : " · no válido");
+        + (timestamp.valid() ? "" : tr(" · no válido"));
   }
 
   private static int add(GridPane grid, int row, String label, String value) {
@@ -438,7 +431,21 @@ final class ValidateView extends StackPane {
   }
 
   private static String count(int signatures) {
-    return signatures == 1 ? "1 firma" : signatures + " firmas";
+    return signatures == 1 ? tr("1 firma") : tr("%d firmas", signatures);
+  }
+
+  /** Fecha y hora en el formato del idioma actual. */
+  private static String time(Instant instant) {
+    return DateTimeFormatter.ofPattern(tr("dd/MM/yyyy HH:mm:ss"), Locale.ROOT)
+        .withZone(ZoneId.systemDefault())
+        .format(instant);
+  }
+
+  /** Fecha en el formato del idioma actual. */
+  private static String date(Instant instant) {
+    return DateTimeFormatter.ofPattern(tr("dd/MM/yyyy"), Locale.ROOT)
+        .withZone(ZoneId.systemDefault())
+        .format(instant);
   }
 
   private static Region spacer() {

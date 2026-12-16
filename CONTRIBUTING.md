@@ -62,6 +62,10 @@ Se usa [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/), c
 
 `build` compila con `-Xlint:all -Werror` y Error Prone, ejecuta SpotBugs con Find Security Bugs, verifica el formato, corre las pruebas y las reglas de arquitectura, y exige 80 % de cobertura de líneas en `firmador-domain` y `firmador-application`.
 
+### Textos para el usuario
+
+Todo texto que vea el usuario se escribe en español dentro de `tr("…")` (la clase `Texts` de cada módulo) y se traduce en el `messages_en.properties` del mismo módulo, con el texto en español como clave. Los datos van con `%s` o `%d`, no concatenados: `tr("Firma %d de %d", n, total)`. Las descripciones de un enum se marcan con `translatable("…")` y se traducen al leerlas con `translate(…)`. `TranslationsTest` falla si falta una traducción o sobra alguna (ADR 0011).
+
 ### Agregar o actualizar una dependencia
 
 1. Declárala en `gradle/libs.versions.toml` y justifica en el PR por qué hace falta.

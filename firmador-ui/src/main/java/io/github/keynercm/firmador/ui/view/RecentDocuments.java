@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.SigningRecord;
 import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel.FileState;
@@ -41,11 +43,11 @@ final class RecentDocuments extends VBox {
     setPrefWidth(560);
     setMaxWidth(560);
 
-    Label title = new Label("Firmados recientemente");
+    Label title = new Label(tr("Firmados recientemente"));
     title.getStyleClass().add("strong");
     Region spacer = new Region();
     HBox.setHgrow(spacer, Priority.ALWAYS);
-    Button all = new Button("Ver el historial");
+    Button all = new Button(tr("Ver el historial"));
     all.getStyleClass().add("link-button");
     all.setOnAction(event -> showHistory.run());
     HBox header = new HBox(8, title, spacer, all);
@@ -77,15 +79,15 @@ final class RecentDocuments extends VBox {
     text.setMinWidth(0);
     HBox.setHgrow(text, Priority.ALWAYS);
 
-    Button open = new Button("Abrir");
+    Button open = new Button(tr("Abrir"));
     open.getStyleClass().add("link-button");
-    open.setAccessibleText("Abrir el firmado de " + record.documentName());
+    open.setAccessibleText(tr("Abrir el firmado de %s", record.documentName()));
     open.setOnAction(event -> openUri.accept(row.signedPath().toUri().toString()));
     Button folder = new Button();
     folder.setGraphic(Icons.icon(Icons.FOLDER, 16, "icon-primary"));
     folder.getStyleClass().add("icon-button");
-    folder.setAccessibleText("Mostrar la carpeta de " + record.documentName());
-    folder.setTooltip(new Tooltip("Mostrar la carpeta"));
+    folder.setAccessibleText(tr("Mostrar la carpeta de %s", record.documentName()));
+    folder.setTooltip(new Tooltip(tr("Mostrar la carpeta")));
     folder.setOnAction(event ->
         Optional.ofNullable(row.signedPath().getParent())
             .ifPresent(parent -> openUri.accept(parent.toUri().toString())));

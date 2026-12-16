@@ -32,12 +32,19 @@ final class SettingsFile implements SettingsStore {
   static final String TSA = "tsa";
   static final String THEME = "tema";
   static final String HISTORY = "historial";
+  static final String LANGUAGE = "idioma";
 
   private static final Map<Settings.Theme, String> THEME_NAMES =
       Map.of(
           Settings.Theme.SYSTEM, "sistema",
           Settings.Theme.LIGHT, "claro",
           Settings.Theme.DARK, "oscuro");
+
+  private static final Map<Settings.LanguageChoice, String> LANGUAGE_NAMES =
+      Map.of(
+          Settings.LanguageChoice.SYSTEM, "sistema",
+          Settings.LanguageChoice.SPANISH, "es",
+          Settings.LanguageChoice.ENGLISH, "en");
 
   private final Path file;
   private final Consumer<Settings> apply;
@@ -71,6 +78,7 @@ final class SettingsFile implements SettingsStore {
     properties.setProperty(TSA, settings.timestampAuthority().toString());
     properties.setProperty(THEME, THEME_NAMES.get(settings.theme()));
     properties.setProperty(HISTORY, settings.keepHistory() ? "si" : "no");
+    properties.setProperty(LANGUAGE, LANGUAGE_NAMES.get(settings.language()));
     StringWriter text = new StringWriter();
     properties.store(text, "Ajustes de Firmador Digital");
     Path folder = file.toAbsolutePath().getParent();
@@ -108,7 +116,12 @@ final class SettingsFile implements SettingsStore {
             .map(Map.Entry::getKey)
             .findFirst()
             .orElse(defaults.theme()),
-        !"no".equals(properties.getProperty(HISTORY, "si")));
+        !"no".equals(properties.getProperty(HISTORY, "si")),
+        LANGUAGE_NAMES.entrySet().stream()
+            .filter(entry -> entry.getValue().equals(properties.getProperty(LANGUAGE, "")))
+            .map(Map.Entry::getKey)
+            .findFirst()
+            .orElse(defaults.language()));
   }
 
   private static Optional<Path> folder(String value) {

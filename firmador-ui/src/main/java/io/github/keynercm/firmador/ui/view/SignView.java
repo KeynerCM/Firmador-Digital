@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.StampValues;
@@ -37,9 +39,6 @@ import javafx.scene.layout.VBox;
  */
 final class SignView extends StackPane {
 
-  private static final DateTimeFormatter EXPIRY =
-      DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT).withZone(ZoneId.systemDefault());
-
   private final SignViewModel model;
   private final TemplateOptions templates;
   private final UiExecutor executor;
@@ -61,9 +60,10 @@ final class SignView extends StackPane {
 
     DropZone empty =
         new DropZone(
-            "Firme un documento PDF",
-            "Arrastre el archivo aquí o elíjalo desde su equipo. Después lea su tarjeta,"
-                + " ubique el sello y firme.",
+            tr("Firme un documento PDF"),
+            tr(
+                "Arrastre el archivo aquí o elíjalo desde su equipo. Después lea su tarjeta,"
+                    + " ubique el sello y firme."),
             model::openDocument);
     empty.addBelow(recent);
     empty.visibleProperty().bind(model.documentProperty().isNull());
@@ -89,30 +89,32 @@ final class SignView extends StackPane {
 
   private Node zoomBar() {
     Button out = new Button("−");
-    out.setAccessibleText("Alejar");
-    out.setTooltip(new Tooltip("Alejar (Ctrl −, Ctrl + rueda o pellizcando en el panel táctil)"));
+    out.setAccessibleText(tr("Alejar"));
+    out.setTooltip(
+        new Tooltip(tr("Alejar (Ctrl −, Ctrl + rueda o pellizcando en el panel táctil)")));
     out.setOnAction(event -> canvas.zoomBy(1 / 1.2));
     Button in = new Button("+");
-    in.setAccessibleText("Acercar");
-    in.setTooltip(new Tooltip("Acercar (Ctrl +, Ctrl + rueda o separando los dedos)"));
+    in.setAccessibleText(tr("Acercar"));
+    in.setTooltip(new Tooltip(tr("Acercar (Ctrl +, Ctrl + rueda o separando los dedos)")));
     in.setOnAction(event -> canvas.zoomBy(1.2));
     Label percent = new Label();
     percent.getStyleClass().add("zoom-label");
     percent
         .textProperty()
         .bind(canvas.scaleProperty().map(scale -> Math.round(scale.doubleValue() * 100) + " %"));
-    Button fit = new Button("Ajustar");
-    fit.setTooltip(new Tooltip("Ajustar al ancho de la ventana (Ctrl 0)"));
+    Button fit = new Button(tr("Ajustar"));
+    fit.setTooltip(new Tooltip(tr("Ajustar al ancho de la ventana (Ctrl 0)")));
     fit.setOnAction(event -> canvas.fitWidth());
     Label page = new Label();
     page.getStyleClass().add("zoom-label");
     page.textProperty()
         .bind(
             Bindings.createStringBinding(
-                () -> "Página " + model.currentPageProperty().get() + " de " + model.pages().size(),
+                () ->
+                    tr("Página %d de %d", model.currentPageProperty().get(), model.pages().size()),
                 model.currentPageProperty(),
                 model.pages()));
-    Button toStamp = new Button("Ir al sello", Icons.icon(Icons.STAMP, 14, "icon-primary"));
+    Button toStamp = new Button(tr("Ir al sello"), Icons.icon(Icons.STAMP, 14, "icon-primary"));
     toStamp.setOnAction(event -> goToStamp());
     toStamp.visibleProperty().bind(model.visibleStampProperty());
     toStamp.managedProperty().bind(toStamp.visibleProperty());
@@ -132,16 +134,18 @@ final class SignView extends StackPane {
     scroll.getStyleClass().add("side-scroll");
     VBox.setVgrow(scroll, Priority.ALWAYS);
 
-    Button sign = new Button("Firmar documento", Icons.icon(Icons.PEN, 18, "icon-on-accent"));
+    Button sign = new Button(tr("Firmar documento"), Icons.icon(Icons.PEN, 18, "icon-on-accent"));
     sign.getStyleClass().addAll("primary", "sign-button");
     sign.setMaxWidth(Double.MAX_VALUE);
     sign.setDefaultButton(true);
     sign.disableProperty().bind(model.canSignBinding().not());
     sign.setOnAction(event ->
         SaveDialogs.choosePdf(
-                getScene().getWindow(), "Guardar el documento firmado", model.suggestedSignedPath())
+                getScene().getWindow(),
+                tr("Guardar el documento firmado"),
+                model.suggestedSignedPath())
             .ifPresent(model::sign));
-    Label hint = new Label("Sello de tiempo · PAdES-BASELINE-LTA");
+    Label hint = new Label(tr("Sello de tiempo · PAdES-BASELINE-LTA"));
     hint.getStyleClass().add("muted-small");
     hint.setGraphic(Icons.icon(Icons.SHIELD, 14, "icon-muted"));
     Label error = new StatusLabel(model.statusProperty());
@@ -166,8 +170,16 @@ final class SignView extends StackPane {
     name.textProperty().bind(model.documentProperty().map(document -> document.name()).orElse(""));
     Label pages = new Label();
     pages.getStyleClass().add("muted");
-    pages.textProperty().bind(Bindings.size(model.pages()).asString("%d páginas"));
-    Button change = new Button("Cambiar");
+    pages
+        .textProperty()
+        .bind(
+            Bindings.createStringBinding(
+                () ->
+                    model.pages().size() == 1
+                        ? tr("1 página")
+                        : tr("%d páginas", model.pages().size()),
+                model.pages()));
+    Button change = new Button(tr("Cambiar"));
     change.getStyleClass().add("link-button");
     change.setOnAction(event -> DropZone.choosePdf(getScene().getWindow(), model::openDocument));
     HBox row =
@@ -179,7 +191,7 @@ final class SignView extends StackPane {
             change);
     row.setAlignment(Pos.CENTER_LEFT);
     return new StepCard(
-        1, "Documento", model.documentProperty().isNotNull(), row, activeContentWarning());
+        1, tr("Documento"), model.documentProperty().isNotNull(), row, activeContentWarning());
   }
 
   /** Aviso de contenido activo (JavaScript, adjuntos…) antes de firmar. */
@@ -194,14 +206,15 @@ final class SignView extends StackPane {
             model
                 .activeContentProperty()
                 .map(found ->
-                    "Este PDF tiene contenido activo: "
-                        + String.join(
+                    tr(
+                        "Este PDF tiene contenido activo: %s. Firmador no lo ejecuta, pero otros"
+                            + " lectores podrían mostrar algo distinto de lo que ve aquí. Firme"
+                            + " solo si confía en el origen.",
+                        String.join(
                             ", ",
                             found.stream()
                                 .map(content -> content.title().toLowerCase(Locale.ROOT))
-                                .toList())
-                        + ". Firmador no lo ejecuta, pero otros lectores podrían mostrar algo"
-                        + " distinto de lo que ve aquí. Firme solo si confía en el origen."));
+                                .toList()))));
     warning.visibleProperty().bind(model.activeContentProperty().map(found -> !found.isEmpty()));
     warning.managedProperty().bind(warning.visibleProperty());
     return warning;
@@ -225,13 +238,18 @@ final class SignView extends StackPane {
         .bind(
             model
                 .selectedKeyProperty()
-                .map((SigningKey key) -> "Vigente hasta el " + EXPIRY.format(key.notAfter()))
+                .map((SigningKey key) ->
+                    tr(
+                        "Vigente hasta el %s",
+                        DateTimeFormatter.ofPattern(tr("dd/MM/yyyy"), Locale.ROOT)
+                            .withZone(ZoneId.systemDefault())
+                            .format(key.notAfter())))
                 .orElse(""));
     Button reread = new Button();
     reread.setGraphic(Icons.icon(Icons.REFRESH, 16, "icon-primary"));
     reread.getStyleClass().add("icon-button");
-    reread.setTooltip(new Tooltip("Volver a leer la tarjeta"));
-    reread.setAccessibleText("Volver a leer la tarjeta");
+    reread.setTooltip(new Tooltip(tr("Volver a leer la tarjeta")));
+    reread.setAccessibleText(tr("Volver a leer la tarjeta"));
     reread.setOnAction(event -> model.readCard());
     HBox selected =
         new HBox(
@@ -244,22 +262,22 @@ final class SignView extends StackPane {
     selected.visibleProperty().bind(ready);
     selected.managedProperty().bind(ready);
 
-    Button read = new Button("Leer tarjeta", Icons.icon(Icons.CARD, 18, "icon-on-accent"));
+    Button read = new Button(tr("Leer tarjeta"), Icons.icon(Icons.CARD, 18, "icon-on-accent"));
     read.getStyleClass().add("primary");
     read.setMaxWidth(Double.MAX_VALUE);
     read.setOnAction(event -> model.readCard());
-    Label help = new Label("Conecte el lector e inserte su tarjeta de firma digital.");
+    Label help = new Label(tr("Conecte el lector e inserte su tarjeta de firma digital."));
     help.getStyleClass().add("muted");
     help.setWrapText(true);
     VBox missing = new VBox(8, help, read);
     missing.visibleProperty().bind(ready.not());
     missing.managedProperty().bind(ready.not());
 
-    return new StepCard(2, "Certificado", ready, selected, missing);
+    return new StepCard(2, tr("Certificado"), ready, selected, missing);
   }
 
   private Node stampStep() {
-    CheckBox visible = new CheckBox("Mostrar un sello visible");
+    CheckBox visible = new CheckBox(tr("Mostrar un sello visible"));
     visible.selectedProperty().bindBidirectional(model.visibleStampProperty());
 
     Node templateRow =
@@ -270,35 +288,36 @@ final class SignView extends StackPane {
             this::chooseTemplate,
             templates.edit());
 
-    Label positionTitle = new Label("Posición rápida");
+    Label positionTitle = new Label(tr("Posición rápida"));
     positionTitle.getStyleClass().add("muted");
     GridPane positions = new GridPane(8, 8);
-    positions.add(positionButton("Abajo a la derecha", 1, 1, StampCorner.BOTTOM_RIGHT), 0, 0);
-    positions.add(positionButton("Abajo a la izquierda", 0, 1, StampCorner.BOTTOM_LEFT), 1, 0);
-    positions.add(positionButton("Arriba a la derecha", 1, 0, StampCorner.TOP_RIGHT), 2, 0);
-    positions.add(positionButton("Centrado", 0.5, 0.5, StampCorner.CENTER), 3, 0);
+    positions.add(positionButton(tr("Abajo a la derecha"), 1, 1, StampCorner.BOTTOM_RIGHT), 0, 0);
+    positions.add(positionButton(tr("Abajo a la izquierda"), 0, 1, StampCorner.BOTTOM_LEFT), 1, 0);
+    positions.add(positionButton(tr("Arriba a la derecha"), 1, 0, StampCorner.TOP_RIGHT), 2, 0);
+    positions.add(positionButton(tr("Centrado"), 0.5, 0.5, StampCorner.CENTER), 3, 0);
 
     Label tip =
         new Label(
-            "Arrastre el sello sobre el documento (también a otra hoja), cámbielo de tamaño desde"
-                + " la esquina o haga doble clic donde quiera ubicarlo. Al arrastrarlo se alinea"
-                + " con los márgenes y el centro; con Alt queda libre. Para moverse, arrastre la"
-                + " hoja; para acercar, pellizque en el panel táctil o use Ctrl + rueda.");
+            tr(
+                "Arrastre el sello sobre el documento (también a otra hoja), cámbielo de tamaño desde"
+                    + " la esquina o haga doble clic donde quiera ubicarlo. Al arrastrarlo se alinea"
+                    + " con los márgenes y el centro; con Alt queda libre. Para moverse, arrastre la"
+                    + " hoja; para acercar, pellizque en el panel táctil o use Ctrl + rueda."));
     tip.getStyleClass().add("tip");
     tip.setWrapText(true);
 
-    TextField position = field("Cargo (aparece en el sello)", model.positionProperty());
+    TextField position = field(tr("Cargo (aparece en el sello)"), model.positionProperty());
     VBox options = new VBox(10, templateRow, positionTitle, positions, tip, position);
     options.disableProperty().bind(model.visibleStampProperty().not());
-    return new StepCard(3, "Sello", model.documentProperty().isNotNull(), visible, options);
+    return new StepCard(3, tr("Sello"), model.documentProperty().isNotNull(), visible, options);
   }
 
   private Node detailsStep() {
-    TextField reason = field("Motivo (opcional)", model.reasonProperty());
-    TextField location = field("Lugar (opcional)", model.locationProperty());
+    TextField reason = field(tr("Motivo (opcional)"), model.reasonProperty());
+    TextField location = field(tr("Lugar (opcional)"), model.locationProperty());
     return new StepCard(
         4,
-        "Detalles de la firma",
+        tr("Detalles de la firma"),
         model.reasonProperty().isNotEmpty().or(model.locationProperty().isNotEmpty()),
         reason,
         location);

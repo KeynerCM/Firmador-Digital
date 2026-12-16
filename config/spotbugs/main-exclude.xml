@@ -29,4 +29,14 @@
     <Method name="getPassword"/>
     <Bug pattern="EI_EXPOSE_REP"/>
   </Match>
+  <!--
+    Traducciones: el formato de String.format sale del texto en español del código o de su
+    traducción en el messages_en.properties del mismo módulo, nunca de datos del usuario o de un
+    documento. TranslationsTest revisa que cada traducción tenga los mismos datos que el original.
+  -->
+  <Match>
+    <Class name="io.github.keynercm.firmador.domain.i18n.Translator"/>
+    <Method name="translate"/>
+    <Bug pattern="FORMAT_STRING_MANIPULATION"/>
+  </Match>
 </FindBugsFilter>

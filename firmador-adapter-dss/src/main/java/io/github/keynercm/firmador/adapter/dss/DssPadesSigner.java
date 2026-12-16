@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import static io.github.keynercm.firmador.adapter.dss.Texts.tr;
+
 import eu.europa.esig.dss.enumerations.EncryptionAlgorithm;
 import eu.europa.esig.dss.enumerations.ImageScaling;
 import eu.europa.esig.dss.enumerations.MimeTypeEnum;
@@ -65,7 +67,7 @@ public final class DssPadesSigner implements PdfSigner {
     Objects.requireNonNull(token, "token");
     Objects.requireNonNull(level, "level");
     if (level.hasTrustedTime() && services.timestampSource().isEmpty()) {
-      throw new SigningException("No hay una autoridad de sellado de tiempo configurada.");
+      throw new SigningException(tr("No hay una autoridad de sellado de tiempo configurada."));
     }
 
     PAdESSignatureParameters parameters = parameters(request, level);
@@ -145,20 +147,23 @@ public final class DssPadesSigner implements PdfSigner {
     String detail = String.valueOf(e.getMessage());
     String lower = detail.toLowerCase(java.util.Locale.ROOT);
     if (lower.contains("timestamp") || lower.contains("tsp")) {
-      return "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo"
-          + " que la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
-          + " nuevo. Detalle: "
-          + detail;
+      return tr(
+          "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo que"
+              + " la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
+              + " nuevo. Detalle: %s",
+          detail);
     }
     if (lower.contains("page")) {
-      return "No se pudo ubicar el sello: revise el número de página y la posición. Detalle: "
-          + detail;
+      return tr(
+          "No se pudo ubicar el sello: revise el número de página y la posición. Detalle: %s",
+          detail);
     }
     if (lower.contains("revocation") || lower.contains("ocsp") || lower.contains("crl")) {
-      return "No se pudo verificar el estado de revocación del certificado (OCSP/CRL). Verifique"
-          + " la conexión a internet. Detalle: "
-          + detail;
+      return tr(
+          "No se pudo verificar el estado de revocación del certificado (OCSP/CRL). Verifique la"
+              + " conexión a internet. Detalle: %s",
+          detail);
     }
-    return "No se pudo firmar el documento. Detalle: " + detail;
+    return tr("No se pudo firmar el documento. Detalle: %s", detail);
   }
 }

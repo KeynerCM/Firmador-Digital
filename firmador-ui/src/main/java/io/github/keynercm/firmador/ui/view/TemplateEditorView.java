@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.domain.StampValues;
@@ -90,11 +92,11 @@ final class TemplateEditorView extends HBox {
   // Columna izquierda: plantillas guardadas.
 
   private Node library() {
-    Label title = new Label("Mis plantillas");
+    Label title = new Label(tr("Mis plantillas"));
     title.getStyleClass().add("section-title");
     ListView<StampTemplate> list = new ListView<>(model.saved());
     list.getStyleClass().add("template-list");
-    list.setPlaceholder(new Label("Todavía no hay plantillas guardadas"));
+    list.setPlaceholder(new Label(tr("Todavía no hay plantillas guardadas")));
     list.setCellFactory(view ->
         new ListCell<>() {
           @Override
@@ -117,22 +119,22 @@ final class TemplateEditorView extends HBox {
         });
     VBox.setVgrow(list, Priority.ALWAYS);
 
-    Button create = new Button("Nueva", Icons.icon(Icons.STAMP, 14, "icon-primary"));
+    Button create = new Button(tr("Nueva"), Icons.icon(Icons.STAMP, 14, "icon-primary"));
     create.setOnAction(event -> {
       list.getSelectionModel().clearSelection();
       model.newTemplate();
     });
-    Button duplicate = new Button("Duplicar");
+    Button duplicate = new Button(tr("Duplicar"));
     duplicate.setOnAction(event ->
         Optional.ofNullable(list.getSelectionModel().getSelectedItem())
             .ifPresent(model::duplicate));
-    Button delete = new Button("Borrar");
+    Button delete = new Button(tr("Borrar"));
     delete.getStyleClass().add("danger-link");
     delete.setOnAction(event ->
         Optional.ofNullable(list.getSelectionModel().getSelectedItem()).ifPresent(model::delete));
     duplicate.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
     delete.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
-    Button importButton = new Button("Importar…", Icons.icon(Icons.UPLOAD, 14, "icon-primary"));
+    Button importButton = new Button(tr("Importar…"), Icons.icon(Icons.UPLOAD, 14, "icon-primary"));
     importButton.setOnAction(event -> chooseJson(false).ifPresent(model::importFrom));
 
     for (Button button : new Button[] {create, duplicate, delete, importButton}) {
@@ -150,17 +152,17 @@ final class TemplateEditorView extends HBox {
 
   private Node center(Consumer<StampTemplate> useForSigning) {
     TextField name = new TextField();
-    name.setPromptText("Nombre de la plantilla");
-    name.setAccessibleText("Nombre de la plantilla");
+    name.setPromptText(tr("Nombre de la plantilla"));
+    name.setAccessibleText(tr("Nombre de la plantilla"));
     name.textProperty().bindBidirectional(model.nameProperty());
     name.textProperty().addListener(observable -> model.markDirty());
     name.getStyleClass().add("template-name");
     HBox.setHgrow(name, Priority.ALWAYS);
 
-    Button export = new Button("Exportar…", Icons.icon(Icons.DOWNLOAD, 14, "icon-primary"));
+    Button export = new Button(tr("Exportar…"), Icons.icon(Icons.DOWNLOAD, 14, "icon-primary"));
     export.setOnAction(event -> chooseJson(true).ifPresent(model::exportTo));
-    Button use = new Button("Usar para firmar", Icons.icon(Icons.PEN, 14, "icon-primary"));
-    use.setTooltip(new Tooltip("Usa esta plantilla en Firmar y en Lote"));
+    Button use = new Button(tr("Usar para firmar"), Icons.icon(Icons.PEN, 14, "icon-primary"));
+    use.setTooltip(new Tooltip(tr("Usa esta plantilla en Firmar y en Lote")));
     use.setOnAction(event -> {
       try {
         useForSigning.accept(model.toTemplate());
@@ -168,7 +170,7 @@ final class TemplateEditorView extends HBox {
         model.statusProperty().set(new Status(Status.Kind.ERROR, e.getMessage()));
       }
     });
-    Button save = new Button("Guardar", Icons.icon(Icons.CHECK, 14, "icon-on-accent"));
+    Button save = new Button(tr("Guardar"), Icons.icon(Icons.CHECK, 14, "icon-on-accent"));
     save.getStyleClass().add("primary");
     save.setDefaultButton(true);
     save.disableProperty().bind(model.canSaveBinding().not());
@@ -178,7 +180,7 @@ final class TemplateEditorView extends HBox {
 
     StatusLabel status = new StatusLabel(model.statusProperty());
     status.setMaxWidth(Double.MAX_VALUE);
-    Label unsaved = new Label("Cambios sin guardar");
+    Label unsaved = new Label(tr("Cambios sin guardar"));
     unsaved.getStyleClass().add("muted-small");
     unsaved.visibleProperty().bind(model.dirtyProperty());
 
@@ -202,10 +204,12 @@ final class TemplateEditorView extends HBox {
 
     Label variables =
         new Label(
-            "Variables para los textos: "
-                + String.join(
-                    " ", StampValues.VARIABLES.stream().sorted().map(v -> "{" + v + "}").toList())
-                + ". Se completan con los datos del certificado al firmar.");
+            tr(
+                "Variables para los textos: %s. Se completan con los datos del certificado al"
+                    + " firmar.",
+                String.join(
+                    " ",
+                    StampValues.VARIABLES.stream().sorted().map(v -> "{" + v + "}").toList())));
     variables.getStyleClass().add("tip");
     variables.setWrapText(true);
 
@@ -217,13 +221,13 @@ final class TemplateEditorView extends HBox {
   // Columna derecha: tamaño del sello, elementos y propiedades.
 
   private Node properties() {
-    Label sizeTitle = new Label("Sello");
+    Label sizeTitle = new Label(tr("Sello"));
     sizeTitle.getStyleClass().add("step-title");
     GridPane size = new GridPane(8, 8);
-    size.addRow(0, label("Ancho (pt)"), numberField(model.widthProperty(), null));
-    size.addRow(1, label("Alto (pt)"), numberField(model.heightProperty(), null));
+    size.addRow(0, label(tr("Ancho (pt)")), numberField(model.widthProperty(), null));
+    size.addRow(1, label(tr("Alto (pt)")), numberField(model.heightProperty(), null));
 
-    Label elementsTitle = new Label("Elementos");
+    Label elementsTitle = new Label(tr("Elementos"));
     elementsTitle.getStyleClass().add("step-title");
     ListView<ElementModel> list = new ListView<>(model.elements());
     list.setPrefHeight(150);
@@ -246,15 +250,15 @@ final class TemplateEditorView extends HBox {
           }
         });
 
-    Button addText = new Button("Texto");
+    Button addText = new Button(tr("Texto"));
     addText.setOnAction(event -> model.addText());
-    Button addImage = new Button("Imagen…");
+    Button addImage = new Button(tr("Imagen…"));
     addImage.setOnAction(event -> chooseImage().ifPresent(model::addImage));
-    Button addRule = new Button("Línea");
+    Button addRule = new Button(tr("Línea"));
     addRule.setOnAction(event -> model.addRule());
-    Button copy = new Button("Duplicar");
+    Button copy = new Button(tr("Duplicar"));
     copy.setOnAction(event -> model.duplicateSelected());
-    Button remove = new Button("Quitar");
+    Button remove = new Button(tr("Quitar"));
     remove.getStyleClass().add("danger-link");
     remove.setOnAction(event -> model.removeSelected());
     copy.disableProperty().bind(model.selectedProperty().isNull());
@@ -292,7 +296,7 @@ final class TemplateEditorView extends HBox {
     unbindSelected.clear();
     box.getChildren().clear();
     if (element == null) {
-      Label hint = new Label("Elija un elemento en la vista previa o en la lista.");
+      Label hint = new Label(tr("Elija un elemento en la vista previa o en la lista."));
       hint.getStyleClass().add("muted");
       hint.setWrapText(true);
       box.getChildren().add(hint);
@@ -304,25 +308,26 @@ final class TemplateEditorView extends HBox {
     int row = 0;
     if (element.kind() == Kind.TEXT) {
       TextField text = new TextField();
-      text.setAccessibleText("Texto del elemento");
+      text.setAccessibleText(tr("Texto del elemento"));
       text.textProperty().bindBidirectional(element.textProperty());
       unbindSelected.add(() -> text.textProperty().unbindBidirectional(element.textProperty()));
       text.textProperty().addListener(observable -> model.markDirty());
-      grid.addRow(row++, label("Texto"), text);
-      grid.addRow(row++, label("Tamaño (pt)"), numberField(element.fontSizeProperty(), element));
-      CheckBox bold = new CheckBox("Negrita");
+      grid.addRow(row++, label(tr("Texto")), text);
+      grid.addRow(
+          row++, label(tr("Tamaño (pt)")), numberField(element.fontSizeProperty(), element));
+      CheckBox bold = new CheckBox(tr("Negrita"));
       bold.selectedProperty().bindBidirectional(element.boldProperty());
       unbindSelected.add(() -> bold.selectedProperty().unbindBidirectional(element.boldProperty()));
       bold.selectedProperty().addListener(observable -> model.markDirty());
       grid.addRow(row++, new Region(), bold);
     }
     if (element.kind() != Kind.IMAGE) {
-      grid.addRow(row++, label("Color"), colorPicker(element));
+      grid.addRow(row++, label(tr("Color")), colorPicker(element));
     }
-    grid.addRow(row++, label("X (pt)"), numberField(element.xProperty(), element));
-    grid.addRow(row++, label("Y (pt)"), numberField(element.yProperty(), element));
-    grid.addRow(row++, label("Ancho (pt)"), numberField(element.widthProperty(), element));
-    grid.addRow(row, label("Alto (pt)"), numberField(element.heightProperty(), element));
+    grid.addRow(row++, label(tr("X (pt)")), numberField(element.xProperty(), element));
+    grid.addRow(row++, label(tr("Y (pt)")), numberField(element.yProperty(), element));
+    grid.addRow(row++, label(tr("Ancho (pt)")), numberField(element.widthProperty(), element));
+    grid.addRow(row, label(tr("Alto (pt)")), numberField(element.heightProperty(), element));
     box.getChildren().addAll(title, grid);
   }
 
@@ -403,7 +408,7 @@ final class TemplateEditorView extends HBox {
     preview.setFitWidth(width * scale);
     preview.setFitHeight(height * scale);
     Optional<String> problem = model.validationProblem();
-    problemLabel.setText(problem.map(text -> "No es válida todavía: " + text).orElse(""));
+    problemLabel.setText(problem.map(text -> tr("No es válida todavía: %s", text)).orElse(""));
     problemLabel.setVisible(problem.isPresent());
     drawBoxes();
   }
@@ -469,7 +474,7 @@ final class TemplateEditorView extends HBox {
 
   private Optional<java.nio.file.Path> chooseJson(boolean save) {
     FileChooser chooser = new FileChooser();
-    chooser.setTitle(save ? "Exportar plantilla" : "Importar plantilla");
+    chooser.setTitle(save ? tr("Exportar plantilla") : tr("Importar plantilla"));
     chooser
         .getExtensionFilters()
         .add(new FileChooser.ExtensionFilter("Plantillas de sello", "*.json"));
@@ -485,7 +490,7 @@ final class TemplateEditorView extends HBox {
 
   private Optional<java.nio.file.Path> chooseImage() {
     FileChooser chooser = new FileChooser();
-    chooser.setTitle("Elegir imagen (logo o firma escaneada)");
+    chooser.setTitle(tr("Elegir imagen (logo o firma escaneada)"));
     chooser
         .getExtensionFilters()
         .add(new FileChooser.ExtensionFilter("Imágenes PNG o JPEG", "*.png", "*.jpg", "*.jpeg"));

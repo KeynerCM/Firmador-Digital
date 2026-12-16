@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import static io.github.keynercm.firmador.adapter.dss.Texts.tr;
+
 import eu.europa.esig.dss.model.DSSDocument;
 import eu.europa.esig.dss.model.InMemoryDocument;
 import eu.europa.esig.dss.pades.PAdESSignatureParameters;
@@ -38,7 +40,7 @@ public final class DssPadesExtender implements SignatureExtender {
       throw new IllegalArgumentException("Solo se puede ampliar a B-T o a un nivel superior");
     }
     if (services.timestampSource().isEmpty()) {
-      throw new SigningException("No hay una autoridad de sellado de tiempo configurada.");
+      throw new SigningException(tr("No hay una autoridad de sellado de tiempo configurada."));
     }
     PAdESSignatureParameters parameters = new PAdESSignatureParameters();
     parameters.setSignatureLevel(LevelMapping.toDss(level));
@@ -58,20 +60,23 @@ public final class DssPadesExtender implements SignatureExtender {
     String detail = String.valueOf(e.getMessage());
     String lower = detail.toLowerCase(Locale.ROOT);
     if (lower.contains("timestamp") || lower.contains("tsp")) {
-      return "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo"
-          + " que la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
-          + " nuevo. Detalle: "
-          + detail;
+      return tr(
+          "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo que"
+              + " la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
+              + " nuevo. Detalle: %s",
+          detail);
     }
     if (lower.contains("revocation") || lower.contains("ocsp") || lower.contains("crl")) {
-      return "No se pudieron obtener los datos de revocación (OCSP/CRL) de algún certificado."
-          + " Verifique la conexión a internet. Detalle: "
-          + detail;
+      return tr(
+          "No se pudieron obtener los datos de revocación (OCSP/CRL) de algún certificado."
+              + " Verifique la conexión a internet. Detalle: %s",
+          detail);
     }
     if (lower.contains("revoked")) {
-      return "Algún certificado de las firmas está revocado; no se puede ampliar. Detalle: "
-          + detail;
+      return tr(
+          "Algún certificado de las firmas está revocado; no se puede ampliar. Detalle: %s",
+          detail);
     }
-    return "No se pudieron ampliar las firmas del documento. Detalle: " + detail;
+    return tr("No se pudieron ampliar las firmas del documento. Detalle: %s", detail);
   }
 }

@@ -1,11 +1,14 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.viewmodel.SettingsViewModel;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javafx.beans.binding.StringExpression;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -34,10 +37,11 @@ final class SettingsView extends BorderPane {
     this.model = model;
     getStyleClass().add("settings-view");
 
-    Label title = new Label("Ajustes");
+    Label title = new Label(tr("Ajustes"));
     title.getStyleClass().add("section-title");
     Label subtitle =
-        new Label("Se guardan en su equipo y se aplican desde la próxima firma, sin reiniciar.");
+        new Label(
+            tr("Se guardan en su equipo y se aplican desde la próxima firma, sin reiniciar."));
     subtitle.getStyleClass().add("muted");
     subtitle.setWrapText(true);
 
@@ -63,8 +67,8 @@ final class SettingsView extends BorderPane {
 
   private Node outputCard() {
     ToggleGroup where = new ToggleGroup();
-    ToggleButton beside = choice("Junto al original", where);
-    ToggleButton fixed = choice("En una carpeta fija", where);
+    ToggleButton beside = choice(tr("Junto al original"), where);
+    ToggleButton fixed = choice(tr("En una carpeta fija"), where);
     bindChoice(beside, fixed, model.besideOriginalProperty());
     HBox whereChoice = new HBox(beside, fixed);
     whereChoice.getStyleClass().add("choice-group");
@@ -79,20 +83,21 @@ final class SettingsView extends BorderPane {
             model
                 .outputFolderProperty()
                 .map(path -> String.valueOf(path.toAbsolutePath()))
-                .orElse("Ninguna carpeta elegida"));
+                .orElse(tr("Ninguna carpeta elegida")));
     Button chooseFolder =
-        new Button("Elegir carpeta…", Icons.icon(Icons.FOLDER, 16, "icon-primary"));
+        new Button(tr("Elegir carpeta…"), Icons.icon(Icons.FOLDER, 16, "icon-primary"));
     chooseFolder.setMinWidth(Region.USE_PREF_SIZE);
     chooseFolder.setOnAction(event ->
         SaveDialogs.chooseFolder(
                 getScene().getWindow(),
-                "Carpeta para los documentos firmados",
+                tr("Carpeta para los documentos firmados"),
                 model.outputFolderProperty().get())
             .ifPresent(model.outputFolderProperty()::set));
     Label folderNote =
         new Label(
-            "Si la carpeta deja de existir (por ejemplo, una memoria USB desconectada), el"
-                + " firmado se guarda junto al original.");
+            tr(
+                "Si la carpeta deja de existir (por ejemplo, una memoria USB desconectada), el"
+                    + " firmado se guarda junto al original."));
     folderNote.getStyleClass().add("muted-small");
     folderNote.setWrapText(true);
     HBox folderRow = new HBox(10, chooseFolder, folder);
@@ -101,11 +106,11 @@ final class SettingsView extends BorderPane {
     folderBox.visibleProperty().bind(model.besideOriginalProperty().not());
     folderBox.managedProperty().bind(folderBox.visibleProperty());
 
-    Label suffixLabel = new Label("Sufijo del nombre");
+    Label suffixLabel = new Label(tr("Sufijo del nombre"));
     suffixLabel.getStyleClass().add("strong");
     TextField suffix = new TextField();
     suffix.setPromptText(Settings.DEFAULT_SUFFIX);
-    suffix.setAccessibleText("Sufijo del nombre del documento firmado");
+    suffix.setAccessibleText(tr("Sufijo del nombre del documento firmado"));
     suffix.setPrefColumnCount(16);
     suffix.setMaxWidth(260);
     suffix.textProperty().bindBidirectional(model.suffixProperty());
@@ -113,14 +118,15 @@ final class SettingsView extends BorderPane {
     example.getStyleClass().add("muted");
     example.textProperty().bind(model.exampleBinding());
     Label suffixNote =
-        new Label("Nunca se reemplaza un archivo: si el nombre existe, se agrega « (2)», « (3)»…");
+        new Label(
+            tr("Nunca se reemplaza un archivo: si el nombre existe, se agrega « (2)», « (3)»…"));
     suffixNote.getStyleClass().add("muted-small");
     suffixNote.setWrapText(true);
 
     return card(
         Icons.FOLDER,
-        "Documentos firmados",
-        label("Dónde guardarlos"),
+        tr("Documentos firmados"),
+        label(tr("Dónde guardarlos")),
         whereChoice,
         folderBox,
         new VBox(6, suffixLabel, suffix, problem(model.suffixProblemBinding()), example),
@@ -129,8 +135,8 @@ final class SettingsView extends BorderPane {
 
   private Node timestampCard() {
     ToggleGroup which = new ToggleGroup();
-    ToggleButton sinpe = choice("TSA SINPE (recomendada)", which);
-    ToggleButton other = choice("Otra TSA", which);
+    ToggleButton sinpe = choice(tr("TSA SINPE (recomendada)"), which);
+    ToggleButton other = choice(tr("Otra TSA"), which);
     bindChoice(sinpe, other, model.sinpeTimestampsProperty());
     HBox whichChoice = new HBox(sinpe, other);
     whichChoice.getStyleClass().add("choice-group");
@@ -142,8 +148,8 @@ final class SettingsView extends BorderPane {
     sinpeAddress.managedProperty().bind(sinpeAddress.visibleProperty());
 
     TextField address = new TextField();
-    address.setPromptText("https://…");
-    address.setAccessibleText("Dirección de la otra TSA");
+    address.setPromptText(tr("https://…"));
+    address.setAccessibleText(tr("Dirección de la otra TSA"));
     address.textProperty().bindBidirectional(model.customTimestampAuthorityProperty());
     VBox otherBox = new VBox(6, address, problem(model.timestampProblemBinding()));
     otherBox.visibleProperty().bind(model.sinpeTimestampsProperty().not());
@@ -151,17 +157,18 @@ final class SettingsView extends BorderPane {
 
     Label tip =
         new Label(
-            "Cualquier TSA tiene que estar reconocida por la raíz nacional de Costa Rica. Si no"
-                + " lo está, la firma no alcanza el nivel de largo plazo, se rechaza y el documento"
-                + " no se guarda.");
+            tr(
+                "Cualquier TSA tiene que estar reconocida por la raíz nacional de Costa Rica. Si no"
+                    + " lo está, la firma no alcanza el nivel de largo plazo, se rechaza y el documento"
+                    + " no se guarda."));
     tip.getStyleClass().add("tip");
     tip.setWrapText(true);
     tip.setMaxWidth(Double.MAX_VALUE);
 
     return card(
         Icons.CLOCK,
-        "Sello de tiempo",
-        label("Autoridad de sellado de tiempo (TSA)"),
+        tr("Sello de tiempo"),
+        label(tr("Autoridad de sellado de tiempo (TSA)")),
         whichChoice,
         sinpeAddress,
         otherBox,
@@ -169,65 +176,85 @@ final class SettingsView extends BorderPane {
   }
 
   private Node historyCard() {
-    CheckBox keep = new CheckBox("Anotar cada firma en el historial");
+    CheckBox keep = new CheckBox(tr("Anotar cada firma en el historial"));
     keep.selectedProperty().bindBidirectional(model.keepHistoryProperty());
     Label note =
         new Label(
-            "Se anotan la fecha, el nombre, la ruta y el SHA-256 del firmado, solo en este equipo."
-                + " Nunca se guarda el documento. Las anotaciones se pueden quitar o borrar desde"
-                + " Historial.");
+            tr(
+                "Se anotan la fecha, el nombre, la ruta y el SHA-256 del firmado, solo en este equipo."
+                    + " Nunca se guarda el documento. Las anotaciones se pueden quitar o borrar desde"
+                    + " Historial."));
     note.getStyleClass().add("muted-small");
     note.setWrapText(true);
-    return card(Icons.CLOCK, "Historial de firmas", keep, note);
+    return card(Icons.CLOCK, tr("Historial de firmas"), keep, note);
   }
 
   private Node appearanceCard() {
-    ToggleGroup themes = new ToggleGroup();
-    Map<Settings.Theme, ToggleButton> buttons = new LinkedHashMap<>();
-    buttons.put(Settings.Theme.SYSTEM, choice("Como el sistema", themes));
-    buttons.put(Settings.Theme.LIGHT, choice("Claro", themes));
-    buttons.put(Settings.Theme.DARK, choice("Oscuro", themes));
+    Map<Settings.Theme, ToggleButton> themes = new LinkedHashMap<>();
+    ToggleGroup themeGroup = new ToggleGroup();
+    themes.put(Settings.Theme.SYSTEM, choice(tr("Como el sistema"), themeGroup));
+    themes.put(Settings.Theme.LIGHT, choice(tr("Claro"), themeGroup));
+    themes.put(Settings.Theme.DARK, choice(tr("Oscuro"), themeGroup));
+
+    // Cada idioma se nombra en su propio idioma, para encontrarlo aunque no se entienda el otro.
+    Map<Settings.LanguageChoice, ToggleButton> languages = new LinkedHashMap<>();
+    ToggleGroup languageGroup = new ToggleGroup();
+    languages.put(Settings.LanguageChoice.SYSTEM, choice(tr("Como el sistema"), languageGroup));
+    languages.put(Settings.LanguageChoice.SPANISH, choice("Español", languageGroup));
+    languages.put(Settings.LanguageChoice.ENGLISH, choice("English", languageGroup));
+
+    return card(
+        Icons.MOON,
+        tr("Apariencia"),
+        label(tr("Tema")),
+        choiceGroup(themes, themeGroup, model.themeProperty()),
+        label(tr("Idioma")),
+        choiceGroup(languages, languageGroup, model.languageProperty()));
+  }
+
+  /** Botones de una sola elección enlazados en ambos sentidos con una propiedad. */
+  private static <T> HBox choiceGroup(
+      Map<T, ToggleButton> buttons, ToggleGroup group, ObjectProperty<T> value) {
     Runnable select =
         () -> {
-          ToggleButton button = buttons.get(model.themeProperty().get());
+          ToggleButton button = buttons.get(value.get());
           if (button != null && !button.isSelected()) {
             button.setSelected(true);
           }
         };
     select.run();
-    model.themeProperty().addListener((observable, previous, next) -> select.run());
-    themes
+    value.addListener((observable, previous, next) -> select.run());
+    group
         .selectedToggleProperty()
         .addListener((observable, previous, next) -> {
           if (next == null) {
             previous.setSelected(true);
             return;
           }
-          buttons.forEach((theme, button) -> {
+          buttons.forEach((option, button) -> {
             if (button.isSelected()) {
-              model.themeProperty().set(theme);
+              value.set(option);
             }
           });
         });
-    HBox themeChoice = new HBox();
-    themeChoice.getChildren().addAll(buttons.values());
-    themeChoice.getStyleClass().add("choice-group");
-    themeChoice.setMaxWidth(Region.USE_PREF_SIZE);
-
-    return card(Icons.MOON, "Apariencia", label("Tema"), themeChoice);
+    HBox choices = new HBox();
+    choices.getChildren().addAll(buttons.values());
+    choices.getStyleClass().add("choice-group");
+    choices.setMaxWidth(Region.USE_PREF_SIZE);
+    return choices;
   }
 
   private Node footer() {
     StatusLabel status = new StatusLabel(model.statusProperty());
     HBox.setHgrow(status, Priority.ALWAYS);
 
-    Button defaults = new Button("Valores de fábrica");
+    Button defaults = new Button(tr("Valores de fábrica"));
     defaults.getStyleClass().add("link-button");
     defaults.setOnAction(event -> model.restoreDefaults());
-    Button discard = new Button("Descartar");
+    Button discard = new Button(tr("Descartar"));
     discard.disableProperty().bind(model.dirtyBinding().not());
     discard.setOnAction(event -> model.discard());
-    Button save = new Button("Guardar cambios", Icons.icon(Icons.CHECK, 16, "icon-on-accent"));
+    Button save = new Button(tr("Guardar cambios"), Icons.icon(Icons.CHECK, 16, "icon-on-accent"));
     save.getStyleClass().add("primary");
     save.setDefaultButton(true);
     save.disableProperty().bind(model.canSaveBinding().not());

@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.RelativeStampPosition.Anchor;
 import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.ui.Settings;
@@ -65,9 +67,10 @@ final class BatchView extends StackPane {
 
     DropZone empty =
         new DropZone(
-            "Firme varios documentos a la vez",
-            "Arrastre los PDF aquí o elíjalos desde su equipo. Todos llevan su firma con el mismo"
-                + " sello, en la misma posición, y cada uno se verifica en nivel LTA.",
+            tr("Firme varios documentos a la vez"),
+            tr(
+                "Arrastre los PDF aquí o elíjalos desde su equipo. Todos llevan su firma con el mismo"
+                    + " sello, en la misma posición, y cada uno se verifica en nivel LTA."),
             true,
             model::addFiles);
     empty.visibleProperty().bind(Bindings.isEmpty(model.entries()));
@@ -88,13 +91,13 @@ final class BatchView extends StackPane {
             Bindings.createStringBinding(
                 () ->
                     model.entries().size() == 1
-                        ? "1 documento"
-                        : model.entries().size() + " documentos",
+                        ? tr("1 documento")
+                        : tr("%d documentos", model.entries().size()),
                 model.entries()));
-    Button add = new Button("Agregar PDF…", Icons.icon(Icons.UPLOAD, 16, "icon-primary"));
+    Button add = new Button(tr("Agregar PDF…"), Icons.icon(Icons.UPLOAD, 16, "icon-primary"));
     add.setOnAction(event -> DropZone.choosePdfs(getScene().getWindow(), model::addFiles));
     add.disableProperty().bind(model.busyProperty());
-    Button clear = new Button("Quitar todos");
+    Button clear = new Button(tr("Quitar todos"));
     clear.getStyleClass().add("link-button");
     clear.setOnAction(event -> model.clear());
     clear.disableProperty().bind(model.busyProperty());
@@ -103,7 +106,7 @@ final class BatchView extends StackPane {
 
     StatusLabel status = new StatusLabel(model.statusProperty());
     status.setMaxWidth(Double.MAX_VALUE);
-    Button folder = new Button("Mostrar carpeta", Icons.icon(Icons.FOLDER, 16, "icon-primary"));
+    Button folder = new Button(tr("Mostrar carpeta"), Icons.icon(Icons.FOLDER, 16, "icon-primary"));
     folder.getStyleClass().add("secondary");
     folder.setOnAction(event -> {
       Path output = model.outputFolderProperty().get();
@@ -122,7 +125,7 @@ final class BatchView extends StackPane {
     ListView<Entry> files = new ListView<>(model.entries());
     files.getStyleClass().add("batch-list");
     files.setCellFactory(view -> new EntryCell());
-    files.setPlaceholder(new Label("Agregue documentos PDF"));
+    files.setPlaceholder(new Label(tr("Agregue documentos PDF")));
     VBox.setVgrow(files, Priority.ALWAYS);
 
     VBox area = new VBox(14, header, statusRow, files);
@@ -173,7 +176,7 @@ final class BatchView extends StackPane {
         .textProperty()
         .bind(
             Bindings.createStringBinding(
-                () -> model.doneProperty().get() + " de " + model.entries().size() + " terminados",
+                () -> tr("%d de %d terminados", model.doneProperty().get(), model.entries().size()),
                 model.doneProperty(),
                 model.entries()));
     counter.visibleProperty().bind(progress.visibleProperty());
@@ -187,8 +190,8 @@ final class BatchView extends StackPane {
             Bindings.createStringBinding(
                 () ->
                     model.entries().size() == 1
-                        ? "Firmar 1 documento"
-                        : "Firmar " + model.entries().size() + " documentos",
+                        ? tr("Firmar 1 documento")
+                        : tr("Firmar %d documentos", model.entries().size()),
                 model.entries()));
     start.getStyleClass().addAll("primary", "sign-button");
     start.setMaxWidth(Double.MAX_VALUE);
@@ -197,14 +200,14 @@ final class BatchView extends StackPane {
     start.visibleProperty().bind(model.busyProperty().not());
     start.managedProperty().bind(start.visibleProperty());
 
-    Button cancel = new Button("Cancelar el lote", Icons.icon(Icons.CLOSE, 16, "icon-primary"));
+    Button cancel = new Button(tr("Cancelar el lote"), Icons.icon(Icons.CLOSE, 16, "icon-primary"));
     cancel.getStyleClass().add("secondary");
     cancel.setMaxWidth(Double.MAX_VALUE);
     cancel.setOnAction(event -> model.cancel());
     cancel.visibleProperty().bind(model.busyProperty());
     cancel.managedProperty().bind(cancel.visibleProperty());
 
-    Label hint = new Label("Se detiene si la tarjeta falla, para no bloquear el PIN");
+    Label hint = new Label(tr("Se detiene si la tarjeta falla, para no bloquear el PIN"));
     hint.getStyleClass().add("muted-small");
     hint.setGraphic(Icons.icon(Icons.LOCK, 14, "icon-muted"));
     hint.setWrapText(true);
@@ -234,7 +237,7 @@ final class BatchView extends StackPane {
     selected.visibleProperty().bind(ready);
     selected.managedProperty().bind(ready);
 
-    Button read = new Button("Leer tarjeta", Icons.icon(Icons.CARD, 18, "icon-on-accent"));
+    Button read = new Button(tr("Leer tarjeta"), Icons.icon(Icons.CARD, 18, "icon-on-accent"));
     read.getStyleClass().add("primary");
     read.setMaxWidth(Double.MAX_VALUE);
     read.setOnAction(event -> sign.readCard());
@@ -246,11 +249,11 @@ final class BatchView extends StackPane {
         .visibleProperty()
         .bind(sign.statusProperty().map(status -> status.kind() == Status.Kind.ERROR));
     error.managedProperty().bind(error.visibleProperty());
-    return new StepCard(1, "Certificado", ready, selected, read, error);
+    return new StepCard(1, tr("Certificado"), ready, selected, read, error);
   }
 
   private Node stampStep() {
-    CheckBox visible = new CheckBox("Mostrar un sello visible");
+    CheckBox visible = new CheckBox(tr("Mostrar un sello visible"));
     visible.selectedProperty().bindBidirectional(model.visibleStampProperty());
 
     TemplateMenu template =
@@ -267,23 +270,23 @@ final class BatchView extends StackPane {
                     model.statusProperty()),
             templates.edit());
 
-    Label where = new Label("Ubicación en la hoja");
+    Label where = new Label(tr("Ubicación en la hoja"));
     where.getStyleClass().add("muted");
     ToggleGroup anchors = new ToggleGroup();
     HBox positions =
         new HBox(
             8,
-            anchorButton("Abajo a la derecha", 1, 1, Anchor.BOTTOM_RIGHT, anchors),
-            anchorButton("Abajo a la izquierda", 0, 1, Anchor.BOTTOM_LEFT, anchors),
-            anchorButton("Arriba a la derecha", 1, 0, Anchor.TOP_RIGHT, anchors),
-            anchorButton("Arriba a la izquierda", 0, 0, Anchor.TOP_LEFT, anchors),
-            anchorButton("Centrado", 0.5, 0.5, Anchor.CENTER, anchors));
+            anchorButton(tr("Abajo a la derecha"), 1, 1, Anchor.BOTTOM_RIGHT, anchors),
+            anchorButton(tr("Abajo a la izquierda"), 0, 1, Anchor.BOTTOM_LEFT, anchors),
+            anchorButton(tr("Arriba a la derecha"), 1, 0, Anchor.TOP_RIGHT, anchors),
+            anchorButton(tr("Arriba a la izquierda"), 0, 0, Anchor.TOP_LEFT, anchors),
+            anchorButton(tr("Centrado"), 0.5, 0.5, Anchor.CENTER, anchors));
 
-    Label which = new Label("Página");
+    Label which = new Label(tr("Página"));
     which.getStyleClass().add("muted");
     ToggleGroup pages = new ToggleGroup();
-    ToggleButton first = choice("Primera", pages);
-    ToggleButton last = choice("Última", pages);
+    ToggleButton first = choice(tr("Primera"), pages);
+    ToggleButton last = choice(tr("Última"), pages);
     (model.lastPageProperty().get() ? last : first).setSelected(true);
     pages
         .selectedToggleProperty()
@@ -299,22 +302,23 @@ final class BatchView extends StackPane {
 
     Label tip =
         new Label(
-            "La posición se adapta al tamaño de cada hoja: un sello abajo a la derecha queda abajo"
-                + " a la derecha en carta, A4 u oficio.");
+            tr(
+                "La posición se adapta al tamaño de cada hoja: un sello abajo a la derecha queda abajo"
+                    + " a la derecha en carta, A4 u oficio."));
     tip.getStyleClass().add("tip");
     tip.setWrapText(true);
 
-    TextField position = field("Cargo (aparece en el sello)", sign.positionProperty());
+    TextField position = field(tr("Cargo (aparece en el sello)"), sign.positionProperty());
     VBox options = new VBox(10, template, where, positions, which, pageChoice, tip, position);
     options.disableProperty().bind(model.visibleStampProperty().not());
-    return new StepCard(2, "Sello", Bindings.isNotEmpty(model.entries()), visible, options);
+    return new StepCard(2, tr("Sello"), Bindings.isNotEmpty(model.entries()), visible, options);
   }
 
   private Node detailsStep() {
-    TextField reason = field("Motivo (opcional)", sign.reasonProperty());
-    TextField location = field("Lugar (opcional)", sign.locationProperty());
+    TextField reason = field(tr("Motivo (opcional)"), sign.reasonProperty());
+    TextField location = field(tr("Lugar (opcional)"), sign.locationProperty());
 
-    Label saveTitle = new Label("Guardar los firmados en");
+    Label saveTitle = new Label(tr("Guardar los firmados en"));
     saveTitle.getStyleClass().add("muted");
     Label folder = new Label();
     folder.getStyleClass().add("strong");
@@ -327,15 +331,15 @@ final class BatchView extends StackPane {
                     Optional.ofNullable(model.destinationProperty().get())
                         .or(() -> settings.getValue().outputFolder())
                         .map(path -> String.valueOf(path.toAbsolutePath()))
-                        .orElse("La misma carpeta de cada original"),
+                        .orElse(tr("La misma carpeta de cada original")),
                 model.destinationProperty(),
                 settings));
     Button chooseFolder =
-        new Button("Elegir carpeta…", Icons.icon(Icons.FOLDER, 16, "icon-primary"));
+        new Button(tr("Elegir carpeta…"), Icons.icon(Icons.FOLDER, 16, "icon-primary"));
     chooseFolder.setOnAction(event ->
         SaveDialogs.chooseFolder(
                 getScene().getWindow(),
-                "Carpeta para los documentos firmados",
+                tr("Carpeta para los documentos firmados"),
                 model.destinationProperty().get())
             .ifPresent(model.destinationProperty()::set));
     Button beside = new Button();
@@ -344,7 +348,8 @@ final class BatchView extends StackPane {
         .bind(
             settings
                 .map(current -> current.outputFolder().isPresent())
-                .map(fixed -> fixed ? "Usar la carpeta de Ajustes" : "Junto a cada original"));
+                .map(fixed ->
+                    fixed ? tr("Usar la carpeta de Ajustes") : tr("Junto a cada original")));
     beside.getStyleClass().add("link-button");
     beside.setOnAction(event -> model.destinationProperty().set(null));
     beside.visibleProperty().bind(model.destinationProperty().isNotNull());
@@ -352,7 +357,7 @@ final class BatchView extends StackPane {
 
     return new StepCard(
         3,
-        "Detalles y destino",
+        tr("Detalles y destino"),
         sign.reasonProperty().isNotEmpty().or(sign.locationProperty().isNotEmpty()),
         reason,
         location,
@@ -432,8 +437,8 @@ final class BatchView extends StackPane {
       Button remove = new Button();
       remove.setGraphic(Icons.icon(Icons.CLOSE, 14, "icon-muted"));
       remove.getStyleClass().add("icon-button");
-      remove.setAccessibleText("Quitar " + entry.name());
-      remove.setTooltip(new Tooltip("Quitar del lote"));
+      remove.setAccessibleText(tr("Quitar %s", entry.name()));
+      remove.setTooltip(new Tooltip(tr("Quitar del lote")));
       remove.setOnAction(event -> model.remove(entry));
       remove.visibleProperty().bind(model.busyProperty().not());
 
@@ -459,7 +464,7 @@ final class BatchView extends StackPane {
                     ? Optional.ofNullable(entry.path().toAbsolutePath().getParent())
                         .map(String::valueOf)
                         .orElse("")
-                    : (current == EntryState.SIGNED ? "Guardado como " : "") + text);
+                    : current == EntryState.SIGNED ? tr("Guardado como %s", text) : text);
           };
       shown = entry;
       refresh = observable -> update.run();

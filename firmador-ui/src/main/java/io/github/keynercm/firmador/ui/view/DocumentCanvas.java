@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PageImage;
 import io.github.keynercm.firmador.domain.PageSize;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -297,7 +299,7 @@ final class DocumentCanvas extends ScrollPane {
       int page = index + 1;
       ImageView image = new ImageView();
       image.setPreserveRatio(true);
-      Label loading = new Label("Página " + page);
+      Label loading = new Label(tr("Página %d", page));
       loading.getStyleClass().add("page-loading");
       StackPane node = new StackPane(loading, image);
       node.getStyleClass().add("page-card");
@@ -590,7 +592,7 @@ final class DocumentCanvas extends ScrollPane {
       getStyleClass().add("stamp-overlay");
       setFocusTraversable(true);
       setCursor(Cursor.MOVE);
-      setAccessibleText("Sello de la firma. Arrástrelo o use las flechas para moverlo.");
+      setAccessibleText(tr("Sello de la firma. Arrástrelo o use las flechas para moverlo."));
       // Toda el área del sello responde al ratón, también la parte transparente de la imagen.
       setPickOnBounds(true);
       image.setPreserveRatio(false);

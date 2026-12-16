@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
@@ -38,10 +40,10 @@ public final class PdfDocument {
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(content, "content");
     if (content.length > MAX_SIZE_BYTES) {
-      throw new IllegalArgumentException("El documento supera el tamaño máximo de 100 MiB");
+      throw new IllegalArgumentException(tr("El documento supera el tamaño máximo de 100 MiB"));
     }
     if (!startsWithPdfHeader(content)) {
-      throw new IllegalArgumentException("El archivo no es un documento PDF");
+      throw new IllegalArgumentException(tr("El archivo no es un documento PDF"));
     }
     return new PdfDocument(name, content.clone());
   }

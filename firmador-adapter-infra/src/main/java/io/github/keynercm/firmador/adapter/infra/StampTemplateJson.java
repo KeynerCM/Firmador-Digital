@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.infra;
 
+import static io.github.keynercm.firmador.adapter.infra.Texts.tr;
+
 import io.github.keynercm.firmador.domain.StampBox;
 import io.github.keynercm.firmador.domain.StampElement;
 import io.github.keynercm.firmador.domain.StampTemplate;
@@ -56,32 +58,28 @@ public final class StampTemplateJson {
    */
   public static StampTemplate read(byte[] json) {
     if (json.length > MAX_BYTES) {
-      throw new IllegalArgumentException("La plantilla supera el tamaño máximo de 8 MiB");
+      throw new IllegalArgumentException(tr("La plantilla supera el tamaño máximo de 8 MiB"));
     }
     JsonNode root;
     try {
       root = MAPPER.readTree(json);
     } catch (JacksonException e) {
       throw new IllegalArgumentException(
-          "La plantilla no es un JSON válido: " + e.getOriginalMessage(), e);
+          tr("La plantilla no es un JSON válido: %s", e.getOriginalMessage()), e);
     }
-    requireObject(root, "la plantilla", ROOT_FIELDS);
+    requireObject(root, tr("la plantilla"), ROOT_FIELDS);
     if (!FORMAT.equals(string(root, "formato"))) {
       throw new IllegalArgumentException(
-          "El archivo no es una plantilla de sello (formato distinto de \"" + FORMAT + "\")");
+          tr("El archivo no es una plantilla de sello (formato distinto de \"%s\")", FORMAT));
     }
     int version = root.path("version").asInt(-1);
     if (version != VERSION) {
       throw new IllegalArgumentException(
-          "Versión de plantilla no admitida: "
-              + root.path("version")
-              + " (se admite "
-              + VERSION
-              + ")");
+          tr("Versión de plantilla no admitida: %s (se admite %d)", root.path("version"), VERSION));
     }
     JsonNode elements = root.path("elementos");
     if (!elements.isArray()) {
-      throw new IllegalArgumentException("Falta la lista \"elementos\"");
+      throw new IllegalArgumentException(tr("Falta la lista \"elementos\""));
     }
     List<StampElement> parsed = new ArrayList<>();
     for (JsonNode element : elements) {
@@ -149,28 +147,29 @@ public final class StampTemplateJson {
     String type = node.isObject() ? string(node, "tipo") : "";
     return switch (type) {
       case "texto" -> {
-        requireObject(node, "un texto", TEXT_FIELDS);
+        requireObject(node, tr("un texto"), TEXT_FIELDS);
         String text = string(node, "texto");
         StampValues.requireKnownVariables(text);
         yield new StampElement.Text(
             box(node), text, number(node, "tamano"), bool(node, "negrita"), string(node, "color"));
       }
       case "imagen" -> {
-        requireObject(node, "una imagen", IMAGE_FIELDS);
+        requireObject(node, tr("una imagen"), IMAGE_FIELDS);
         byte[] content;
         try {
           content = Base64.getDecoder().decode(string(node, "datos"));
         } catch (IllegalArgumentException e) {
-          throw new IllegalArgumentException("La imagen no está codificada en Base64 válido", e);
+          throw new IllegalArgumentException(
+              tr("La imagen no está codificada en Base64 válido"), e);
         }
         yield new StampElement.Image(box(node), content);
       }
       case "linea" -> {
-        requireObject(node, "una línea", RULE_FIELDS);
+        requireObject(node, tr("una línea"), RULE_FIELDS);
         yield new StampElement.Rule(box(node), string(node, "color"));
       }
       default ->
-          throw new IllegalArgumentException("Tipo de elemento desconocido: \"" + type + "\"");
+          throw new IllegalArgumentException(tr("Tipo de elemento desconocido: \"%s\"", type));
     };
   }
 
@@ -188,11 +187,11 @@ public final class StampTemplateJson {
 
   private static void requireObject(JsonNode node, String what, Set<String> allowed) {
     if (!node.isObject()) {
-      throw new IllegalArgumentException("Se esperaba un objeto para " + what);
+      throw new IllegalArgumentException(tr("Se esperaba un objeto para %s", what));
     }
     for (String name : node.propertyNames()) {
       if (!allowed.contains(name)) {
-        throw new IllegalArgumentException("Campo desconocido en " + what + ": \"" + name + "\"");
+        throw new IllegalArgumentException(tr("Campo desconocido en %s: \"%s\"", what, name));
       }
     }
   }
@@ -200,7 +199,7 @@ public final class StampTemplateJson {
   private static String string(JsonNode node, String field) {
     JsonNode value = node.get(field);
     if (value == null || !value.isString()) {
-      throw new IllegalArgumentException("El campo \"" + field + "\" debe ser un texto");
+      throw new IllegalArgumentException(tr("El campo \"%s\" debe ser un texto", field));
     }
     return value.stringValue();
   }
@@ -208,7 +207,7 @@ public final class StampTemplateJson {
   private static double number(JsonNode node, String field) {
     JsonNode value = node.get(field);
     if (value == null || !value.isNumber()) {
-      throw new IllegalArgumentException("El campo \"" + field + "\" debe ser un número");
+      throw new IllegalArgumentException(tr("El campo \"%s\" debe ser un número", field));
     }
     return value.doubleValue();
   }
@@ -216,7 +215,7 @@ public final class StampTemplateJson {
   private static boolean bool(JsonNode node, String field) {
     JsonNode value = node.get(field);
     if (value == null || !value.isBoolean()) {
-      throw new IllegalArgumentException("El campo \"" + field + "\" debe ser true o false");
+      throw new IllegalArgumentException(tr("El campo \"%s\" debe ser true o false", field));
     }
     return value.booleanValue();
   }

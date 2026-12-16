@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.token;
 
+import static io.github.keynercm.firmador.adapter.token.Texts.tr;
+
 import io.github.keynercm.firmador.domain.SigningException;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -42,21 +44,22 @@ final class Pkcs11Library {
    */
   static Path validate(Path library, LibrarySignature signature) {
     if (!library.isAbsolute()) {
-      throw new SigningException("La ruta de la librería PKCS#11 debe ser absoluta: " + library);
+      throw new SigningException(
+          tr("La ruta de la librería PKCS#11 debe ser absoluta: %s", library));
     }
     String fileName = String.valueOf(library.getFileName()).toLowerCase(Locale.ROOT);
     if (EXTENSIONS.stream().noneMatch(fileName::endsWith)) {
       throw new SigningException(
-          "El archivo indicado no es una librería (.dll, .so o .dylib): " + library);
+          tr("El archivo indicado no es una librería (.dll, .so o .dylib): %s", library));
     }
     if (!Files.isRegularFile(library) || !Files.isReadable(library)) {
-      throw new SigningException("No se encontró la librería PKCS#11: " + library);
+      throw new SigningException(tr("No se encontró la librería PKCS#11: %s", library));
     }
     Path real;
     try {
       real = library.toRealPath();
     } catch (IOException e) {
-      throw new SigningException("No se pudo acceder a la librería PKCS#11: " + library, e);
+      throw new SigningException(tr("No se pudo acceder a la librería PKCS#11: %s", library), e);
     }
     // Se comprueba el archivo real, el mismo que después se carga.
     signature.check(real);

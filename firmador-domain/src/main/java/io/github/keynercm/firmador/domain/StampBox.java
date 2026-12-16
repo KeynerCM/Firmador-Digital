@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 /**
  * Rectángulo en puntos tipográficos (1/72 de pulgada) con origen en la esquina superior izquierda
  * del sello. Se usa para ubicar los elementos dentro de la plantilla.
@@ -18,10 +20,10 @@ public record StampBox(double x, double y, double width, double height) {
     requireFinite(width, "width");
     requireFinite(height, "height");
     if (x < 0 || y < 0) {
-      throw new IllegalArgumentException("La posición no puede ser negativa");
+      throw new IllegalArgumentException(tr("La posición no puede ser negativa"));
     }
     if (width <= 0 || height <= 0) {
-      throw new IllegalArgumentException("El ancho y el alto deben ser positivos");
+      throw new IllegalArgumentException(tr("El ancho y el alto deben ser positivos"));
     }
   }
 
@@ -40,7 +42,7 @@ public record StampBox(double x, double y, double width, double height) {
 
   private static void requireFinite(double value, String name) {
     if (!Double.isFinite(value)) {
-      throw new IllegalArgumentException("El valor " + name + " debe ser un número finito");
+      throw new IllegalArgumentException(tr("El valor %s debe ser un número finito", name));
     }
   }
 }

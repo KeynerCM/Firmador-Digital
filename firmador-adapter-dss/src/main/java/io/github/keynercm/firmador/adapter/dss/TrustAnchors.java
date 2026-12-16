@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import static io.github.keynercm.firmador.adapter.dss.Texts.tr;
+
 import eu.europa.esig.dss.model.x509.CertificateToken;
 import eu.europa.esig.dss.spi.DSSUtils;
 import io.github.keynercm.firmador.domain.SigningException;
@@ -41,8 +43,9 @@ final class TrustAnchors {
     String fingerprint = sha256Hex(encoded);
     if (!NATIONAL_ROOT_SHA256.equals(fingerprint)) {
       throw new SigningException(
-          "La raíz de confianza incluida en la aplicación no coincide con la oficial. Reinstale"
-              + " la aplicación desde una fuente confiable.");
+          tr(
+              "La raíz de confianza incluida en la aplicación no coincide con la oficial."
+                  + " Reinstale la aplicación desde una fuente confiable."));
     }
     return DSSUtils.loadCertificate(encoded);
   }
@@ -50,11 +53,11 @@ final class TrustAnchors {
   private static byte[] readResource(String name) {
     try (InputStream in = TrustAnchors.class.getResourceAsStream(name)) {
       if (in == null) {
-        throw new SigningException("Falta la raíz de confianza en la aplicación: " + name);
+        throw new SigningException(tr("Falta la raíz de confianza en la aplicación: %s", name));
       }
       return in.readAllBytes();
     } catch (IOException e) {
-      throw new SigningException("No se pudo leer la raíz de confianza: " + name, e);
+      throw new SigningException(tr("No se pudo leer la raíz de confianza: %s", name), e);
     }
   }
 

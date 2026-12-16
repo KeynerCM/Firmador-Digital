@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -39,10 +41,10 @@ public sealed interface StampElement
       Objects.requireNonNull(color, "color");
       if (template.isBlank() || template.length() > MAX_TEMPLATE_LENGTH) {
         throw new IllegalArgumentException(
-            "El texto debe tener entre 1 y " + MAX_TEMPLATE_LENGTH + " caracteres");
+            tr("El texto debe tener entre 1 y %d caracteres", MAX_TEMPLATE_LENGTH));
       }
       if (!(fontSize > 0 && fontSize <= MAX_FONT_SIZE)) {
-        throw new IllegalArgumentException("El tamaño de letra debe estar entre 0 y 72 puntos");
+        throw new IllegalArgumentException(tr("El tamaño de letra debe estar entre 0 y 72 puntos"));
       }
       StampColors.requireHex(color);
     }
@@ -70,10 +72,10 @@ public sealed interface StampElement
       this.box = Objects.requireNonNull(box, "box");
       Objects.requireNonNull(content, "content");
       if (content.length == 0 || content.length > MAX_BYTES) {
-        throw new IllegalArgumentException("La imagen debe pesar entre 1 byte y 2 MiB");
+        throw new IllegalArgumentException(tr("La imagen debe pesar entre 1 byte y 2 MiB"));
       }
       if (!startsWith(content, PNG) && !startsWith(content, JPEG)) {
-        throw new IllegalArgumentException("La imagen debe ser PNG o JPEG");
+        throw new IllegalArgumentException(tr("La imagen debe ser PNG o JPEG"));
       }
       this.content = content.clone();
     }
