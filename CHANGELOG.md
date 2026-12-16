@@ -15,6 +15,12 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - La advertencia de contenido activo ya no se puede esquivar poniendo el JavaScript en el segundo lugar de una lista de acciones, en un campo de formulario o en un marcador: ahora se revisan todos los objetos del PDF. También advierte acciones externas (enviar datos, importar archivos, abrir otros documentos), multimedia y capas opcionales, y avisa si el documento es demasiado complejo para revisarlo entero.
 - Un PDF que declara millones de páginas ya no agota la memoria al abrirlo, y las imágenes enormes se reducen al dibujar la página.
 - En el informe de validación en PDF, un nombre de TSA o de emisor muy largo ya no esconde «· no válido» ni la fecha de revocación. Los caracteres que invierten la dirección del texto se quitan del informe y del sello, para que un nombre no aparente otro.
+- Validar un PDF ajeno ya no puede hacer que el programa lea archivos locales o rutas de red de Windows (filtrando credenciales), consulte LDAP o FTP, se conecte a direcciones internas o descargue respuestas enormes por las direcciones que traen sus certificados: solo se consultan direcciones públicas por HTTP o HTTPS, sin redirecciones y con un tamaño máximo.
+- Un sello de tiempo de una TSA revocada o vencida ya no se muestra como hora certificada.
+- Esconder objetos agregados al final del archivo cerrándolos con otro `%%EOF` ya no evita la advertencia de datos después del final.
+- Validar advierte cuando se agregó un sello de tiempo de documento visible, que podría tapar contenido firmado, y cuando un documento con campos llenados es demasiado largo para comparar todas sus páginas.
+- Cofirmar no guarda el documento si alteraría una firma anterior (por ejemplo, en un documento certificado que no admite más firmas), y ampliar no se hace si el documento tuvo cambios sospechosos o si aparecería una firma de más.
+- Los errores al firmar, ampliar o validar ya no muestran el texto técnico de la biblioteca de firma, que podía incluir rutas o datos de certificados; un certificado revocado ya no se informa como un problema de conexión.
 - Una plantilla con medidas casi nulas o una imagen dañada ya no producen un error interno al dibujar el sello.
 - Si el diálogo de guardar devuelve un nombre sin `.pdf` y con la extensión ya existe un archivo, la ventana pregunta antes de reemplazarlo. El firmado tampoco puede reemplazar al original nombrado por un enlace.
 
