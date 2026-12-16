@@ -219,7 +219,11 @@ public final class PdfValidationReportExporter implements ValidationReportExport
     layout.field(
         tr("Revocación"),
         detail.revocation().status().description()
-            + detail.revocation().source().map(source -> tr(" · según %s", source)).orElse("")
+            + detail
+                .revocation()
+                .source()
+                .map(source -> tr(" · según %s", clean(source)))
+                .orElse("")
             + detail.revocation().producedAt().map(at -> tr(" del %s", dateTime(at))).orElse("")
             + detail
                 .revocation()
@@ -295,14 +299,35 @@ public final class PdfValidationReportExporter implements ValidationReportExport
     info.setCreationDate(created);
   }
 
-  /** Quita caracteres de control y recorta textos que vienen del documento validado. */
+  /**
+   * Limpia y recorta un texto que viene del documento validado (firmante, emisor, TSA). Se aplica a
+   * cada dato por separado, antes de componer la línea: así recortar un nombre muy largo nunca se
+   * lleva lo que va detrás, como «· no válido» o la fecha de revocación.
+   */
   static String clean(String text) {
+    String cleaned = visibleText(text);
+    return cleaned.length() > MAX_TEXT ? cleaned.substring(0, MAX_TEXT) + "…" : cleaned;
+  }
+
+  /**
+   * Cambia por espacios los caracteres de control, los de formato (entre ellos los que invierten la
+   * dirección del texto, U+202A–U+202E y U+2066–U+2069, con los que un nombre puede aparentar otro)
+   * y los separadores de línea y párrafo.
+   */
+  static String visibleText(String text) {
     StringBuilder builder = new StringBuilder();
     text.codePoints()
-        .map(codePoint -> Character.isISOControl(codePoint) ? ' ' : codePoint)
+        .map(codePoint -> visible(codePoint) ? codePoint : ' ')
         .forEach(builder::appendCodePoint);
-    String cleaned = builder.toString().strip();
-    return cleaned.length() > MAX_TEXT ? cleaned.substring(0, MAX_TEXT) + "…" : cleaned;
+    return builder.toString().strip();
+  }
+
+  private static boolean visible(int codePoint) {
+    int type = Character.getType(codePoint);
+    return !Character.isISOControl(codePoint)
+        && type != Character.FORMAT
+        && type != Character.LINE_SEPARATOR
+        && type != Character.PARAGRAPH_SEPARATOR;
   }
 
   private static PDType0Font loadFont(PDDocument document, String resource) throws IOException {
@@ -371,7 +396,9 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         List<List<String>> wrapped = new ArrayList<>();
         int lines = 0;
         for (String value : values) {
-          List<String> valueLines = wrap(clean(value), regular, BODY_SIZE, width - LABEL_WIDTH);
+          // Sin recortar: cada dato externo ya se recortó al componer la línea.
+          List<String> valueLines =
+              wrap(visibleText(value), regular, BODY_SIZE, width - LABEL_WIDTH);
           wrapped.add(valueLines);
           lines += valueLines.size();
         }
