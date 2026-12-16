@@ -67,6 +67,10 @@ final class DocumentCanvas extends ScrollPane {
   private final List<ImageView> pageImages = new ArrayList<>();
   private final Set<Integer> renderedPages = new HashSet<>();
   private final Set<Integer> pendingPages = new HashSet<>();
+
+  /** Páginas que no se pudieron dibujar: no se reintentan en cada desplazamiento. */
+  private final Set<Integer> failedPages = new HashSet<>();
+
   private final StampOverlay stamp = new StampOverlay();
   private final Line verticalGuide = guideLine();
   private final Line horizontalGuide = guideLine();
@@ -295,6 +299,7 @@ final class DocumentCanvas extends ScrollPane {
     pageImages.clear();
     renderedPages.clear();
     pendingPages.clear();
+    failedPages.clear();
     for (int index = 0; index < model.pages().size(); index++) {
       int page = index + 1;
       ImageView image = new ImageView();
@@ -382,20 +387,31 @@ final class DocumentCanvas extends ScrollPane {
     if (pageNodes.isEmpty()) {
       return;
     }
-    double top = viewportTop() - getViewportBounds().getHeight();
-    double bottom = viewportTop() + 2 * getViewportBounds().getHeight();
+    double viewport = getViewportBounds().getHeight();
+    double top = viewportTop() - viewport;
+    double bottom = viewportTop() + 2 * viewport;
     PdfDocument document = model.documentProperty().get();
     for (int index = 0; index < pageNodes.size(); index++) {
       StackPane node = pageNodes.get(index);
       boolean visible =
           node.getLayoutY() + node.getPrefHeight() >= top && node.getLayoutY() <= bottom;
       int page = index + 1;
+      boolean far =
+          node.getLayoutY() + node.getPrefHeight() < top - 2 * viewport
+              || node.getLayoutY() > bottom + 2 * viewport;
+      if (far && pageImages.get(index).getImage() != null) {
+        // Las páginas lejos de la vista sueltan su imagen: recorrer un documento de 500 páginas
+        // con zoom no acumula cientos de imágenes en memoria. Se vuelven a dibujar al acercarse.
+        pageImages.get(index).setImage(null);
+        renderedPages.remove(page);
+      }
       boolean sharp = renderedPages.contains(page) || pageImages.get(index).getImage() != null;
       boolean zooming = sharpen.getStatus() == javafx.animation.Animation.Status.RUNNING;
       if (visible
           && document != null
           && !(zooming ? sharp : renderedPages.contains(page))
-          && !pendingPages.contains(page)) {
+          && !pendingPages.contains(page)
+          && !failedPages.contains(page)) {
         renderPage(document, page);
       }
     }
@@ -420,7 +436,12 @@ final class DocumentCanvas extends ScrollPane {
             renderVisiblePages();
           }
         },
-        error -> pendingPages.remove(page));
+        error -> {
+          pendingPages.remove(page);
+          if (requestedIn == generation) {
+            failedPages.add(page);
+          }
+        });
   }
 
   private static double outputScale() {
@@ -437,7 +458,7 @@ final class DocumentCanvas extends ScrollPane {
       return;
     }
     executor.run(
-        model::renderStampPreview,
+        model.stampPreviewTask()::get,
         (RenderedStamp rendered) ->
             stamp.setImage(new Image(new ByteArrayInputStream(rendered.png()))),
         error -> stamp.setImage(null));
