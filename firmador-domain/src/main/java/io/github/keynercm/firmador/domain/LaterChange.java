@@ -29,6 +29,24 @@ public enum LaterChange {
           "Hay cambios no clasificados después de esta firma: el contenido pudo haberse"
               + " alterado."),
       true),
+  /**
+   * Se llenaron campos después de firmar en un documento demasiado largo para comparar todas sus
+   * páginas con la versión firmada: no se puede asegurar que lo que se ve sea lo firmado.
+   */
+  NOT_VISUALLY_COMPARED(
+      translatable(
+          "Se llenaron campos después de esta firma y el documento es demasiado largo para comparar"
+              + " todas sus páginas con lo firmado: revise que se vea lo que se firmó."),
+      true),
+  /**
+   * Se agregó un sello de tiempo de documento con apariencia visible: no tiene nada que mostrar,
+   * así que puede estar tapando contenido firmado.
+   */
+  VISIBLE_DOCUMENT_TIMESTAMP(
+      translatable(
+          "Se agregó un sello de tiempo de documento visible, que no debería verse: puede estar"
+              + " tapando contenido firmado."),
+      true),
   /** Alguna página se ve distinta de como estaba al firmar. */
   VISUAL_DIFFERENCE(translatable("Alguna página se ve distinta de como estaba al firmar."), true),
   /**

@@ -18,10 +18,13 @@ import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.ValidationReport;
 import java.io.IOException;
 import java.util.Date;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
+import java.util.function.Predicate;
 
 /** Valida las firmas PAdES de un PDF con EU DSS y los servicios de confianza indicados. */
 public final class DssSignatureValidator implements SignatureValidator {
@@ -31,6 +34,12 @@ public final class DssSignatureValidator implements SignatureValidator {
    * documentos más largos se salta la comparación.
    */
   static final int DSS_VISUAL_COMPARISON_PAGES = 10;
+
+  /**
+   * Páginas que se comparan como máximo (unos 60 segundos). Más allá, o si el documento declara un
+   * número de páginas que no se puede creer, la comparación no se hace y se advierte.
+   */
+  static final int MAX_VISUAL_COMPARISON_PAGES = 1_000;
 
   private final DssTrustServices services;
 
@@ -64,15 +73,20 @@ public final class DssSignatureValidator implements SignatureValidator {
       ValidationReport report = validate(content, OptionalInt.empty(), trailingData);
       if (needsFullVisualComparison(report)) {
         int pages = pageCount(content);
-        if (pages > DSS_VISUAL_COMPARISON_PAGES) {
+        if (pages > MAX_VISUAL_COMPARISON_PAGES) {
+          report = notVisuallyCompared(report);
+        } else if (pages > DSS_VISUAL_COMPARISON_PAGES) {
           report = validate(content, OptionalInt.of(pages), trailingData);
         }
+      }
+      if (!report.signatures().isEmpty() && VisibleDocumentTimestamps.present(bytes)) {
+        report = withChange(report, LaterChange.VISIBLE_DOCUMENT_TIMESTAMP, changes -> true);
       }
       return report;
     } catch (SigningException e) {
       throw e;
     } catch (RuntimeException e) {
-      throw new SigningException(tr("No se pudo validar el documento: %s", e.getMessage()), e);
+      throw new SigningException(tr("No se pudo validar el documento."), e);
     }
   }
 
@@ -102,11 +116,61 @@ public final class DssSignatureValidator implements SignatureValidator {
                 && !changes.contains(LaterChange.VISUAL_DIFFERENCE));
   }
 
+  /**
+   * Agrega {@link LaterChange#NOT_VISUALLY_COMPARED} a las firmas con campos llenados después que
+   * no se pudieron comparar a ojo.
+   */
+  static ValidationReport notVisuallyCompared(ValidationReport report) {
+    return withChange(
+        report,
+        LaterChange.NOT_VISUALLY_COMPARED,
+        changes ->
+            changes.contains(LaterChange.FORM_FILL)
+                && !changes.contains(LaterChange.VISUAL_DIFFERENCE));
+  }
+
+  /** Agrega un cambio posterior a las firmas con detalle cuyos cambios cumplen la condición. */
+  static ValidationReport withChange(
+      ValidationReport report, LaterChange change, Predicate<Set<LaterChange>> applies) {
+    return new ValidationReport(
+        report.signatures().stream()
+            .map(check -> {
+              Optional<SignatureDetails> details = check.details();
+              if (details.isEmpty() || !applies.test(details.get().laterChanges())) {
+                return check;
+              }
+              SignatureDetails current = details.get();
+              EnumSet<LaterChange> changes = EnumSet.noneOf(LaterChange.class);
+              changes.addAll(current.laterChanges());
+              changes.add(change);
+              SignatureDetails marked =
+                  new SignatureDetails(
+                      current.certificateChain(),
+                      current.chainTrusted(),
+                      current.signatureIntact(),
+                      current.signedDataIntact(),
+                      current.revocation(),
+                      current.timestamps(),
+                      changes,
+                      current.errors(),
+                      current.warnings());
+              return new SignatureCheck(
+                  check.id(),
+                  check.signerName(),
+                  check.indication(),
+                  check.subIndication(),
+                  check.level(),
+                  check.signingTime(),
+                  Optional.of(marked));
+            })
+            .toList());
+  }
+
   private static int pageCount(DSSDocument content) {
     try (PdfBoxDocumentReader reader = new PdfBoxDocumentReader(content)) {
       return reader.getNumberOfPages();
     } catch (IOException e) {
-      throw new SigningException(tr("No se pudo leer el documento: %s", e.getMessage()), e);
+      throw new SigningException(tr("No se pudo leer el documento."), e);
     }
   }
 

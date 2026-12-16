@@ -88,6 +88,22 @@ class LaterChangeMappingTest {
     assertThat(DssSignatureValidator.needsFullVisualComparison(report())).isFalse();
   }
 
+  @Test
+  void aDocumentTooLongToCompareIsMarkedInsteadOfPassingSilently() {
+    // SEC-A4: más allá del tope no se compara, pero se advierte en la firma con campos llenados.
+    ValidationReport marked =
+        DssSignatureValidator.notVisuallyCompared(report(LaterChange.FORM_FILL));
+    ValidationReport untouched =
+        DssSignatureValidator.notVisuallyCompared(report(LaterChange.OTHER_SIGNATURES));
+
+    assertThat(marked.signatures().getFirst().details().orElseThrow().laterChanges())
+        .contains(LaterChange.FORM_FILL, LaterChange.NOT_VISUALLY_COMPARED);
+    assertThat(marked.signatures().getFirst().details().orElseThrow().hasSuspiciousChanges())
+        .isTrue();
+    assertThat(untouched.signatures().getFirst().details().orElseThrow().laterChanges())
+        .containsExactly(LaterChange.OTHER_SIGNATURES);
+  }
+
   private static ValidationReport report(LaterChange... changes) {
     EnumSet<LaterChange> set = EnumSet.noneOf(LaterChange.class);
     set.addAll(List.of(changes));
