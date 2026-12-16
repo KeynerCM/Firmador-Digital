@@ -13,6 +13,7 @@ import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.StampPlacement;
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.domain.StampValues;
+import io.github.keynercm.firmador.domain.TokenException;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -423,6 +425,16 @@ public final class SignViewModel {
    * @return el sello dibujado
    */
   public RenderedStamp renderStampPreview() {
+    return stampPreviewTask().get();
+  }
+
+  /**
+   * Trabajo que dibuja el sello. Los datos se toman ahora, en el hilo de la interfaz; el trabajo
+   * solo dibuja, así que puede correr en segundo plano sin leer propiedades de JavaFX.
+   *
+   * @return el trabajo
+   */
+  public Supplier<RenderedStamp> stampPreviewTask() {
     SigningKey key = selectedKey.get();
     StampValues values =
         new StampValues(
@@ -432,7 +444,8 @@ public final class SignViewModel {
             optional(position.get()),
             optional(reason.get()),
             optional(location.get()));
-    return services.stampRenderer().render(currentStamp(), values);
+    VisibleStamp stamp = currentStamp();
+    return () -> services.stampRenderer().render(stamp, values);
   }
 
   /**
@@ -512,6 +525,12 @@ public final class SignViewModel {
   }
 
   private void fail(Throwable error) {
+    // Si falló la tarjeta (PIN, lector, tarjeta retirada), las llaves leídas ya no sirven: se
+    // quitan para que «Firmar» no siga habilitado como si nada y haya que volver a leerla.
+    if (error instanceof TokenException) {
+      keys.clear();
+      selectedKey.set(null);
+    }
     finish(Status.error(Status.messageOf(error)));
   }
 

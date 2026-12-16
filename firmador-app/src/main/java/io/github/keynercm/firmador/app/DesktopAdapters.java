@@ -10,6 +10,7 @@ import io.github.keynercm.firmador.ui.DocumentFiles;
 import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -67,6 +68,24 @@ final class DesktopAdapters {
     @Override
     public PdfDocument read(Path path) throws IOException {
       return InputFiles.readPdf(path);
+    }
+
+    /** Lee por partes: revisar el historial no carga en memoria cada documento firmado. */
+    @Override
+    public String sha256(Path path) throws IOException {
+      MessageDigest digest;
+      try {
+        digest = MessageDigest.getInstance("SHA-256");
+      } catch (NoSuchAlgorithmException e) {
+        throw new IllegalStateException("SHA-256", e);
+      }
+      try (InputStream in = Files.newInputStream(path)) {
+        byte[] buffer = new byte[64 * 1024];
+        for (int read = in.read(buffer); read > 0; read = in.read(buffer)) {
+          digest.update(buffer, 0, read);
+        }
+      }
+      return HexFormat.of().formatHex(digest.digest());
     }
 
     /**

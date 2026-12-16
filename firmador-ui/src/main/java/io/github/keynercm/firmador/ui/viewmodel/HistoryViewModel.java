@@ -4,14 +4,15 @@ import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
 import static io.github.keynercm.firmador.ui.i18n.Texts.translatable;
 import static io.github.keynercm.firmador.ui.i18n.Texts.translate;
 
-import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SigningRecord;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -154,7 +155,7 @@ public final class HistoryViewModel {
     if (toCheck.isEmpty()) {
       return;
     }
-    executor.run(
+    executor.runInBackground(
         () -> {
           for (Row row : toCheck) {
             if (current != generation.get()) {
@@ -171,8 +172,14 @@ public final class HistoryViewModel {
 
   private FileState stateOf(SigningRecord record) {
     try {
-      PdfDocument document = services.files().read(Path.of(record.signedPath()));
-      return document.sha256().equals(record.sha256()) ? FileState.INTACT : FileState.CHANGED;
+      String sha256 = services.files().sha256(Path.of(record.signedPath()));
+      // Comparación en tiempo constante; no es un secreto, pero así no hay excepciones que
+      // justificar.
+      return MessageDigest.isEqual(
+              sha256.getBytes(StandardCharsets.US_ASCII),
+              record.sha256().getBytes(StandardCharsets.US_ASCII))
+          ? FileState.INTACT
+          : FileState.CHANGED;
     } catch (NoSuchFileException | InvalidPathException e) {
       return FileState.MISSING;
     } catch (IOException | RuntimeException e) {

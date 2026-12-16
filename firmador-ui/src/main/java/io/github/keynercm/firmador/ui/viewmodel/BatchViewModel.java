@@ -211,23 +211,23 @@ public final class BatchViewModel {
     busy.set(true);
     status.set(
         Status.working(tr("Firmando %d documentos… revise la ventana del PIN.", items.size())));
+    // Lo que el hilo de fondo necesita se toma ahora: las propiedades de JavaFX solo se leen en el
+    // hilo de la interfaz.
+    Optional<String> reason = optional(sign.reasonProperty().get());
+    Optional<String> location = optional(sign.locationProperty().get());
+    Optional<String> jobTitle = optional(sign.positionProperty().get());
+    Path folder = destination.get();
     executor.run(
         () -> {
           try (SignatureToken token = services.tokens().open()) {
             SigningKey key = sameKey(services.listSigningKeys().usableKeys(token), chosen);
             BatchSettings settings =
-                new BatchSettings(
-                    key,
-                    optional(sign.reasonProperty().get()),
-                    optional(sign.locationProperty().get()),
-                    template,
-                    position,
-                    optional(sign.positionProperty().get()));
+                new BatchSettings(key, reason, location, template, position, jobTitle);
             return services
                 .signBatch()
                 .signAll(
                     items,
-                    new FileBatch(key),
+                    new FileBatch(key, folder),
                     settings,
                     token,
                     (count, total, result) -> executor.onUi(() -> progress(items, count, result)),
@@ -311,9 +311,11 @@ public final class BatchViewModel {
   /** Lee cada documento del disco y guarda el firmado junto al original. */
   private final class FileBatch implements BatchDocuments<Entry> {
     private final SigningKey key;
+    private final Path folder;
 
-    FileBatch(SigningKey key) {
+    FileBatch(SigningKey key, Path folder) {
       this.key = key;
+      this.folder = folder;
     }
 
     @Override
@@ -328,7 +330,6 @@ public final class BatchViewModel {
 
     @Override
     public String write(Entry item, PdfDocument signed) throws IOException {
-      Path folder = destination.get();
       Path target =
           folder == null
               ? services.files().signedPathFor(item.path())

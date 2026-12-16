@@ -203,6 +203,22 @@ class SignViewModelTest {
   }
 
   @Test
+  void aCardErrorClearsTheKeysSoSigningNeedsReadingTheCardAgain() {
+    openAndReadCard();
+    fake.failingDocuments.put(
+        "constancia.pdf",
+        new io.github.keynercm.firmador.domain.TokenException(
+            "El PIN es incorrecto.", new IllegalStateException("CKR_PIN_INCORRECT")));
+
+    viewModel.sign();
+
+    assertThat(viewModel.keys()).isEmpty();
+    assertThat(viewModel.selectedKeyProperty().get()).isNull();
+    assertThat(viewModel.canSignBinding().get()).isFalse();
+    assertThat(viewModel.statusProperty().get().message()).contains("PIN es incorrecto");
+  }
+
+  @Test
   void changingTheTemplateResetsTheStampWidth() {
     viewModel.openDocument(FakeUi.INPUT);
 
