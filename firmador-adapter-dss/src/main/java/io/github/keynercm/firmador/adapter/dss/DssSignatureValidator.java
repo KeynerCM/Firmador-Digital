@@ -181,7 +181,8 @@ public final class DssSignatureValidator implements SignatureValidator {
             .map(id ->
                 new SignatureCheck(
                     id,
-                    Optional.ofNullable(report.getSignedBy(id)).orElse("(desconocido)"),
+                    Optional.ofNullable(report.getSignedBy(id))
+                        .orElseGet(() -> tr("(desconocido)")),
                     LevelMapping.fromDss(report.getIndication(id)),
                     Optional.ofNullable(report.getSubIndication(id)).map(Enum::name),
                     LevelMapping.fromDss(report.getSignatureFormat(id)),

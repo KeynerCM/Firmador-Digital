@@ -477,7 +477,7 @@ final class TemplateEditorView extends HBox {
     chooser.setTitle(save ? tr("Exportar plantilla") : tr("Importar plantilla"));
     chooser
         .getExtensionFilters()
-        .add(new FileChooser.ExtensionFilter("Plantillas de sello", "*.json"));
+        .add(new FileChooser.ExtensionFilter(tr("Plantillas de sello"), "*.json"));
     if (save) {
       chooser.setInitialFileName(model.nameProperty().get() + ".json");
     }
@@ -493,7 +493,8 @@ final class TemplateEditorView extends HBox {
     chooser.setTitle(tr("Elegir imagen (logo o firma escaneada)"));
     chooser
         .getExtensionFilters()
-        .add(new FileChooser.ExtensionFilter("Imágenes PNG o JPEG", "*.png", "*.jpg", "*.jpeg"));
+        .add(
+            new FileChooser.ExtensionFilter(tr("Imágenes PNG o JPEG"), "*.png", "*.jpg", "*.jpeg"));
     return Optional.ofNullable(chooser.showOpenDialog(getScene().getWindow())).map(File::toPath);
   }
 

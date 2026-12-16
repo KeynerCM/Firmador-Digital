@@ -27,7 +27,7 @@ final class TemplateChooser {
     chooser.setTitle(tr("Elegir plantilla de sello"));
     chooser
         .getExtensionFilters()
-        .add(new FileChooser.ExtensionFilter("Plantillas de sello", "*.json"));
+        .add(new FileChooser.ExtensionFilter(tr("Plantillas de sello"), "*.json"));
     File file = chooser.showOpenDialog(owner);
     if (file == null) {
       return;

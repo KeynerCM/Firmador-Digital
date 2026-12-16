@@ -1,5 +1,8 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import static io.github.keynercm.firmador.adapter.dss.Texts.translatable;
+import static io.github.keynercm.firmador.adapter.dss.Texts.translate;
+
 import eu.europa.esig.dss.diagnostic.CertificateRevocationWrapper;
 import eu.europa.esig.dss.diagnostic.CertificateWrapper;
 import eu.europa.esig.dss.diagnostic.DiagnosticData;
@@ -31,7 +34,7 @@ import java.util.Set;
 /** Traduce los datos de diagnóstico de DSS de una firma al detalle del dominio. */
 final class SignatureDetailsMapper {
 
-  private static final String UNKNOWN_NAME = "(desconocido)";
+  private static final String UNKNOWN_NAME = translatable("(desconocido)");
 
   private SignatureDetailsMapper() {}
 
@@ -85,7 +88,8 @@ final class SignatureDetailsMapper {
               ? nameOf(certificates.get(i + 1))
               : certificate.isSelfSigned()
                   ? nameOf(certificate)
-                  : Optional.ofNullable(certificate.getCertificateIssuerDN()).orElse(UNKNOWN_NAME);
+                  : Optional.ofNullable(certificate.getCertificateIssuerDN())
+                      .orElse(translate(UNKNOWN_NAME));
       chain.add(
           new CertificateInfo(
               nameOf(certificate),
@@ -101,7 +105,7 @@ final class SignatureDetailsMapper {
   private static String nameOf(CertificateWrapper certificate) {
     return Optional.ofNullable(certificate.getCommonName())
         .filter(name -> !name.isBlank())
-        .orElse(UNKNOWN_NAME);
+        .orElse(translate(UNKNOWN_NAME));
   }
 
   private static boolean dataIntact(List<XmlDigestMatcher> matchers) {
@@ -154,7 +158,7 @@ final class SignatureDetailsMapper {
     return new TimestampInfo(
         kind(timestamp.getType()),
         instant(timestamp.getProductionTime()),
-        tsa == null ? UNKNOWN_NAME : nameOf(tsa),
+        tsa == null ? translate(UNKNOWN_NAME) : nameOf(tsa),
         valid);
   }
 

@@ -181,12 +181,12 @@ public final class ValidationViewModel {
    */
   public String suggestedReportName(ReportFormat format) {
     Path path = documentPath.get();
-    String name = path == null ? "documento" : String.valueOf(path.getFileName());
+    String name = path == null ? tr("documento") : String.valueOf(path.getFileName());
     String base =
         name.toLowerCase(Locale.ROOT).endsWith(".pdf")
             ? name.substring(0, name.length() - ".pdf".length())
             : name;
-    return base + "-informe." + format.extension();
+    return base + tr("-informe") + "." + format.extension();
   }
 
   /** {@return formatos de informe disponibles} */
