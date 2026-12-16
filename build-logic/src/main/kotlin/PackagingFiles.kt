@@ -33,6 +33,9 @@ object PackagingFiles {
     val parts = release.split(".").map { it.toIntOrNull() ?: 0 }
     val (major, minor, patch) = List(3) { parts.getOrElse(it) { 0 } }
     val testBuild = projectVersion.endsWith("-SNAPSHOT") && build.isNotBlank() && patch == 0
+    if (testBuild && build.toIntOrNull() == null) {
+      throw GradleException("FIRMADOR_INSTALLER_BUILD debe ser un número de compilación: '$build'")
+    }
     val numeric =
       when {
         !testBuild -> release

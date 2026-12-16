@@ -10,6 +10,8 @@
 // lleva módulos del JDK y los JAR de la aplicación van aparte, en el module path, igual que en el
 // script de installDist.
 
+import java.nio.file.Files
+
 plugins { application }
 
 val isWindows = System.getProperty("os.name").lowercase().contains("win")
@@ -279,6 +281,10 @@ val jpackageInstaller by
       inputs.dir(windowsResources)
     }
     inputs.property("type", type)
+    // La versión cambia con cada compilación de prueba: sin declararla, Gradle podría reutilizar un
+    // instalador anterior con otra versión.
+    inputs.property("version", packageVersion)
+    inputs.property("displayVersion", displayVersion)
     outputs.dir(output)
     executable(tool("jpackage").get())
     argumentProviders.add(
@@ -368,7 +374,12 @@ val jpackageInstaller by
       val internal = version.get()
       if (internal != real.get()) {
         output.get().asFile.listFiles()?.forEach { file ->
-          file.renameTo(File(file.parentFile, file.name.replace(internal, real.get())))
+          // Files.move falla con un mensaje si el antivirus retiene el archivo; renameTo solo
+          // devolvía false y dejaba el instalador con el nombre interno.
+          Files.move(
+            file.toPath(),
+            file.toPath().resolveSibling(file.name.replace(internal, real.get())),
+          )
         }
       }
     }
