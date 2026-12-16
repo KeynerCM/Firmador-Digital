@@ -11,6 +11,8 @@
   -fd-blue-600: #2563eb;
   -fd-blue-700: #1d4ed8;
   -fd-blue-50: #eff6ff;
+  -fd-focus: #1d4ed8;
+  -fd-green-700: #047857;
   -fd-green-600: #059669;
   -fd-green-50: #ecfdf5;
   -fd-amber-700: #b45309;
@@ -29,8 +31,8 @@
   -fd-blue-100: #e3eafc;
   -fd-border-strong: #c7d5ea;
   -fd-border-hover: #bfd3f8;
-  -fd-placeholder: #8796aa;
-  -fd-faint: #9aa8ba;
+  -fd-placeholder: #687789;
+  -fd-faint: #66758a;
   -fd-thumb: #b6c3d6;
   -fd-link: #2563eb;
   -fd-link-strong: #1d4ed8;
@@ -106,9 +108,23 @@
   -fx-graphic-text-gap: 8;
 }
 .button:hover { -fx-background-color: -fd-blue-50; -fx-border-color: -fd-border-hover; }
-.button:focused { -fx-border-color: -fd-blue-600; -fx-border-width: 2; }
+/*
+ * Foco visible sin cambiar el grosor del borde (cambiarlo movía el diseño 2 px al tabular): un anillo
+ * alrededor del control, que también se ve sobre los botones azules.
+ */
+.button:focused,
+.text-field:focused,
+.menu-button:focused,
+.segment:focused,
+.toggle-button:focused,
+.detail-toggle:focused,
+.check-box:focused > .box {
+  -fx-effect: dropshadow(gaussian, -fd-focus, 5, 0.85, 0, 0);
+}
+.button:focused { -fx-border-color: -fd-blue-600; }
 .button.primary {
-  -fx-background-color: linear-gradient(to bottom, #3b82f6, -fd-blue-600);
+  /* Texto blanco con contraste AA: el degradado empieza en el azul 600, no en el 500. */
+  -fx-background-color: linear-gradient(to bottom, -fd-blue-600, -fd-blue-700);
   -fx-border-color: transparent;
   -fx-text-fill: white;
   -fx-font-weight: bold;
@@ -144,7 +160,7 @@
   -fx-padding: 8 10 8 10;
   -fx-prompt-text-fill: -fd-placeholder;
 }
-.text-field:focused { -fx-border-color: -fd-blue-600; -fx-border-width: 2; }
+.text-field:focused { -fx-border-color: -fd-blue-600; }
 .check-box { -fx-font-weight: bold; }
 .check-box > .box { -fx-background-radius: 6; -fx-border-radius: 6; }
 .check-box:selected > .box { -fx-background-color: -fd-blue-600; }
@@ -188,7 +204,7 @@
 .thumb-number { -fx-text-fill: -fd-muted; -fx-font-size: 12px; }
 .thumbnails .list-cell:selected .thumb-number { -fx-text-fill: -fd-link-strong; -fx-font-weight: bold; }
 .thumb-badge {
-  -fx-background-color: -fd-green-600;
+  -fx-background-color: -fd-green-700;
   -fx-text-fill: white;
   -fx-font-size: 10px;
   -fx-font-weight: bold;
@@ -206,7 +222,8 @@
   -fx-background-color: white;
   -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.22), 16, 0, 0, 4);
 }
-.page-loading { -fx-text-fill: -fd-faint; }
+/* Sobre el papel, que es blanco también en el tema oscuro. */
+.page-loading { -fx-text-fill: #5f6d82; }
 .stamp-overlay {
   -fx-border-color: -fd-blue-600;
   -fx-border-style: segments(6, 4);
@@ -388,7 +405,7 @@
   -fx-cursor: hand;
 }
 .menu-button:hover { -fx-background-color: -fd-blue-50; -fx-border-color: -fd-border-hover; }
-.menu-button:focused { -fx-border-color: -fd-blue-600; -fx-border-width: 2; }
+.menu-button:focused { -fx-border-color: -fd-blue-600; }
 .menu-button > .label { -fx-text-fill: -fd-link-strong; -fx-font-weight: bold; -fx-graphic-text-gap: 8; }
 .menu-button > .arrow-button > .arrow { -fx-background-color: -fd-link-strong; }
 .context-menu { -fx-background-color: -fd-surface; -fx-background-radius: 10; -fx-padding: 6; }
@@ -516,6 +533,7 @@
  * blanco porque es el documento tal como se imprimirá. El texto sobre fondo mantiene contraste >= 4.5:1.
  */
 .root.tema-oscuro {
+  -fd-focus: #93c5fd;
   -fd-navy-900: #050c18;
   -fd-navy-700: #0d2244;
   -fd-blue-50: #16223d;

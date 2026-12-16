@@ -172,7 +172,9 @@ final class TemplateEditorView extends HBox {
     });
     Button save = new Button(tr("Guardar"), Icons.icon(Icons.CHECK, 14, "icon-on-accent"));
     save.getStyleClass().add("primary");
-    save.setDefaultButton(true);
+    // Solo la pantalla visible tiene botón predeterminado: las seis comparten la ventana y Enter
+    // dispararía el de otra.
+    save.defaultButtonProperty().bind(visibleProperty());
     save.disableProperty().bind(model.canSaveBinding().not());
     save.setOnAction(event -> model.save());
     HBox header = new HBox(8, name, export, use, save);
