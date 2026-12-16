@@ -11,28 +11,69 @@ class TrailingDataTest {
     return TrailingData.present(content.getBytes(StandardCharsets.ISO_8859_1));
   }
 
-  @Test
-  void aFileThatEndsAtItsLastEofHasNoTrailingData() {
-    assertThat(present("%PDF-1.7\n...\n%%EOF")).isFalse();
-    assertThat(present("%PDF-1.7\n...\n%%EOF\r\n")).isFalse();
-    assertThat(present("%PDF-1.7\n...\n%%EOF\n \t\f\0")).isFalse();
+  /** Agrega una tabla de referencias, su tráiler y el cierre con el desplazamiento correcto. */
+  private static String revision(String before) {
+    return before
+        + "xref\n0 1\n0000000000 65535 f \ntrailer\n<< >>\nstartxref\n"
+        + before.length()
+        + "\n%%EOF";
   }
 
   @Test
-  void anIncrementalUpdateEndingInEofHasNoTrailingData() {
-    assertThat(present("%PDF-1.7\n%%EOF\n4 0 obj\n<< >>\nendobj\nxref\nstartxref\n9\n%%EOF\n"))
-        .isFalse();
+  void aFileThatEndsAtItsLastRevisionHasNoTrailingData() {
+    String pdf = revision("%PDF-1.7\n1 0 obj\n<< >>\nendobj\n");
+
+    assertThat(present(pdf)).isFalse();
+    assertThat(present(pdf + "\r\n")).isFalse();
+    assertThat(present(pdf + "\n \t\f\0")).isFalse();
+  }
+
+  @Test
+  void anIncrementalUpdateThatEndsInItsOwnRevisionHasNoTrailingData() {
+    String first = revision("%PDF-1.7\n1 0 obj\n<< >>\nendobj\n");
+    String update = revision(first + "\n2 0 obj\n<< >>\nendobj\n");
+
+    assertThat(present(update)).isFalse();
+  }
+
+  @Test
+  void aCrossReferenceStreamIsAlsoAValidEnd() {
+    String body = "%PDF-1.7\n";
+    String pdf =
+        body
+            + "5 0 obj\n<< /Type /XRef >>\nstream\nendstream\nendobj\nstartxref\n"
+            + body.length()
+            + "\n%%EOF\n";
+
+    assertThat(present(pdf)).isFalse();
   }
 
   @Test
   void objectsAppendedAfterTheLastEofAreTrailingData() {
-    assertThat(present("%PDF-1.7\n%%EOF\n4 0 obj\n<< >>\nendobj\n")).isTrue();
-    assertThat(present("%PDF-1.7\n%%EOFx")).isTrue();
+    String pdf = revision("%PDF-1.7\n");
+
+    assertThat(present(pdf + "\n4 0 obj\n<< >>\nendobj\n")).isTrue();
+    assertThat(present(pdf + "x")).isTrue();
   }
 
   @Test
-  void withoutAnyEofThereIsNothingToCompare() {
-    assertThat(present("%PDF-1.7\n1 0 obj")).isFalse();
-    assertThat(present("")).isFalse();
+  void closingTheAppendedObjectsWithAnotherEofDoesNotHideThem() {
+    // SEC-A3: antes bastaba con terminar lo agregado en %%EOF.
+    String pdf = revision("%PDF-1.7\n");
+
+    assertThat(present(pdf + "\n4 0 obj\n<< /Evil true >>\nendobj\n%%EOF\n")).isTrue();
+  }
+
+  @Test
+  void aStartxrefThatPointsNowhereIsSuspicious() {
+    assertThat(present("%PDF-1.7\nstartxref\n999999\n%%EOF")).isTrue();
+    assertThat(present("%PDF-1.7\nbasura\nstartxref\n9\n%%EOF")).isTrue();
+    assertThat(present("%PDF-1.7\nstartxref\n\n%%EOF")).isTrue();
+  }
+
+  @Test
+  void aFileWithoutStartxrefIsSuspicious() {
+    assertThat(present("%PDF-1.7\n1 0 obj")).isTrue();
+    assertThat(present("")).isTrue();
   }
 }
