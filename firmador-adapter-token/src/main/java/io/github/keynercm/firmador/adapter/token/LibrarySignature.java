@@ -3,6 +3,7 @@ package io.github.keynercm.firmador.adapter.token;
 import static io.github.keynercm.firmador.adapter.token.Texts.tr;
 
 import io.github.keynercm.firmador.domain.SigningException;
+import java.io.IOException;
 import java.lang.foreign.AddressLayout;
 import java.lang.foreign.Arena;
 import java.lang.foreign.FunctionDescriptor;
@@ -13,8 +14,12 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFileAttributeView;
+import java.nio.file.attribute.PosixFilePermission;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Comprueba la firma de código de una librería nativa antes de cargarla (amenaza T5).
@@ -42,7 +47,33 @@ interface LibrarySignature {
    */
   static LibrarySignature forThisSystem() {
     String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-    return os.startsWith("windows") ? Authenticode::check : library -> {};
+    return os.startsWith("windows") ? Authenticode::check : LibrarySignature::ownerOnlyWritable;
+  }
+
+  /**
+   * En Linux y macOS no hay firma de código que comprobar de forma portable; al menos la librería
+   * no puede ser modificable por el grupo ni por otros usuarios, que podrían cambiarla por la suya.
+   *
+   * @param library ruta real de la librería
+   * @throws SigningException si otros usuarios pueden modificarla
+   */
+  static void ownerOnlyWritable(Path library) {
+    try {
+      if (!Files.getFileStore(library).supportsFileAttributeView(PosixFileAttributeView.class)) {
+        return;
+      }
+      Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(library);
+      if (permissions.contains(PosixFilePermission.GROUP_WRITE)
+          || permissions.contains(PosixFilePermission.OTHERS_WRITE)) {
+        throw new SigningException(
+            tr(
+                "Otros usuarios del equipo pueden modificar la librería PKCS#11, así que no se"
+                    + " carga: %s",
+                library));
+      }
+    } catch (IOException e) {
+      throw new SigningException(tr("No se pudo comprobar la librería PKCS#11: %s", library), e);
+    }
   }
 
   /** Firma Authenticode con {@code WinVerifyTrust} de {@code wintrust.dll}, mediante FFM. */
@@ -69,7 +100,10 @@ interface LibrarySignature {
     };
 
     private static final int WTD_UI_NONE = 2;
-    private static final int WTD_REVOKE_NONE = 0;
+
+    /** Revisa la revocación de toda la cadena, con lo que Windows ya tenga en su caché. */
+    private static final int WTD_REVOKE_WHOLECHAIN = 1;
+
     private static final int WTD_CHOICE_FILE = 1;
     private static final int WTD_STATEACTION_VERIFY = 1;
     private static final int WTD_STATEACTION_CLOSE = 2;
@@ -84,6 +118,14 @@ interface LibrarySignature {
     private static final int CERT_E_UNTRUSTEDROOT = 0x800B0109;
     private static final int CERT_E_REVOKED = 0x800B010C;
     private static final int CRYPT_E_SECURITY_SETTINGS = 0x80092026;
+
+    /**
+     * Sin datos de revocación en la caché: no se sabe si está revocado. Se acepta, porque exigir la
+     * red dejaría sin tarjeta a quien no tiene conexión; un certificado que sí consta como revocado
+     * se rechaza.
+     */
+    private static final Set<Integer> REVOCATION_UNKNOWN =
+        Set.of(0x80092012, 0x80092013, 0x800B010E);
 
     private static final ValueLayout.OfInt DWORD = ValueLayout.JAVA_INT;
     private static final AddressLayout POINTER = ValueLayout.ADDRESS;
@@ -133,7 +175,7 @@ interface LibrarySignature {
         throw new SigningException(
             tr("No se pudo comprobar la firma de la librería PKCS#11: %s", library), e);
       }
-      if (result != 0) {
+      if (result != 0 && !REVOCATION_UNKNOWN.contains(result)) {
         throw new SigningException(
             tr(
                 "La librería PKCS#11 no tiene una firma de código válida (%s), así que no se"
@@ -153,11 +195,16 @@ interface LibrarySignature {
     // de tamaño fijo que se reservan y liberan en este mismo método.
     @SuppressWarnings("restricted")
     static int verify(Path library) {
+      // Las estructuras asumen punteros de 64 bits, como el instalador de la aplicación.
+      if (POINTER.byteSize() != 8) {
+        throw new IllegalStateException("WinVerifyTrust requiere un proceso de 64 bits");
+      }
       try (Arena arena = Arena.ofConfined()) {
         MethodHandle winVerifyTrust =
             Linker.nativeLinker()
                 .downcallHandle(
-                    SymbolLookup.libraryLookup("wintrust.dll", arena).findOrThrow("WinVerifyTrust"),
+                    SymbolLookup.libraryLookup(systemWintrust(), arena)
+                        .findOrThrow("WinVerifyTrust"),
                     FunctionDescriptor.of(ValueLayout.JAVA_INT, POINTER, POINTER, POINTER));
 
         MemorySegment action = arena.allocate(GENERIC_VERIFY_V2.length, 4);
@@ -171,7 +218,7 @@ interface LibrarySignature {
         MemorySegment data = arena.allocate(TRUST_DATA);
         data.set(DWORD, 0, (int) TRUST_DATA.byteSize());
         data.set(DWORD, offset(TRUST_DATA, "dwUIChoice"), WTD_UI_NONE);
-        data.set(DWORD, offset(TRUST_DATA, "fdwRevocationChecks"), WTD_REVOKE_NONE);
+        data.set(DWORD, offset(TRUST_DATA, "fdwRevocationChecks"), WTD_REVOKE_WHOLECHAIN);
         data.set(DWORD, offset(TRUST_DATA, "dwUnionChoice"), WTD_CHOICE_FILE);
         data.set(POINTER, offset(TRUST_DATA, "pFile"), fileInfo);
         data.set(DWORD, offset(TRUST_DATA, "dwStateAction"), WTD_STATEACTION_VERIFY);
@@ -189,6 +236,17 @@ interface LibrarySignature {
       } catch (Throwable e) {
         throw new IllegalStateException("WinVerifyTrust falló", e);
       }
+    }
+
+    /**
+     * {@code wintrust.dll} de la carpeta del sistema, por ruta completa: no está entre las
+     * bibliotecas conocidas de Windows, así que buscarla por nombre podría cargar una plantada
+     * junto al programa o en el directorio de trabajo.
+     */
+    static Path systemWintrust() {
+      String root = System.getenv("SystemRoot");
+      return Path.of(
+          root == null || root.isBlank() ? "C:\\Windows" : root, "System32", "wintrust.dll");
     }
 
     private static long offset(MemoryLayout layout, String field) {

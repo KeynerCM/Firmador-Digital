@@ -94,9 +94,11 @@ public final class DssSignatureToken implements SignatureToken {
       keys = connection.getKeys();
     } catch (DSSException e) {
       throw new TokenException(
-          tr(
-              "No se pudo leer la tarjeta. Verifique que el lector esté conectado y la tarjeta"
-                  + " insertada."),
+          Pkcs11Errors.describe(e)
+              .orElseGet(() ->
+                  tr(
+                      "No se pudo leer la tarjeta. Verifique que el lector esté conectado y la"
+                          + " tarjeta insertada.")),
           e);
     }
     List<SigningKey> result = new ArrayList<>(keys.size());
@@ -122,7 +124,11 @@ public final class DssSignatureToken implements SignatureToken {
       return value.getValue();
     } catch (DSSException e) {
       throw new TokenException(
-          tr("La tarjeta no pudo firmar. Verifique el PIN y que la tarjeta siga conectada."), e);
+          Pkcs11Errors.describe(e)
+              .orElseGet(() ->
+                  tr(
+                      "La tarjeta no pudo firmar. Verifique el PIN y que la tarjeta siga conectada.")),
+          e);
     }
   }
 

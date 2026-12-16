@@ -21,6 +21,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Validar advierte cuando se agregó un sello de tiempo de documento visible, que podría tapar contenido firmado, y cuando un documento con campos llenados es demasiado largo para comparar todas sus páginas.
 - Cofirmar no guarda el documento si alteraría una firma anterior (por ejemplo, en un documento certificado que no admite más firmas), y ampliar no se hace si el documento tuvo cambios sospechosos o si aparecería una firma de más.
 - Los errores al firmar, ampliar o validar ya no muestran el texto técnico de la biblioteca de firma, que podía incluir rutas o datos de certificados; un certificado revocado ya no se informa como un problema de conexión.
+- Con `--pkcs11` y sin `--slot` se usa el primer slot del lector; antes se pedía el slot con identificador 0, que no existe en algunos lectores. Un PIN incorrecto, una tarjeta bloqueada o retirada tienen ahora su propio mensaje, para no seguir probando hasta bloquearla.
+- La librería PKCS#11 indicada con `--pkcs11` no puede estar en una ruta de red ni tener comillas o saltos de línea en su ruta; en Windows, `wintrust.dll` se carga desde la carpeta del sistema y se rechaza una librería firmada con un certificado revocado; en Linux y macOS, una librería que otros usuarios pueden modificar.
 - Una plantilla con medidas casi nulas o una imagen dañada ya no producen un error interno al dibujar el sello.
 - Si el diálogo de guardar devuelve un nombre sin `.pdf` y con la extensión ya existe un archivo, la ventana pregunta antes de reemplazarlo. El firmado tampoco puede reemplazar al original nombrado por un enlace.
 
