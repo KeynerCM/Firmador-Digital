@@ -73,7 +73,7 @@ class MainViewSnapshotTest {
   @BeforeAll
   static void startJavaFx() throws InterruptedException, IOException {
     FxTestSupport.start();
-    Files.createDirectories(SNAPSHOTS);
+    Files.createDirectories(SNAPSHOTS.resolve("guia"));
   }
 
   @BeforeEach
@@ -324,6 +324,96 @@ class MainViewSnapshotTest {
     assertThat(fake.savedSettings.getFirst().theme())
         .isEqualTo(io.github.keynercm.firmador.ui.Settings.Theme.DARK);
     assertThat(button("Guardar cambios").isDisabled()).isTrue();
+  }
+
+  /**
+   * Capturas de la guía de usuario ({@code docs/guia}), en tema claro y con los datos ficticios de
+   * {@link FakeUi}. Para actualizarlas se copian de {@code build/ui-snapshots/guia}.
+   */
+  @Test
+  void userGuideScreenshots() throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> {
+      settings.themeProperty().set(io.github.keynercm.firmador.ui.Settings.Theme.LIGHT);
+      settings.save();
+    });
+    snapshot("guia/01-inicio.png");
+
+    run(() -> {
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+      sign.positionProperty().set("Presidencia");
+    });
+    snapshot("guia/02-firmar.png");
+    run(() -> sign.sign());
+    snapshot("guia/03-firmado.png");
+
+    fake.failingDocuments.put("anexo.pdf", new SigningException("Sin sello de tiempo de la TSA"));
+    run(() -> {
+      toggle("Lote").fire();
+      batch.addFiles(
+          List.of(
+              Path.of("lote", "contrato.pdf"),
+              Path.of("lote", "anexo.pdf"),
+              Path.of("lote", "acta.pdf")));
+      button("Firmar 3 documentos").fire();
+    });
+    snapshot("guia/04-lote.png");
+
+    run(() -> {
+      toggle("Plantillas").fire();
+      editor.nameProperty().set("Presidencia");
+      editor.addRule();
+      editor.addText();
+      editor.selectedProperty().get().textProperty().set("{cargo}");
+      editor.save();
+    });
+    Thread.sleep(400);
+    FxTestSupport.settle();
+    snapshot("guia/05-plantillas.png");
+
+    fake.validationReport =
+        new ValidationReport(
+            List.of(
+                detailed(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B), false)));
+    fake.extendedReport =
+        new ValidationReport(
+            List.of(
+                detailed(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_LTA), true)));
+    run(() -> {
+      toggle("Validar").fire();
+      validation.validate(Path.of("validar.pdf"));
+    });
+    snapshot("guia/06-validar-sin-lta.png");
+    run(() -> {
+      validation.extend();
+      root().lookupAll(".detail-toggle").forEach(node -> ((ToggleButton) node).fire());
+    });
+    snapshot("guia/07-validar-detalle.png");
+
+    // Rutas ficticias: las firmas de la prueba se guardaron en la carpeta real del proyecto.
+    fake.history.clear();
+    guideRecord("Convenio de cooperación", 0, true);
+    guideRecord("Acta de la sesión 12", 1, true);
+    guideRecord("Constancia de notas", 3, false);
+    run(() -> toggle("Historial").fire());
+    snapshot("guia/08-historial.png");
+    run(() -> toggle("Ajustes").fire());
+    snapshot("guia/09-ajustes.png");
+
+    assertThat(SNAPSHOTS.resolve("guia/09-ajustes.png")).exists();
+  }
+
+  private void guideRecord(String name, int daysAgo, boolean intact) {
+    String signed = "C:\\Users\\ana\\Documentos\\Firmados\\" + name + "-firmado.pdf";
+    String fileName = String.valueOf(Path.of(signed).getFileName());
+    fake.history.add(
+        new io.github.keynercm.firmador.domain.SigningRecord(
+            FakeUi.NOW.minusSeconds(86_400L * daysAgo),
+            name + ".pdf",
+            "C:\\Users\\ana\\Documentos\\" + name + ".pdf",
+            signed,
+            intact ? FakeUi.pdf(fileName).sha256() : "e".repeat(64),
+            "Ana Pérez"));
   }
 
   @Test

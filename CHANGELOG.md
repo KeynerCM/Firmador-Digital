@@ -8,6 +8,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ### Added
 
+- **Guía de usuario** con capturas (`docs/guia/README.md`): instalar, firmar, firmar por lotes, diseñar el sello, validar, historial, ajustes y problemas frecuentes. Las capturas se generan en las pruebas con datos ficticios. Protocolo de la **prueba de usabilidad** en `docs/qa/prueba-de-usabilidad.md`.
 - **Español e inglés** (RF-10): Ajustes > Apariencia permite elegir el idioma de la ventana (como el sistema, español o inglés) y lo aplica sin reiniciar. Se traducen todas las pantallas, los mensajes de error, el informe de validación en PDF y la línea de comandos, que sigue el idioma del sistema. En inglés las fechas van en orden ISO. Una prueba falla si un texto nuevo no tiene traducción (ADR 0011).
 - **Términos y condiciones en español** en el instalador: qué es el programa, la licencia, la falta de garantía, la responsabilidad de quien firma y qué datos salen del equipo. En Windows hay que aceptarlos para instalar, con los diálogos del instalador en español. `LICENSE`, `NOTICE` y los términos quedan en la carpeta de la aplicación.
 - **Fuzzing con Jazzer** de la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas corren en cada compilación y la CI busca entradas nuevas cada semana (`docs/fuzzing.md`).
