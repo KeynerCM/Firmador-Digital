@@ -259,10 +259,7 @@ final class BatchCommand implements Callable<Integer> {
 
     @Override
     public PdfDocument read(Path item) throws IOException {
-      if (Files.size(item) > PdfDocument.MAX_SIZE_BYTES) {
-        throw new IOException(tr("El documento supera el tamaño máximo de 100 MiB"));
-      }
-      return PdfDocument.of(name(item), Files.readAllBytes(item));
+      return InputFiles.readPdf(item);
     }
 
     @Override

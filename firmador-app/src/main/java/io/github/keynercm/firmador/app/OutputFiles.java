@@ -3,7 +3,10 @@ package io.github.keynercm.firmador.app;
 import static io.github.keynercm.firmador.app.Texts.tr;
 
 import java.io.IOException;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Locale;
@@ -72,8 +75,14 @@ final class OutputFiles {
   }
 
   /**
-   * Escribe el archivo de forma atómica: primero en un temporal de la misma carpeta y luego lo
-   * mueve, para no dejar archivos a medio escribir.
+   * Escribe el archivo de forma atómica: primero en un temporal de la misma carpeta y luego lo pone
+   * en su lugar, para no dejar archivos a medio escribir.
+   *
+   * <p>Sin permiso para reemplazar, el temporal se enlaza con el nombre final: crear el enlace
+   * falla si el archivo ya existe, también si aparece mientras se escribe. Mover con {@code
+   * ATOMIC_MOVE}, en cambio, reemplaza el archivo en Linux y macOS. Donde no hay enlaces (FAT,
+   * algunas unidades de red) se mueve sin reemplazar. Con permiso, se mueve reemplazando, de forma
+   * atómica si el sistema de archivos lo permite.
    *
    * @param target ruta final
    * @param content contenido
@@ -82,11 +91,8 @@ final class OutputFiles {
    */
   static void writeAtomically(Path target, byte[] content, boolean overwrite) throws IOException {
     Path absolute = target.toAbsolutePath();
-    if (!overwrite && Files.exists(absolute)) {
-      throw new IOException(
-          tr(
-              "El archivo de salida ya existe: %s. Use --sobrescribir para reemplazarlo.",
-              absolute));
+    if (!overwrite && Files.exists(absolute, LinkOption.NOFOLLOW_LINKS)) {
+      throw alreadyExists(absolute);
     }
     Path directory = absolute.getParent();
     if (directory == null) {
@@ -96,16 +102,41 @@ final class OutputFiles {
     try {
       Files.write(temporary, content);
       if (overwrite) {
-        Files.move(
-            temporary,
-            absolute,
-            StandardCopyOption.ATOMIC_MOVE,
-            StandardCopyOption.REPLACE_EXISTING);
+        replace(temporary, absolute);
       } else {
-        Files.move(temporary, absolute, StandardCopyOption.ATOMIC_MOVE);
+        create(temporary, absolute);
       }
     } finally {
       Files.deleteIfExists(temporary);
     }
+  }
+
+  private static void replace(Path temporary, Path target) throws IOException {
+    try {
+      Files.move(
+          temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    } catch (AtomicMoveNotSupportedException e) {
+      Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+  }
+
+  private static void create(Path temporary, Path target) throws IOException {
+    try {
+      Files.createLink(target, temporary);
+    } catch (FileAlreadyExistsException e) {
+      throw alreadyExists(target);
+    } catch (UnsupportedOperationException | IOException e) {
+      // Sin enlaces duros: se mueve sin reemplazar, que falla si el archivo ya existe.
+      try {
+        Files.move(temporary, target);
+      } catch (FileAlreadyExistsException exists) {
+        throw alreadyExists(target);
+      }
+    }
+  }
+
+  private static IOException alreadyExists(Path target) {
+    return new IOException(
+        tr("El archivo de salida ya existe: %s. Use --sobrescribir para reemplazarlo.", target));
   }
 }

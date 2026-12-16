@@ -6,6 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Fixed
+
+- El historial de firmas ya no se puede perder: al escribir nunca pasa de 4 MiB (se quitan las entradas más antiguas) y un archivo que no se puede leer se guarda aparte como `historial.json.danado-<fecha>` en lugar de reemplazarse por la firma nueva.
+- Renombrar una plantilla cambiando solo mayúsculas o símbolos («Acta» → «ACTA») ya no la borra: cada nombre exacto tiene su propio archivo. Las plantillas guardadas antes se siguen leyendo, y al pasar de 200 se avisa en lugar de esconder la nueva.
+- En Linux y macOS, escribir un firmado sin `--sobrescribir` ya no puede reemplazar un archivo que aparezca mientras se firma, y escribir en memorias USB o unidades de red sin movimiento atómico ya no falla.
+- La línea de comandos rechaza documentos de más de 100 MiB sin cargarlos completos en memoria, igual que la ventana.
+- Si el diálogo de guardar devuelve un nombre sin `.pdf` y con la extensión ya existe un archivo, la ventana pregunta antes de reemplazarlo. El firmado tampoco puede reemplazar al original nombrado por un enlace.
+
 ### Added
 
 - **Guía de usuario** con capturas (`docs/guia/README.md`): instalar, firmar, firmar por lotes, diseñar el sello, validar, historial, ajustes y problemas frecuentes. Las capturas se generan en las pruebas con datos ficticios. Protocolo de la **prueba de usabilidad** en `docs/qa/prueba-de-usabilidad.md`.

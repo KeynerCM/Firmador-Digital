@@ -7,7 +7,6 @@ import io.github.keynercm.firmador.domain.StampPlacement;
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import picocli.CommandLine.Option;
@@ -71,9 +70,10 @@ final class StampOptions {
       return StampTemplateJson.defaultTemplate();
     }
     Path file = Path.of(nameOrPath);
-    if (Files.size(file) > StampTemplateJson.MAX_BYTES) {
-      throw new IllegalArgumentException(tr("La plantilla supera el tamaño máximo de 8 MiB"));
-    }
-    return StampTemplateJson.read(Files.readAllBytes(file));
+    return StampTemplateJson.read(
+        InputFiles.read(
+            file,
+            StampTemplateJson.MAX_BYTES,
+            tr("La plantilla supera el tamaño máximo de 8 MiB")));
   }
 }

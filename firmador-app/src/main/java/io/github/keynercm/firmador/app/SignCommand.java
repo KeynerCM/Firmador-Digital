@@ -10,7 +10,6 @@ import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import java.util.OptionalInt;
@@ -85,8 +84,7 @@ final class SignCommand implements Callable<Integer> {
   @Override
   public Integer call() throws IOException {
     PrintWriter out = spec.commandLine().getOut();
-    PdfDocument document =
-        PdfDocument.of(String.valueOf(input.getFileName()), Files.readAllBytes(input));
+    PdfDocument document = InputFiles.readPdf(input);
     Path target = output != null ? output : OutputFiles.defaultOutput(input);
     // Se valida el sello antes de abrir la tarjeta, para no pedir el PIN si la plantilla falla.
     Optional<VisibleStamp> visibleStamp = stamp.toVisibleStamp();
