@@ -137,7 +137,9 @@ final class SignView extends StackPane {
     Button sign = new Button(tr("Firmar documento"), Icons.icon(Icons.PEN, 18, "icon-on-accent"));
     sign.getStyleClass().addAll("primary", "sign-button");
     sign.setMaxWidth(Double.MAX_VALUE);
-    sign.setDefaultButton(true);
+    // Solo la pantalla visible tiene botón predeterminado: las seis comparten la ventana y Enter
+    // dispararía el de otra.
+    sign.defaultButtonProperty().bind(visibleProperty());
     sign.disableProperty().bind(model.canSignBinding().not());
     sign.setOnAction(event ->
         SaveDialogs.choosePdf(

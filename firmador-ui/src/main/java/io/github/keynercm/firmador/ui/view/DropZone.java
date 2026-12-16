@@ -63,7 +63,7 @@ final class DropZone extends StackPane {
       }
     });
     Label formats =
-        new Label(tr("Solo archivos PDF de hasta 100 MB · Sus documentos no salen del equipo"));
+        new Label(tr("Solo archivos PDF de hasta 100 MiB · Sus documentos no salen del equipo"));
     formats.getStyleClass().add("muted-small");
 
     VBox card = new VBox(16, icon, titleLabel, subtitleLabel, open, formats);
@@ -104,7 +104,9 @@ final class DropZone extends StackPane {
   static void choosePdf(Window owner, Consumer<Path> onFile) {
     FileChooser chooser = new FileChooser();
     chooser.setTitle(tr("Elegir documento PDF"));
-    chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Documentos PDF", "*.pdf"));
+    chooser
+        .getExtensionFilters()
+        .add(new FileChooser.ExtensionFilter(tr("Documentos PDF"), "*.pdf"));
     File file = chooser.showOpenDialog(owner);
     if (file != null) {
       onFile.accept(file.toPath());
@@ -114,7 +116,9 @@ final class DropZone extends StackPane {
   static void choosePdfs(Window owner, Consumer<List<Path>> onFiles) {
     FileChooser chooser = new FileChooser();
     chooser.setTitle(tr("Elegir documentos PDF"));
-    chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Documentos PDF", "*.pdf"));
+    chooser
+        .getExtensionFilters()
+        .add(new FileChooser.ExtensionFilter(tr("Documentos PDF"), "*.pdf"));
     List<File> files = chooser.showOpenMultipleDialog(owner);
     if (files != null && !files.isEmpty()) {
       onFiles.accept(files.stream().map(File::toPath).toList());

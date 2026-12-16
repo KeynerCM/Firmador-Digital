@@ -305,7 +305,9 @@ final class SettingsView extends BorderPane {
     discard.setOnAction(event -> model.discard());
     Button save = new Button(tr("Guardar cambios"), Icons.icon(Icons.CHECK, 16, "icon-on-accent"));
     save.getStyleClass().add("primary");
-    save.setDefaultButton(true);
+    // Solo la pantalla visible tiene botón predeterminado: las seis comparten la ventana y Enter
+    // dispararía el de otra.
+    save.defaultButtonProperty().bind(visibleProperty());
     save.disableProperty().bind(model.canSaveBinding().not());
     save.setOnAction(event -> model.save());
 
