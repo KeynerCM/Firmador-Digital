@@ -54,7 +54,10 @@ class DesktopTemplatesTest {
     assertThat(templates.saved())
         .extracting(StampTemplate::name)
         .containsExactly("Acta", "Vicepresidencia de Limón");
-    assertThat(dir.resolve("plantillas").resolve("vicepresidencia-de-limon.json")).exists();
+    assertThat(templates.fileFor("Vicepresidencia de Limón").getFileName().toString())
+        .startsWith("vicepresidencia-de-limon-")
+        .endsWith(".json");
+    assertThat(templates.fileFor("Vicepresidencia de Limón")).exists();
 
     templates.delete("Acta");
     assertThat(templates.saved())
@@ -77,9 +80,65 @@ class DesktopTemplatesTest {
     DesktopAdapters.Templates templates = new DesktopAdapters.Templates(dir);
 
     assertThat(templates.fileFor("Ñandú Él / Ünico!").getFileName().toString())
-        .isEqualTo("nandu-el-unico.json");
-    assertThat(templates.fileFor("¿?").getFileName().toString()).isEqualTo("plantilla.json");
+        .matches("nandu-el-unico-[0-9a-f]{8}\\.json");
+    assertThat(templates.fileFor("¿?").getFileName().toString())
+        .matches("plantilla-[0-9a-f]{8}\\.json");
     assertThat(templates.fileFor("../../secreto").getParent()).isEqualTo(dir);
+    assertThat(templates.fileFor("CON").getFileName().toString()).matches("con-[0-9a-f]{8}\\.json");
+  }
+
+  @Test
+  void namesThatDifferOnlyInCaseOrSymbolsKeepTheirOwnFiles() throws IOException {
+    DesktopAdapters.Templates templates = new DesktopAdapters.Templates(dir.resolve("plantillas"));
+
+    templates.save(named("Acta"));
+    templates.save(named("ACTA"));
+    templates.save(named("Acta!"));
+
+    assertThat(templates.saved())
+        .extracting(StampTemplate::name)
+        .containsExactlyInAnyOrder("Acta", "ACTA", "Acta!");
+  }
+
+  @Test
+  void renamingToTheSameNameInCapitalsKeepsTheTemplate() throws IOException {
+    DesktopAdapters.Templates templates = new DesktopAdapters.Templates(dir.resolve("plantillas"));
+    templates.save(named("Acta"));
+
+    // Lo que hace el editor al renombrar: guarda con el nombre nuevo y borra el anterior.
+    templates.save(named("ACTA"));
+    templates.delete("Acta");
+
+    assertThat(templates.saved()).extracting(StampTemplate::name).containsExactly("ACTA");
+  }
+
+  @Test
+  void aTemplateSavedWithTheOldFileNameIsReplacedAndCanBeRenamed() throws IOException {
+    Path folder = Files.createDirectories(dir.resolve("plantillas"));
+    Files.write(folder.resolve("acta.json"), StampTemplateJson.write(named("Acta")));
+    DesktopAdapters.Templates templates = new DesktopAdapters.Templates(folder);
+
+    templates.save(named("Acta"));
+    assertThat(folder.resolve("acta.json")).doesNotExist();
+    assertThat(templates.saved()).extracting(StampTemplate::name).containsExactly("Acta");
+
+    Files.write(folder.resolve("acta.json"), StampTemplateJson.write(named("Acta")));
+    templates.delete("Acta");
+    assertThat(templates.saved()).isEmpty();
+  }
+
+  @Test
+  void refusesASavedTemplateBeyondTheLimitInsteadOfHidingIt() throws IOException {
+    Path folder = Files.createDirectories(dir.resolve("plantillas"));
+    DesktopAdapters.Templates templates = new DesktopAdapters.Templates(folder);
+    byte[] content = StampTemplateJson.write(named("X"));
+    for (int i = 0; i < DesktopAdapters.Templates.MAX_SAVED; i++) {
+      Files.write(folder.resolve("otra-" + i + ".json"), content);
+    }
+
+    assertThatThrownBy(() -> templates.save(named("Una más")))
+        .isInstanceOf(IOException.class)
+        .hasMessageContaining("borre alguna");
   }
 
   @Test

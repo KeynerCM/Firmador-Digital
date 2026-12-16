@@ -13,8 +13,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -63,10 +66,7 @@ final class DesktopAdapters {
 
     @Override
     public PdfDocument read(Path path) throws IOException {
-      if (Files.size(path) > PdfDocument.MAX_SIZE_BYTES) {
-        throw new IOException(tr("El documento supera el tamaño máximo de 100 MiB"));
-      }
-      return PdfDocument.of(String.valueOf(path.getFileName()), Files.readAllBytes(path));
+      return InputFiles.readPdf(path);
     }
 
     /**
@@ -174,16 +174,57 @@ final class DesktopAdapters {
       return List.copyOf(templates);
     }
 
+    /**
+     * Guarda la plantilla en su archivo y borra otros archivos con el mismo nombre de plantilla,
+     * por ejemplo los de antes de que el archivo llevara el resumen del nombre.
+     */
     @Override
     public void save(StampTemplate template) throws IOException {
       Files.createDirectories(folder);
-      OutputFiles.writeAtomically(
-          fileFor(template.name()), StampTemplateJson.write(template), true);
+      Path target = fileFor(template.name());
+      List<Path> sameName = filesNamed(template.name());
+      if (!Files.exists(target) && sameName.isEmpty() && jsonFiles().size() >= MAX_SAVED) {
+        throw new IOException(
+            tr("Ya tiene %d plantillas guardadas; borre alguna antes de guardar otra.", MAX_SAVED));
+      }
+      OutputFiles.writeAtomically(target, StampTemplateJson.write(template), true);
+      for (Path other : sameName) {
+        if (!other.equals(target)) {
+          Files.deleteIfExists(other);
+        }
+      }
     }
 
+    /** Borra los archivos que guardan una plantilla con exactamente ese nombre, y ningún otro. */
     @Override
     public void delete(String name) throws IOException {
-      Files.deleteIfExists(fileFor(name));
+      for (Path file : filesNamed(name)) {
+        Files.deleteIfExists(file);
+      }
+    }
+
+    private List<Path> jsonFiles() throws IOException {
+      if (!Files.isDirectory(folder)) {
+        return List.of();
+      }
+      try (Stream<Path> files = Files.list(folder)) {
+        return files.filter(path -> String.valueOf(path.getFileName()).endsWith(".json")).toList();
+      }
+    }
+
+    /** Archivos cuya plantilla se llama exactamente así; los dañados no se tocan. */
+    private List<Path> filesNamed(String name) throws IOException {
+      List<Path> found = new ArrayList<>();
+      for (Path file : jsonFiles()) {
+        try {
+          if (load(file).name().equals(name)) {
+            found.add(file);
+          }
+        } catch (IOException | RuntimeException e) {
+          // Un archivo dañado no es de esta plantilla: se deja como está.
+        }
+      }
+      return found;
     }
 
     @Override
@@ -193,13 +234,16 @@ final class DesktopAdapters {
 
     @Override
     public byte[] readImage(Path path) throws IOException {
-      if (Files.size(path) > StampElement.Image.MAX_BYTES) {
-        throw new IOException(tr("La imagen supera el tamaño máximo de 2 MiB"));
-      }
-      return Files.readAllBytes(path);
+      return InputFiles.read(
+          path, StampElement.Image.MAX_BYTES, tr("La imagen supera el tamaño máximo de 2 MiB"));
     }
 
-    /** Archivo de una plantilla: su nombre en minúsculas, sin tildes ni símbolos. */
+    /**
+     * Archivo de una plantilla: su nombre en minúsculas, sin tildes ni símbolos, y el inicio del
+     * SHA-256 del nombre exacto. Así dos nombres que solo difieren en mayúsculas, tildes o símbolos
+     * («Acta» y «ACTA») no comparten archivo, y ningún nombre choca con los reservados de Windows
+     * («CON», «NUL»).
+     */
     Path fileFor(String name) {
       StringBuilder slug = new StringBuilder();
       for (int index = 0; index < name.length(); index++) {
@@ -214,7 +258,17 @@ final class DesktopAdapters {
         slug.setLength(slug.length() - 1);
       }
       String base = slug.isEmpty() ? "plantilla" : slug.substring(0, Math.min(60, slug.length()));
-      return folder.resolve(base + ".json");
+      return folder.resolve(base + "-" + nameDigest(name) + ".json");
+    }
+
+    private static String nameDigest(String name) {
+      try {
+        byte[] digest =
+            MessageDigest.getInstance("SHA-256").digest(name.getBytes(StandardCharsets.UTF_8));
+        return HexFormat.of().formatHex(digest, 0, 4);
+      } catch (NoSuchAlgorithmException e) {
+        throw new IllegalStateException("SHA-256", e);
+      }
     }
 
     /** Archivo con el nombre de la última plantilla elegida para firmar. */
@@ -250,10 +304,11 @@ final class DesktopAdapters {
 
     @Override
     public StampTemplate load(Path path) throws IOException {
-      if (Files.size(path) > StampTemplateJson.MAX_BYTES) {
-        throw new IOException(tr("La plantilla supera el tamaño máximo de 8 MiB"));
-      }
-      return StampTemplateJson.read(Files.readAllBytes(path));
+      return StampTemplateJson.read(
+          InputFiles.read(
+              path,
+              StampTemplateJson.MAX_BYTES,
+              tr("La plantilla supera el tamaño máximo de 8 MiB")));
     }
   }
 }
