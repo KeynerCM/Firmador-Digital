@@ -12,6 +12,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Renombrar una plantilla cambiando solo mayúsculas o símbolos («Acta» → «ACTA») ya no la borra: cada nombre exacto tiene su propio archivo. Las plantillas guardadas antes se siguen leyendo, y al pasar de 200 se avisa en lugar de esconder la nueva.
 - En Linux y macOS, escribir un firmado sin `--sobrescribir` ya no puede reemplazar un archivo que aparezca mientras se firma, y escribir en memorias USB o unidades de red sin movimiento atómico ya no falla.
 - La línea de comandos rechaza documentos de más de 100 MiB sin cargarlos completos en memoria, igual que la ventana.
+- La advertencia de contenido activo ya no se puede esquivar poniendo el JavaScript en el segundo lugar de una lista de acciones, en un campo de formulario o en un marcador: ahora se revisan todos los objetos del PDF. También advierte acciones externas (enviar datos, importar archivos, abrir otros documentos), multimedia y capas opcionales, y avisa si el documento es demasiado complejo para revisarlo entero.
+- Un PDF que declara millones de páginas ya no agota la memoria al abrirlo, y las imágenes enormes se reducen al dibujar la página.
+- En el informe de validación en PDF, un nombre de TSA o de emisor muy largo ya no esconde «· no válido» ni la fecha de revocación. Los caracteres que invierten la dirección del texto se quitan del informe y del sello, para que un nombre no aparente otro.
+- Una plantilla con medidas casi nulas o una imagen dañada ya no producen un error interno al dibujar el sello.
 - Si el diálogo de guardar devuelve un nombre sin `.pdf` y con la extensión ya existe un archivo, la ventana pregunta antes de reemplazarlo. El firmado tampoco puede reemplazar al original nombrado por un enlace.
 
 ### Added
