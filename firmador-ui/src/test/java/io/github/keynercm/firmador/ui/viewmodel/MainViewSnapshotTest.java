@@ -399,6 +399,12 @@ class MainViewSnapshotTest {
     snapshot("guia/08-historial.png");
     run(() -> toggle("Ajustes").fire());
     snapshot("guia/09-ajustes.png");
+    run(() ->
+        root().lookupAll(".plain-scroll").stream()
+            .filter(node -> node.getParent().getClass().getSimpleName().equals("SettingsView"))
+            .map(ScrollPane.class::cast)
+            .forEach(scroll -> scroll.setVvalue(0.6)));
+    snapshot("guia/10-ajustes-tarjeta.png");
 
     assertThat(SNAPSHOTS.resolve("guia/09-ajustes.png")).exists();
   }

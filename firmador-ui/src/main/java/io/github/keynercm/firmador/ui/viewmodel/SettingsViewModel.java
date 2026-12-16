@@ -48,6 +48,7 @@ public final class SettingsViewModel {
   private final ObjectProperty<Settings.Theme> theme = new SimpleObjectProperty<>();
   private final BooleanProperty keepHistory = new SimpleBooleanProperty(true);
   private final ObjectProperty<Settings.LanguageChoice> language = new SimpleObjectProperty<>();
+  private final ObjectProperty<Path> pkcs11Library = new SimpleObjectProperty<>();
   private final ObjectProperty<Status> status = new SimpleObjectProperty<>();
   private final BooleanProperty working = new SimpleBooleanProperty();
 
@@ -113,6 +114,7 @@ public final class SettingsViewModel {
             theme,
             keepHistory,
             language,
+            pkcs11Library,
             valid);
     canSave = valid.and(dirty).and(working.not());
   }
@@ -179,7 +181,8 @@ public final class SettingsViewModel {
             timestampAuthority,
             Objects.requireNonNullElse(theme.get(), Settings.Theme.SYSTEM),
             keepHistory.get(),
-            Objects.requireNonNullElse(language.get(), Settings.LanguageChoice.SYSTEM)));
+            Objects.requireNonNullElse(language.get(), Settings.LanguageChoice.SYSTEM),
+            Optional.ofNullable(pkcs11Library.get()).filter(Path::isAbsolute)));
   }
 
   private void show(Settings settings) {
@@ -192,6 +195,7 @@ public final class SettingsViewModel {
     theme.set(settings.theme());
     keepHistory.set(settings.keepHistory());
     language.set(settings.language());
+    pkcs11Library.set(settings.pkcs11Library().orElse(null));
   }
 
   /** {@return ajustes guardados y vigentes} */
@@ -227,6 +231,11 @@ public final class SettingsViewModel {
   /** {@return tema de colores} */
   public ObjectProperty<Settings.Theme> themeProperty() {
     return theme;
+  }
+
+  /** {@return librería PKCS#11 del controlador de la tarjeta, o nula para el almacén de Windows} */
+  public ObjectProperty<Path> pkcs11LibraryProperty() {
+    return pkcs11Library;
   }
 
   /** {@return idioma de la interfaz} */

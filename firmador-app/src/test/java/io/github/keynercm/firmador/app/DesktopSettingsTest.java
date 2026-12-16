@@ -48,7 +48,8 @@ class DesktopSettingsTest {
             URI.create("https://tsa.example.org/tsr"),
             Settings.Theme.DARK,
             false,
-            Settings.LanguageChoice.ENGLISH);
+            Settings.LanguageChoice.ENGLISH,
+            Optional.of(dir.resolve("controlador").resolve("libASEP11.so")));
 
     settingsFile().save(chosen);
 

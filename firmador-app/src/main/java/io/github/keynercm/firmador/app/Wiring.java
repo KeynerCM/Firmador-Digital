@@ -24,6 +24,7 @@ import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.ValidationReportExporter;
 import io.github.keynercm.firmador.domain.i18n.Language;
 import io.github.keynercm.firmador.domain.i18n.Translator;
+import io.github.keynercm.firmador.ui.PinPrompt;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.io.Console;
 import java.nio.file.Path;
@@ -119,12 +120,38 @@ record Wiring(
         new PdfBoxPreview(),
         contentInspector,
         new Java2dStampRenderer(),
-        () -> openToken(Optional.empty(), OptionalInt.empty()),
+        () -> desktopToken(settings.current().pkcs11Library(), isWindows()),
         new DesktopAdapters.DiskDocuments(settings::current),
         new DesktopAdapters.Templates(DesktopAdapters.Templates.defaultFolder()),
         settings,
         new JsonSigningHistory(DesktopAdapters.dataFolder().resolve("historial.json")),
         clock);
+  }
+
+  /**
+   * Dispositivo de firma de la ventana: la librería PKCS#11 elegida en Ajustes, con el PIN en una
+   * ventana de Firmador, o, en Windows y sin librería, el almacén de certificados.
+   *
+   * @param library librería elegida en Ajustes
+   * @param windows si el sistema es Windows
+   * @return el dispositivo abierto
+   * @throws SigningException fuera de Windows y sin librería, con el camino para elegirla
+   */
+  static SignatureToken desktopToken(Optional<Path> library, boolean windows) {
+    if (library.isPresent()) {
+      return DssSignatureToken.pkcs11(library.get(), PinPrompt::ask);
+    }
+    if (!windows) {
+      throw new SigningException(
+          tr(
+              "Para firmar en este sistema, elija la librería PKCS#11 del controlador de la tarjeta"
+                  + " en Ajustes > Tarjeta."));
+    }
+    return DssSignatureToken.windowsStore();
+  }
+
+  private static boolean isWindows() {
+    return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows");
   }
 
   /**
