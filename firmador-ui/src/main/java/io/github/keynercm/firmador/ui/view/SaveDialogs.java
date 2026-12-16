@@ -1,9 +1,15 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Optional;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.FileChooser;
 import javafx.stage.Window;
@@ -25,7 +31,9 @@ final class SaveDialogs {
   static Optional<Path> choosePdf(Window owner, String title, Path suggested) {
     FileChooser chooser = new FileChooser();
     chooser.setTitle(title);
-    chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("Documentos PDF", "*.pdf"));
+    chooser
+        .getExtensionFilters()
+        .add(new FileChooser.ExtensionFilter(tr("Documentos PDF"), "*.pdf"));
     if (suggested != null) {
       chooser.setInitialFileName(String.valueOf(suggested.getFileName()));
       folderOf(suggested).ifPresent(chooser::setInitialDirectory);
@@ -36,8 +44,30 @@ final class SaveDialogs {
     }
     Path path = file.toPath();
     String name = String.valueOf(path.getFileName());
-    return Optional.of(
-        name.toLowerCase(Locale.ROOT).endsWith(".pdf") ? path : path.resolveSibling(name + ".pdf"));
+    if (name.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+      return Optional.of(path);
+    }
+    // El diálogo del sistema confirmó el nombre sin «.pdf»; si con la extensión ya existe un
+    // archivo, nadie confirmó reemplazarlo.
+    Path withExtension = path.resolveSibling(name + ".pdf");
+    if (Files.exists(withExtension) && !confirmReplace(owner, withExtension)) {
+      return Optional.empty();
+    }
+    return Optional.of(withExtension);
+  }
+
+  private static boolean confirmReplace(Window owner, Path path) {
+    ButtonType replace = new ButtonType(tr("Reemplazar"), ButtonBar.ButtonData.OK_DONE);
+    ButtonType cancel = new ButtonType(tr("Cancelar"), ButtonBar.ButtonData.CANCEL_CLOSE);
+    Alert alert =
+        new Alert(
+            Alert.AlertType.CONFIRMATION,
+            tr("Ya existe «%s» en esa carpeta. ¿Quiere reemplazarlo?", path.getFileName()),
+            replace,
+            cancel);
+    alert.initOwner(owner);
+    alert.setHeaderText(null);
+    return alert.showAndWait().filter(replace::equals).isPresent();
   }
 
   /**

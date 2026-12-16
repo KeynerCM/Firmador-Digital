@@ -16,6 +16,8 @@ import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZonedDateTime;
 import java.util.List;
@@ -470,9 +472,19 @@ public final class SignViewModel {
   }
 
   static boolean sameFile(Path first, Path second) {
-    return first != null
-        && second != null
-        && first.toAbsolutePath().normalize().equals(second.toAbsolutePath().normalize());
+    if (first == null || second == null) {
+      return false;
+    }
+    if (first.toAbsolutePath().normalize().equals(second.toAbsolutePath().normalize())) {
+      return true;
+    }
+    // Rutas distintas pueden ser el mismo archivo: mayúsculas en Windows, enlaces simbólicos o
+    // enlaces duros.
+    try {
+      return Files.exists(first) && Files.exists(second) && Files.isSameFile(first, second);
+    } catch (IOException e) {
+      return false;
+    }
   }
 
   private static SigningKey sameKey(List<SigningKey> available, SigningKey chosen) {
