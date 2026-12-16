@@ -19,11 +19,11 @@ import java.nio.file.Path;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Implementa {@link SignatureToken} sobre las conexiones de token de EU DSS.
@@ -37,7 +37,9 @@ public final class DssSignatureToken implements SignatureToken {
   private static final int NON_REPUDIATION = 1;
 
   private final SignatureTokenConnection connection;
-  private final Map<String, DSSPrivateKeyEntry> entries = new ConcurrentHashMap<>();
+
+  /** Llaves de la última lectura; se reemplaza entera, nunca a medias. */
+  private volatile Map<String, DSSPrivateKeyEntry> entries = Map.of();
 
   DssSignatureToken(SignatureTokenConnection connection) {
     this.connection = Objects.requireNonNull(connection, "connection");
@@ -102,12 +104,13 @@ public final class DssSignatureToken implements SignatureToken {
           e);
     }
     List<SigningKey> result = new ArrayList<>(keys.size());
-    entries.clear();
+    Map<String, DSSPrivateKeyEntry> read = new HashMap<>();
     for (DSSPrivateKeyEntry entry : keys) {
       SigningKey key = toSigningKey(entry);
-      entries.put(key.id(), entry);
+      read.put(key.id(), entry);
       result.add(key);
     }
+    entries = Map.copyOf(read);
     return List.copyOf(result);
   }
 
@@ -134,7 +137,7 @@ public final class DssSignatureToken implements SignatureToken {
 
   @Override
   public void close() {
-    entries.clear();
+    entries = Map.of();
     connection.close();
   }
 
