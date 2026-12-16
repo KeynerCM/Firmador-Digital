@@ -47,6 +47,30 @@ class TemporaryFilesTest {
         new DssPadesExtender(pki.trustServices()).extend(basic, SignatureLevel.B_LTA);
     new DssSignatureValidator(pki.trustServices()).validate(extended);
 
-    assertThat(temporaryFiles()).isEqualTo(before);
+    assertThat(leftAfterWaiting(before)).isEmpty();
+  }
+
+  /**
+   * Archivos nuevos que siguen ahí después de esperar hasta 10 segundos. En Windows el antivirus
+   * puede retener un archivo recién cerrado y demorar su borrado; una fuga real no desaparece.
+   */
+  private static Set<Path> leftAfterWaiting(Set<Path> before) throws IOException {
+    Set<Path> left = Set.of();
+    for (int attempt = 0; attempt < 20; attempt++) {
+      left =
+          temporaryFiles().stream()
+              .filter(file -> !before.contains(file))
+              .collect(Collectors.toSet());
+      if (left.isEmpty()) {
+        return left;
+      }
+      try {
+        Thread.sleep(500);
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return left;
+      }
+    }
+    return left;
   }
 }

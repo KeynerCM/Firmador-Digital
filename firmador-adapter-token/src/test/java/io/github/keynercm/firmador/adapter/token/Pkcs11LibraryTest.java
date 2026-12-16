@@ -11,6 +11,8 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class Pkcs11LibraryTest {
@@ -125,6 +127,7 @@ class Pkcs11LibraryTest {
   }
 
   @Test
+  @EnabledOnOs(OS.WINDOWS)
   void theWindowsTrustLibraryIsLoadedFromTheSystemFolder() {
     assertThat(LibrarySignature.Authenticode.systemWintrust())
         .isAbsolute()
