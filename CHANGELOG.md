@@ -26,6 +26,8 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Revisar el historial ya no demora abrir, leer la tarjeta ni firmar: corre en su propio hilo y calcula el SHA-256 de cada firmado leyéndolo por partes, sin cargarlo en memoria.
 - Recorrer un documento largo con zoom ya no acumula las imágenes de todas las páginas ni de todas las miniaturas, y una página que no se pudo dibujar no se reintenta en cada desplazamiento.
 - Después de un error de la tarjeta (PIN incorrecto, tarjeta retirada) hay que volver a leerla antes de firmar; antes «Firmar documento» seguía habilitado.
+- Accesibilidad: los textos tenues, el marcador de página, el botón principal y la marca «Sello» cumplen el contraste WCAG AA; el foco se ve como un anillo, también sobre los botones azules, sin mover el diseño; Enter solo activa el botón de la pantalla visible; y mientras se firma o se valida no se puede cambiar de sección.
+- Los filtros de archivos, el nombre del informe, «(desconocido)» y la versión de `--version` ya se traducen al inglés.
 - Una plantilla con medidas casi nulas o una imagen dañada ya no producen un error interno al dibujar el sello.
 - Si el diálogo de guardar devuelve un nombre sin `.pdf` y con la extensión ya existe un archivo, la ventana pregunta antes de reemplazarlo. El firmado tampoco puede reemplazar al original nombrado por un enlace.
 
