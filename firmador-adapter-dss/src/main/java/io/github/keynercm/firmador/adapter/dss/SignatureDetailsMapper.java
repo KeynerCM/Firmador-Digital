@@ -8,6 +8,7 @@ import eu.europa.esig.dss.diagnostic.TimestampWrapper;
 import eu.europa.esig.dss.diagnostic.jaxb.XmlDigestMatcher;
 import eu.europa.esig.dss.diagnostic.jaxb.XmlObjectModification;
 import eu.europa.esig.dss.enumerations.CertificateStatus;
+import eu.europa.esig.dss.enumerations.Indication;
 import eu.europa.esig.dss.enumerations.PdfObjectModificationType;
 import eu.europa.esig.dss.enumerations.TimestampType;
 import eu.europa.esig.dss.jaxb.object.Message;
@@ -67,7 +68,9 @@ final class SignatureDetailsMapper {
         signature.isSignatureIntact(),
         dataIntact(signature.getDigestMatchers()),
         revocation(diagnostic, signature.getSigningCertificate()),
-        signature.getTimestampList().stream().map(SignatureDetailsMapper::timestamp).toList(),
+        signature.getTimestampList().stream()
+            .map(timestamp -> timestamp(timestamp, simple))
+            .toList(),
         laterChanges(signature, signatureFields(diagnostic), trailing),
         messages(simple.getAdESValidationErrors(signatureId)),
         messages(simple.getAdESValidationWarnings(signatureId)));
@@ -132,12 +135,22 @@ final class SignatureDetailsMapper {
         Optional.ofNullable(latest.getRevocationDate()).map(Date::toInstant));
   }
 
-  private static TimestampInfo timestamp(TimestampWrapper timestamp) {
+  /**
+   * Un sello de tiempo es válido si su firma y su huella están intactas, encadena a la raíz y,
+   * cuando DSS lo evaluó, su resultado es aprobado: así un sello de una TSA revocada o vencida no
+   * se muestra como hora certificada.
+   */
+  static TimestampInfo timestamp(TimestampWrapper timestamp, SimpleReport simple) {
     CertificateWrapper tsa = timestamp.getSigningCertificate();
+    Indication indication = simple.getIndication(timestamp.getId());
     boolean valid =
         timestamp.isSignatureIntact()
+            && timestamp.isMessageImprintDataFound()
             && timestamp.isMessageImprintDataIntact()
-            && timestamp.isTrustedChain();
+            && timestamp.isTrustedChain()
+            && (indication == null
+                || indication == Indication.PASSED
+                || indication == Indication.TOTAL_PASSED);
     return new TimestampInfo(
         kind(timestamp.getType()),
         instant(timestamp.getProductionTime()),
