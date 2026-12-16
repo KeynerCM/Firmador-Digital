@@ -13,6 +13,7 @@ import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.StampPlacement;
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.domain.StampValues;
+import io.github.keynercm.firmador.domain.TokenException;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
@@ -524,6 +525,12 @@ public final class SignViewModel {
   }
 
   private void fail(Throwable error) {
+    // Si falló la tarjeta (PIN, lector, tarjeta retirada), las llaves leídas ya no sirven: se
+    // quitan para que «Firmar» no siga habilitado como si nada y haya que volver a leerla.
+    if (error instanceof TokenException) {
+      keys.clear();
+      selectedKey.set(null);
+    }
     finish(Status.error(Status.messageOf(error)));
   }
 
