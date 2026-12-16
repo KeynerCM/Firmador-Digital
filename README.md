@@ -49,6 +49,8 @@ flowchart TB
 
 ## Instalar
 
+La [guía de usuario](docs/guia/README.md) explica, con capturas, cómo instalar, firmar, diseñar el sello, validar y resolver los problemas más comunes.
+
 En [Releases](https://github.com/KeynerCM/Firmador-Digital/releases) está el instalador de cada sistema. No hace falta instalar Java: va incluido.
 
 - **Windows:** `Firmador-X.Y.Z.exe` (o `Firmador-X.Y.Z.msi`, para quien prefiera MSI). Se instala para el usuario actual, sin permisos de administrador, y crea los accesos **Firmador** en el menú Inicio y en el escritorio. Antes de instalar muestra los [términos y condiciones](firmador-app/src/packaging/TERMINOS.txt), en español. Mientras el instalador no esté firmado, SmartScreen muestra una advertencia: elija "Más información" y "Ejecutar de todas formas".
