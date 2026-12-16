@@ -24,6 +24,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.stage.FileChooser;
 
 /** Sección «Ajustes»: dónde y con qué nombre se guardan los firmados, la TSA y el tema. */
 final class SettingsView extends BorderPane {
@@ -51,6 +52,7 @@ final class SettingsView extends BorderPane {
             new VBox(4, title, subtitle),
             outputCard(),
             timestampCard(),
+            cardCard(),
             historyCard(),
             appearanceCard());
     content.setPadding(new Insets(24));
@@ -173,6 +175,53 @@ final class SettingsView extends BorderPane {
         sinpeAddress,
         otherBox,
         tip);
+  }
+
+  /** Tarjeta: la librería PKCS#11 del controlador, necesaria fuera de Windows. */
+  private Node cardCard() {
+    Label library = new Label();
+    library.getStyleClass().add("strong");
+    library.setWrapText(true);
+    library
+        .textProperty()
+        .bind(
+            model
+                .pkcs11LibraryProperty()
+                .map(path -> String.valueOf(path.toAbsolutePath()))
+                .orElse(tr("Almacén de certificados de Windows")));
+    Button choose = new Button(tr("Elegir librería…"), Icons.icon(Icons.CARD, 16, "icon-primary"));
+    choose.setMinWidth(Region.USE_PREF_SIZE);
+    choose.setOnAction(event -> chooseLibrary());
+    Button clear = new Button(tr("Usar el almacén de Windows"));
+    clear.getStyleClass().add("link-button");
+    clear.setOnAction(event -> model.pkcs11LibraryProperty().set(null));
+    clear.visibleProperty().bind(model.pkcs11LibraryProperty().isNotNull());
+    clear.managedProperty().bind(clear.visibleProperty());
+    HBox row = new HBox(10, choose, library, clear);
+    row.setAlignment(Pos.CENTER_LEFT);
+    Label note =
+        new Label(
+            tr(
+                "En Windows no hace falta: se usa el almacén de certificados y el PIN lo pide el"
+                    + " controlador de la tarjeta. En Linux y macOS elija la librería PKCS#11 que"
+                    + " instaló el controlador del BCCR; el PIN se escribe en una ventana de"
+                    + " Firmador y se borra de la memoria apenas la tarjeta lo usa."));
+    note.getStyleClass().add("muted-small");
+    note.setWrapText(true);
+    return card(Icons.CARD, tr("Tarjeta"), label(tr("Librería PKCS#11")), row, note);
+  }
+
+  private void chooseLibrary() {
+    FileChooser chooser = new FileChooser();
+    chooser.setTitle(tr("Librería PKCS#11 del controlador de la tarjeta"));
+    chooser
+        .getExtensionFilters()
+        .add(
+            new FileChooser.ExtensionFilter(tr("Librerías"), "*.dll", "*.so", "*.so.*", "*.dylib"));
+    java.io.File chosen = chooser.showOpenDialog(getScene().getWindow());
+    if (chosen != null) {
+      model.pkcs11LibraryProperty().set(chosen.toPath().toAbsolutePath());
+    }
   }
 
   private Node historyCard() {

@@ -144,4 +144,14 @@ class Pkcs11LibraryTest {
         .hasValueSatisfying(message -> assertThat(message).contains("bloqueada"));
     assertThat(Pkcs11Errors.describe(new IllegalStateException("otro"))).isEmpty();
   }
+
+  @Test
+  void aCancelledPinKeepsItsOwnMessage() {
+    var cancelled =
+        new io.github.keynercm.firmador.domain.TokenException(
+            "Se canceló el ingreso del PIN.", null);
+
+    assertThat(Pkcs11Errors.describe(new IllegalStateException("login", cancelled)))
+        .contains("Se canceló el ingreso del PIN.");
+  }
 }

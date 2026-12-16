@@ -23,7 +23,7 @@ Necesita:
 - **Su tarjeta de firma digital** y un **lector de tarjetas**.
 - **El controlador de la tarjeta** (middleware), que se descarga del sitio de Soporte Firma Digital del BCCR. Instálelo antes que Firmador y reinicie el equipo si se lo pide.
 - **Conexión a internet** al firmar: cada firma lleva un sello de tiempo de la TSA del SINPE y los datos para comprobar que su certificado está vigente.
-- **Windows 10 u 11** para firmar desde la ventana. En macOS y Linux la ventana sirve para validar, diseñar sellos y consultar el historial; para firmar se usa la línea de comandos (ver el [README](../../README.md#línea-de-comandos)).
+- **Windows 10 u 11, Linux o macOS.** En Windows no hay que configurar nada: se usa el almacén de certificados. En Linux y macOS, elija una vez la librería PKCS#11 que instaló el controlador del BCCR en **Ajustes > Tarjeta** (ver la [sección 8](#8-ajustes)); el PIN se escribe en una ventana de Firmador.
 
 ## 2. Instalar
 
@@ -114,6 +114,10 @@ Desde cada fila puede validar el documento, abrir su carpeta o quitarlo del hist
 - **Documentos firmados:** junto al original o en una carpeta fija, y el sufijo del nombre (por defecto, `-firmado`). Si el nombre ya existe, se agrega « (2)», « (3)»…; nunca se reemplaza un archivo.
 - **Sello de tiempo:** la TSA del SINPE (recomendada) u otra. Cualquier otra tiene que estar reconocida por la raíz nacional de Costa Rica; si no, la firma no se guarda.
 - **Historial de firmas:** si se anota cada firma.
+- **Tarjeta:** en Windows no hace falta tocarla. En Linux y macOS, **Elegir librería…** y busque la librería PKCS#11 del controlador del BCCR (en Windows también se puede usar, por ejemplo `idoPKCS.dll`). Con una librería elegida, el PIN se pide en una ventana de Firmador, que avisa que la tarjeta se bloquea tras varios intentos fallidos.
+
+  ![Ajustes: tarjeta](img/10-ajustes-tarjeta.png)
+
 - **Apariencia:** tema claro, oscuro o como el sistema, e **idioma** (español, inglés o como el sistema). El idioma cambia al guardar, sin reiniciar.
 
 Los cambios se aplican desde la próxima firma; **Valores de fábrica** vuelve a los originales.
@@ -122,6 +126,8 @@ Los cambios se aplican desde la próxima firma; **Valores de fábrica** vuelve a
 
 | Problema | Qué hacer |
 |---|---|
+| «Para firmar en este sistema, elija la librería PKCS#11…» | En Linux y macOS, elija en **Ajustes > Tarjeta** la librería que instaló el controlador del BCCR. |
+| «El PIN es incorrecto» o «La tarjeta está bloqueada» | Revise el PIN antes de volver a intentar: tras varios intentos fallidos la tarjeta se bloquea y hay que desbloquearla en la oficina donde la obtuvo. |
 | «No se encontraron certificados de firma vigentes» | Revise que el lector esté conectado y la tarjeta insertada, que el controlador del BCCR esté instalado y que su certificado esté vigente. Luego pulse **Volver a leer la tarjeta**. |
 | No aparece la ventana del PIN | Puede haber quedado detrás de Firmador: búsquela en la barra de tareas. |
 | «No se pudo obtener el sello de tiempo…» | Revise la conexión a internet e intente de nuevo. Si cambió la TSA en Ajustes, vuelva a la TSA del SINPE. |

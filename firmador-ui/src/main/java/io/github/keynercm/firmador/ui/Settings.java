@@ -20,6 +20,8 @@ import java.util.Optional;
  * @param theme tema de colores
  * @param keepHistory si se anota cada firma en el historial local
  * @param language idioma de la interfaz
+ * @param pkcs11Library librería PKCS#11 del controlador de la tarjeta; vacía para usar el almacén
+ *     de certificados de Windows
  */
 public record Settings(
     Optional<Path> outputFolder,
@@ -27,7 +29,8 @@ public record Settings(
     URI timestampAuthority,
     Theme theme,
     boolean keepHistory,
-    LanguageChoice language) {
+    LanguageChoice language,
+    Optional<Path> pkcs11Library) {
 
   /** Sufijo predeterminado de los documentos firmados. */
   public static final String DEFAULT_SUFFIX = "-firmado";
@@ -87,6 +90,11 @@ public record Settings(
     Objects.requireNonNull(timestampAuthority, "timestampAuthority");
     Objects.requireNonNull(theme, "theme");
     Objects.requireNonNull(language, "language");
+    Objects.requireNonNull(pkcs11Library, "pkcs11Library");
+    if (pkcs11Library.isPresent() && !pkcs11Library.get().isAbsolute()) {
+      throw new IllegalArgumentException(
+          tr("La librería PKCS#11 debe indicarse con su ruta completa"));
+    }
     if (outputFolder.isPresent() && !outputFolder.get().isAbsolute()) {
       throw new IllegalArgumentException(tr("La carpeta de salida debe ser una ruta completa"));
     }
@@ -129,6 +137,33 @@ public record Settings(
       Theme theme,
       boolean keepHistory) {
     this(outputFolder, signedSuffix, timestampAuthority, theme, keepHistory, LanguageChoice.SYSTEM);
+  }
+
+  /**
+   * Ajustes sin librería PKCS#11: en Windows se usa el almacén de certificados.
+   *
+   * @param outputFolder carpeta de los firmados; vacía para guardarlos junto al original
+   * @param signedSuffix sufijo del nombre del firmado
+   * @param timestampAuthority dirección de la TSA
+   * @param theme tema de colores
+   * @param keepHistory si se anota cada firma en el historial
+   * @param language idioma de la interfaz
+   */
+  public Settings(
+      Optional<Path> outputFolder,
+      String signedSuffix,
+      URI timestampAuthority,
+      Theme theme,
+      boolean keepHistory,
+      LanguageChoice language) {
+    this(
+        outputFolder,
+        signedSuffix,
+        timestampAuthority,
+        theme,
+        keepHistory,
+        language,
+        Optional.empty());
   }
 
   /**

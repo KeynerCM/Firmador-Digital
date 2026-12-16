@@ -2,6 +2,7 @@ package io.github.keynercm.firmador.adapter.token;
 
 import static io.github.keynercm.firmador.adapter.token.Texts.tr;
 
+import io.github.keynercm.firmador.domain.TokenException;
 import java.util.Optional;
 
 /**
@@ -22,6 +23,13 @@ final class Pkcs11Errors {
    * @return el mensaje para el usuario, o vacío si no hay un código conocido
    */
   static Optional<String> describe(Throwable error) {
+    // Un error propio dentro de la cadena (por ejemplo, la persona canceló el PIN) ya trae su
+    // mensaje para el usuario.
+    for (Throwable cause = error.getCause(); cause != null; cause = cause.getCause()) {
+      if (cause instanceof TokenException token) {
+        return Optional.ofNullable(token.getMessage());
+      }
+    }
     for (Throwable cause = error; cause != null; cause = cause.getCause()) {
       String message = String.valueOf(cause.getMessage());
       if (message.contains("CKR_PIN_LOCKED")) {

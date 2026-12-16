@@ -33,6 +33,7 @@ final class SettingsFile implements SettingsStore {
   static final String THEME = "tema";
   static final String HISTORY = "historial";
   static final String LANGUAGE = "idioma";
+  static final String PKCS11_LIBRARY = "libreria-pkcs11";
 
   private static final Map<Settings.Theme, String> THEME_NAMES =
       Map.of(
@@ -79,6 +80,8 @@ final class SettingsFile implements SettingsStore {
     properties.setProperty(THEME, THEME_NAMES.get(settings.theme()));
     properties.setProperty(HISTORY, settings.keepHistory() ? "si" : "no");
     properties.setProperty(LANGUAGE, LANGUAGE_NAMES.get(settings.language()));
+    properties.setProperty(
+        PKCS11_LIBRARY, settings.pkcs11Library().map(String::valueOf).orElse(""));
     StringWriter text = new StringWriter();
     properties.store(text, "Ajustes de Firmador Digital");
     Path folder = file.toAbsolutePath().getParent();
@@ -106,7 +109,7 @@ final class SettingsFile implements SettingsStore {
     String suffix = properties.getProperty(SUFFIX, defaults.signedSuffix());
     String tsa = properties.getProperty(TSA, defaults.timestampAuthority().toString()).strip();
     return new Settings(
-        folder(properties.getProperty(OUTPUT_FOLDER, "")),
+        absolutePath(properties.getProperty(OUTPUT_FOLDER, "")),
         Settings.suffixProblem(suffix).isEmpty() ? suffix : defaults.signedSuffix(),
         Settings.timestampAuthorityProblem(tsa).isEmpty()
             ? URI.create(tsa)
@@ -121,10 +124,11 @@ final class SettingsFile implements SettingsStore {
             .filter(entry -> entry.getValue().equals(properties.getProperty(LANGUAGE, "")))
             .map(Map.Entry::getKey)
             .findFirst()
-            .orElse(defaults.language()));
+            .orElse(defaults.language()),
+        absolutePath(properties.getProperty(PKCS11_LIBRARY, "")));
   }
 
-  private static Optional<Path> folder(String value) {
+  private static Optional<Path> absolutePath(String value) {
     if (value.isBlank()) {
       return Optional.empty();
     }
