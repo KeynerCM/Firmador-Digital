@@ -5,6 +5,7 @@ import static io.github.keynercm.firmador.application.Texts.tr;
 import io.github.keynercm.firmador.domain.Indication;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureCheck;
+import io.github.keynercm.firmador.domain.SignatureDetails;
 import io.github.keynercm.firmador.domain.SignatureExtender;
 import io.github.keynercm.firmador.domain.SignatureLevel;
 import io.github.keynercm.firmador.domain.SignatureValidator;
@@ -73,6 +74,15 @@ public final class ExtendToLongTermUseCase {
                 check.signerName(), check.subIndication().map(sub -> " (" + sub + ")").orElse("")));
       }
     }
+    for (SignatureCheck check : before.signatures()) {
+      if (check.details().map(SignatureDetails::hasSuspiciousChanges).orElse(false)) {
+        throw new SigningException(
+            tr(
+                "El documento tuvo cambios sospechosos después de la firma de %s; no se amplía para"
+                    + " no darle validez a largo plazo. Revise el detalle en Validar.",
+                check.signerName()));
+      }
+    }
     if (before.signatures().stream().allMatch(SignatureCheck::isValidLongTerm)) {
       throw new SigningException(
           tr("Todas las firmas ya son válidas a largo plazo; no hace falta ampliarlas."));
@@ -85,7 +95,8 @@ public final class ExtendToLongTermUseCase {
   }
 
   private static void requireAllLongTerm(ValidationReport before, ValidationReport after) {
-    if (!after.signatureIds().containsAll(before.signatureIds())) {
+    // Exactamente las mismas: ampliar agrega sellos de tiempo, nunca firmas.
+    if (!after.signatureIds().equals(before.signatureIds())) {
       throw new SigningException(
           tr(
               "Las firmas del documento ampliado no coinciden con las originales. El documento"

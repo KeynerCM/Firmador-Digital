@@ -108,6 +108,37 @@ class SignDocumentUseCaseTest {
   }
 
   @Test
+  void refusesASignatureThatInvalidatesAPreviousOne() {
+    // SEC-A10: por ejemplo, un documento certificado que no admite más firmas.
+    SignatureValidator validator =
+        validatorWith(
+            report(check("old", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)),
+            report(
+                check("old", Indication.TOTAL_FAILED, SignatureLevel.B_LTA),
+                check("new", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)));
+    SignDocumentUseCase useCase =
+        new SignDocumentUseCase(new RecordingSigner(), validator, NO_STAMPS, CLOCK);
+
+    assertThatThrownBy(() -> useCase.sign(SignatureRequest.of(UNSIGNED, signingKey()), token))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("alteraría la firma");
+  }
+
+  @Test
+  void refusesASignatureThatMakesAPreviousOneDisappear() {
+    SignatureValidator validator =
+        validatorWith(
+            report(check("old", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)),
+            report(check("new", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)));
+    SignDocumentUseCase useCase =
+        new SignDocumentUseCase(new RecordingSigner(), validator, NO_STAMPS, CLOCK);
+
+    assertThatThrownBy(() -> useCase.sign(SignatureRequest.of(UNSIGNED, signingKey()), token))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("desaparecer");
+  }
+
+  @Test
   void rejectsResultBelowLta() {
     SignatureValidator validator =
         validatorWith(report(), report(check("new", Indication.TOTAL_PASSED, SignatureLevel.B_T)));

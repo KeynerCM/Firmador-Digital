@@ -56,27 +56,27 @@ public final class DssPadesExtender implements SignatureExtender {
     }
   }
 
+  /**
+   * Explica el error sin el texto técnico de DSS, que puede traer rutas, direcciones o datos de
+   * certificados (amenaza T12); la causa queda adjunta y se ve con {@code --depurar}.
+   */
   private static String describe(RuntimeException e) {
-    String detail = String.valueOf(e.getMessage());
-    String lower = detail.toLowerCase(Locale.ROOT);
+    String lower = String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT);
+    // «revoked» va antes que «revocation»: un certificado revocado no es un problema de conexión.
+    if (lower.contains("revoked")) {
+      return tr("Algún certificado de las firmas está revocado; no se puede ampliar.");
+    }
     if (lower.contains("timestamp") || lower.contains("tsp")) {
       return tr(
           "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo que"
               + " la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
-              + " nuevo. Detalle: %s",
-          detail);
+              + " nuevo.");
     }
     if (lower.contains("revocation") || lower.contains("ocsp") || lower.contains("crl")) {
       return tr(
           "No se pudieron obtener los datos de revocación (OCSP/CRL) de algún certificado."
-              + " Verifique la conexión a internet. Detalle: %s",
-          detail);
+              + " Verifique la conexión a internet.");
     }
-    if (lower.contains("revoked")) {
-      return tr(
-          "Algún certificado de las firmas está revocado; no se puede ampliar. Detalle: %s",
-          detail);
-    }
-    return tr("No se pudieron ampliar las firmas del documento. Detalle: %s", detail);
+    return tr("No se pudieron ampliar las firmas del documento.");
   }
 }

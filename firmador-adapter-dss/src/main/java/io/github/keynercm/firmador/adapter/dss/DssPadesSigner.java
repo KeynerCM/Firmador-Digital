@@ -143,27 +143,30 @@ public final class DssPadesSigner implements PdfSigner {
         encryption, eu.europa.esig.dss.enumerations.DigestAlgorithm.SHA256);
   }
 
+  /**
+   * Explica el error sin el texto técnico de DSS, que puede traer rutas, direcciones o datos de
+   * certificados (amenaza T12); la causa queda adjunta y se ve con {@code --depurar}.
+   */
   private static String describe(RuntimeException e) {
-    String detail = String.valueOf(e.getMessage());
-    String lower = detail.toLowerCase(java.util.Locale.ROOT);
+    String lower = String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.ROOT);
+    // «revoked» va antes que «revocation»: un certificado revocado no es un problema de conexión.
+    if (lower.contains("revoked")) {
+      return tr("El certificado de firma o uno de su cadena está revocado; no se puede firmar.");
+    }
     if (lower.contains("timestamp") || lower.contains("tsp")) {
       return tr(
           "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo que"
               + " la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
-              + " nuevo. Detalle: %s",
-          detail);
+              + " nuevo.");
     }
     if (lower.contains("page")) {
-      return tr(
-          "No se pudo ubicar el sello: revise el número de página y la posición. Detalle: %s",
-          detail);
+      return tr("No se pudo ubicar el sello: revise el número de página y la posición.");
     }
     if (lower.contains("revocation") || lower.contains("ocsp") || lower.contains("crl")) {
       return tr(
           "No se pudo verificar el estado de revocación del certificado (OCSP/CRL). Verifique la"
-              + " conexión a internet. Detalle: %s",
-          detail);
+              + " conexión a internet.");
     }
-    return tr("No se pudo firmar el documento. Detalle: %s", detail);
+    return tr("No se pudo firmar el documento.");
   }
 }

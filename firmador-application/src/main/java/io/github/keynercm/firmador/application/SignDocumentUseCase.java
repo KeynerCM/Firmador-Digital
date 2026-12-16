@@ -2,6 +2,8 @@ package io.github.keynercm.firmador.application;
 
 import static io.github.keynercm.firmador.application.Texts.tr;
 
+import io.github.keynercm.firmador.domain.Indication;
+import io.github.keynercm.firmador.domain.LaterChange;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.PdfSigner;
 import io.github.keynercm.firmador.domain.RenderedStamp;
@@ -19,9 +21,13 @@ import io.github.keynercm.firmador.domain.ValidationReport;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.time.Clock;
 import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Firma un documento en el nivel mínimo aceptado y verifica el resultado antes de entregarlo.
@@ -75,7 +81,46 @@ public final class SignDocumentUseCase {
     ValidationReport after = validator.validate(signed);
 
     requireValidNewSignature(after.signaturesNotIn(before));
+    requirePreviousSignaturesKept(before, after);
     return signed;
+  }
+
+  /**
+   * Cofirmar no puede dañar las firmas que ya tenía el documento: todas siguen ahí, ninguna que no
+   * era inválida pasa a serlo (por ejemplo, porque una certificación no admitía más firmas) y
+   * ninguna suma cambios sospechosos por la firma nueva.
+   */
+  private static void requirePreviousSignaturesKept(
+      ValidationReport before, ValidationReport after) {
+    Map<String, SignatureCheck> afterById = new HashMap<>();
+    after.signatures().forEach(check -> afterById.put(check.id(), check));
+    for (SignatureCheck previous : before.signatures()) {
+      SignatureCheck now = afterById.get(previous.id());
+      if (now == null) {
+        throw new SigningException(
+            tr(
+                "La firma nueva hizo desaparecer la firma de %s. El documento no se guardó.",
+                previous.signerName()));
+      }
+      boolean invalidated =
+          previous.indication() != Indication.TOTAL_FAILED
+              && now.indication() == Indication.TOTAL_FAILED;
+      if (invalidated
+          || suspicious(now).stream().anyMatch(change -> !suspicious(previous).contains(change))) {
+        throw new SigningException(
+            tr(
+                "La firma nueva alteraría la firma de %s (por ejemplo, porque el documento está"
+                    + " certificado y no admite más firmas). El documento no se guardó.",
+                previous.signerName()));
+      }
+    }
+  }
+
+  private static Set<LaterChange> suspicious(SignatureCheck check) {
+    return check.details().stream()
+        .flatMap(details -> details.laterChanges().stream())
+        .filter(LaterChange::isSuspicious)
+        .collect(Collectors.toSet());
   }
 
   private RenderedStamp render(VisibleStamp stamp, SignatureRequest request) {
