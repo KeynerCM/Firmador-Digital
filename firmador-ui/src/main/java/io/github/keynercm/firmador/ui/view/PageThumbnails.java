@@ -106,6 +106,13 @@ final class PageThumbnails extends ListView<Integer> {
     protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {
       return size() > maximum;
     }
+
+    /** {@return una copia con el mismo máximo y el mismo orden de uso} */
+    @Override
+    @SuppressWarnings("unchecked")
+    public RecentlyUsed<K, V> clone() {
+      return (RecentlyUsed<K, V>) super.clone();
+    }
   }
 
   /** Celda con la miniatura, el número de página y la marca del sello. */
