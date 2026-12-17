@@ -93,14 +93,14 @@ public final class DssTrustServices {
     int millis = toMillis(timeout);
     // Conexiones endurecidas: solo HTTP y HTTPS públicos, sin redirecciones y con respuestas
     // acotadas, porque las direcciones vienen de los certificados de documentos ajenos.
-    CommonsDataLoader dataLoader = SafeNetwork.documentLoader(millis);
-    DefaultAIASource aia = new DefaultAIASource(dataLoader);
+    CommonsDataLoader crlLoader = SafeNetwork.documentLoader(millis);
+    DefaultAIASource aia = new DefaultAIASource(SafeNetwork.certificateLoader(millis));
     aia.setAcceptedProtocols(List.of(Protocol.HTTP, Protocol.HTTPS));
     return builder()
         .trustAnchor(TrustAnchors.nationalRoot())
         .timestampSource(new SwitchableTspSource(timestampAuthority, millis))
         .ocspSource(new OnlineOCSPSource(SafeNetwork.ocspLoader(millis)))
-        .crlSource(new OnlineCRLSource(dataLoader))
+        .crlSource(new OnlineCRLSource(crlLoader))
         .aiaSource(aia)
         .build();
   }

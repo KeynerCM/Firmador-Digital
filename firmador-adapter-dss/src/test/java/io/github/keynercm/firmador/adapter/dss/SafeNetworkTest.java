@@ -28,7 +28,20 @@ class SafeNetworkTest {
           "224.0.0.1",
           "::1",
           "fe80::1",
-          "fd00::1"
+          "fd00::1",
+          "198.18.0.1",
+          "198.19.255.254",
+          "240.0.0.1",
+          "255.255.255.255",
+          "192.0.0.8",
+          "192.0.2.1",
+          "64:ff9b::a9fe:a9fe",
+          "64:ff9b:1::7f00:1",
+          "::a9fe:a9fe",
+          "2002:c0a8:0101::1",
+          "2002:7f00:0001::1",
+          "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+          "2001:db8::1"
         }) {
       assertThat(SafeNetwork.PublicOnlyDnsResolver.isPublic(InetAddress.getByName(internal)))
           .as(internal)
@@ -36,8 +49,12 @@ class SafeNetworkTest {
     }
     assertThat(SafeNetwork.PublicOnlyDnsResolver.isPublic(InetAddress.getByName("201.195.1.1")))
         .isTrue();
-    assertThat(SafeNetwork.PublicOnlyDnsResolver.isPublic(InetAddress.getByName("2001:db8::1")))
-        .isTrue();
+    for (String external :
+        new String[] {"2606:4700:4700::1111", "64:ff9b::c9c3:0101", "2002:c9c3:0101::1"}) {
+      assertThat(SafeNetwork.PublicOnlyDnsResolver.isPublic(InetAddress.getByName(external)))
+          .as(external)
+          .isTrue();
+    }
     assertThatThrownBy(() -> SafeNetwork.PublicOnlyDnsResolver.INSTANCE.resolve("127.0.0.1"))
         .isInstanceOf(UnknownHostException.class);
   }
