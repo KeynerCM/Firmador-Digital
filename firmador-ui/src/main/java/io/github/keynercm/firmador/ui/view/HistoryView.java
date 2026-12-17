@@ -91,7 +91,9 @@ final class HistoryView extends BorderPane {
     ListView<Row> list = new ListView<>(model.rows());
     list.getStyleClass().add("batch-list");
     list.setCellFactory(view -> new RecordCell());
-    list.setFocusTraversable(false);
+    // La lista recibe el foco con Tab: con las flechas se recorre y se llega a las acciones de cada
+    // firma sin mouse.
+    list.setAccessibleText(tr("Historial de firmas"));
     Label empty =
         new Label(tr("Cuando firme un documento, aparecerá aquí con su fecha y su SHA-256."));
     empty.getStyleClass().add("muted");

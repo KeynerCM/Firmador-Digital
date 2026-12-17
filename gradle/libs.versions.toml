@@ -13,7 +13,7 @@ picocli = "4.7.7"
 slf4j = "2.0.20"
 # Alineada con la versión que trae EU DSS 6.5.1
 bouncycastle = "1.87"
-jackson = "3.3.0"
+jackson = "3.3.1"
 javafx = "25.0.5.1"
 # Alineada con la versión que trae EU DSS 6.5.1
 pdfbox = "3.0.8"
