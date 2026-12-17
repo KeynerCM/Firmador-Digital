@@ -140,9 +140,9 @@ final class SignatureDetailsMapper {
   }
 
   /**
-   * Un sello de tiempo es válido si su firma y su huella están intactas, encadena a la raíz y,
-   * cuando DSS lo evaluó, su resultado es aprobado: así un sello de una TSA revocada o vencida no
-   * se muestra como hora certificada.
+   * Un sello de tiempo es válido si su firma y su huella están intactas, encadena a la raíz y DSS
+   * lo evaluó como aprobado: así un sello de una TSA revocada o vencida no se muestra como hora
+   * certificada. Un sello que DSS no evaluó no se da por válido.
    */
   static TimestampInfo timestamp(TimestampWrapper timestamp, SimpleReport simple) {
     CertificateWrapper tsa = timestamp.getSigningCertificate();
@@ -152,9 +152,7 @@ final class SignatureDetailsMapper {
             && timestamp.isMessageImprintDataFound()
             && timestamp.isMessageImprintDataIntact()
             && timestamp.isTrustedChain()
-            && (indication == null
-                || indication == Indication.PASSED
-                || indication == Indication.TOTAL_PASSED);
+            && (indication == Indication.PASSED || indication == Indication.TOTAL_PASSED);
     return new TimestampInfo(
         kind(timestamp.getType()),
         instant(timestamp.getProductionTime()),
