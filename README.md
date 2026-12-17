@@ -7,7 +7,7 @@
 
 Aplicación de escritorio para **firmar documentos PDF con la firma digital de Costa Rica** (tarjeta y lector), con un sello visual personalizable, sin suscripción y sin enviar documentos a ningún servidor.
 
-> **Estado:** en desarrollo, fase 5 (validador detallado, ampliación a largo plazo y firma por lotes). La firma con sello visible funciona desde la interfaz gráfica y la línea de comandos, y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
+> **Estado:** en desarrollo, fase 6 (endurecimiento y versión 1.0: instaladores, firma de los instaladores, fuzzing, español e inglés, guía de usuario y correcciones de dos auditorías de seguridad). La firma con sello visible funciona desde la interfaz gráfica y la línea de comandos, y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
 
 ## Objetivos
 
@@ -156,8 +156,8 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 | 2 | Núcleo hexagonal con PKI de prueba ✅ |
 | 3 | Sello visual con plantillas ✅ (`v0.3.0`) |
 | 4 | Interfaz JavaFX ✅ (`v0.4.0`) |
-| 5 | Validador detallado, ampliación a LTA y firmado por lotes ← **actual** |
-| 6 | Endurecimiento y versión 1.0 |
+| 5 | Validador detallado, ampliación a LTA y firmado por lotes ✅ (`v0.5.0`) |
+| 6 | Endurecimiento y versión 1.0 ← **actual** (`v0.6.0`) |
 | 7 | Editor de PDF |
 
 ## Contribuir
