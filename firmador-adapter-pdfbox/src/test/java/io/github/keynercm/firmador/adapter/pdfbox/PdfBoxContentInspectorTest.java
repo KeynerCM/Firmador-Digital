@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
@@ -178,9 +179,11 @@ class PdfBoxContentInspectorTest {
           COSArray annotations = new COSArray();
           annotations.add(media);
           d.getPage(0).getCOSObject().setItem(COSName.ANNOTS, annotations);
-          d.getDocumentCatalog()
-              .getCOSObject()
-              .setItem(COSName.getPDFName("OCProperties"), new COSDictionary());
+          COSDictionary layers = new COSDictionary();
+          COSArray groups = new COSArray();
+          groups.add(new COSDictionary());
+          layers.setItem(COSName.getPDFName("OCGs"), groups);
+          d.getDocumentCatalog().getCOSObject().setItem(COSName.getPDFName("OCProperties"), layers);
         });
 
     assertThat(INSPECTOR.inspect(document))
@@ -188,6 +191,71 @@ class PdfBoxContentInspectorTest {
             ActiveContent.EXTERNAL_ACTIONS,
             ActiveContent.MULTIMEDIA,
             ActiveContent.OPTIONAL_CONTENT);
+  }
+
+  @Test
+  void findsReferenceXObjectsExternalFileSpecificationsPortfoliosAndHideActions()
+      throws IOException {
+    // Auditoría v2 (SEC-A7): /Ref, /AF sin /EF, /Collection y /Hide no se detectaban.
+    PdfDocument reference =
+        pdf(d -> {
+          COSDictionary form = new COSDictionary();
+          COSDictionary target = new COSDictionary();
+          target.setString(COSName.F, "otro.pdf");
+          form.setItem(COSName.getPDFName("Ref"), target);
+          d.getPage(0).getCOSObject().setItem(COSName.getPDFName("PieceInfo"), form);
+        });
+    PdfDocument associated =
+        pdf(d -> {
+          COSDictionary file = new COSDictionary();
+          file.setName(COSName.TYPE, "Filespec");
+          file.setString(COSName.F, "datos.xml");
+          COSArray files = new COSArray();
+          files.add(file);
+          d.getDocumentCatalog().getCOSObject().setItem(COSName.getPDFName("AF"), files);
+        });
+    PdfDocument portfolio =
+        pdf(d ->
+            d.getDocumentCatalog()
+                .getCOSObject()
+                .setItem(COSName.getPDFName("Collection"), new COSDictionary()));
+    PdfDocument hide =
+        pdf(d -> {
+          COSDictionary action = new COSDictionary();
+          action.setName(COSName.S, "Hide");
+          d.getDocumentCatalog().getCOSObject().setItem(COSName.OPEN_ACTION, action);
+        });
+
+    assertThat(INSPECTOR.inspect(reference)).contains(ActiveContent.EXTERNAL_ACTIONS);
+    assertThat(INSPECTOR.inspect(associated)).contains(ActiveContent.EXTERNAL_ACTIONS);
+    assertThat(INSPECTOR.inspect(portfolio)).contains(ActiveContent.EMBEDDED_FILES);
+    assertThat(INSPECTOR.inspect(hide)).contains(ActiveContent.OPTIONAL_CONTENT);
+  }
+
+  @Test
+  void emptyOptionalContentPropertiesAreNotLayers() throws IOException {
+    PdfDocument document =
+        pdf(d -> {
+          COSDictionary properties = new COSDictionary();
+          properties.setItem(COSName.getPDFName("OCGs"), new COSArray());
+          d.getDocumentCatalog()
+              .getCOSObject()
+              .setItem(COSName.getPDFName("OCProperties"), properties);
+        });
+
+    assertThat(INSPECTOR.inspect(document)).isEmpty();
+  }
+
+  @Test
+  void numbersNamesAndTextsDoNotCountTowardsTheLimit() {
+    // Auditoría v2 (V2-M2): los valores simples gastaban el tope de objetos.
+    COSArray numbers = new COSArray();
+    for (int i = 0; i < 100; i++) {
+      numbers.add(COSInteger.get(i));
+    }
+    java.util.Set<ActiveContent> found = java.util.EnumSet.noneOf(ActiveContent.class);
+
+    assertThat(PdfBoxContentInspector.walk(numbers, found, 2)).isTrue();
   }
 
   @Test

@@ -24,6 +24,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 class PdfValidationReportExporterTest {
 
@@ -184,6 +185,25 @@ class PdfValidationReportExporterTest {
     assertThat(PdfValidationReportExporter.clean(hostile)).startsWith("A B C").hasSize(301);
     assertThat(text).contains("No corresponde a un nivel PAdES Baseline");
     assertThat(EXPORTER.format()).isEqualTo(ReportFormat.PDF);
+  }
+
+  @Test
+  @Timeout(10)
+  void aHugeDocumentNameIsShortenedAndDoesNotStallTheReport() throws IOException {
+    // Auditoría v2 (V2-A1): el nombre llegaba sin recortar al ajuste de líneas, que era cúbico.
+    String name = "x".repeat(200_000) + ".pdf";
+
+    String text =
+        text(
+            EXPORTER.export(
+                new DocumentValidation(
+                    name,
+                    "00".repeat(32),
+                    1,
+                    SIGNED,
+                    new ValidationReport(List.of(validSignature("ANA PÉREZ"))))));
+
+    assertThat(text).contains("…").doesNotContain("x".repeat(400));
   }
 
   @Test

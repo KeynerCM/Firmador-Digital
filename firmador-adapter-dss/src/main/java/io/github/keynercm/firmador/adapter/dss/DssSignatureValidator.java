@@ -6,6 +6,7 @@ import eu.europa.esig.dss.diagnostic.DiagnosticData;
 import eu.europa.esig.dss.model.DSSDocument;
 import eu.europa.esig.dss.model.InMemoryDocument;
 import eu.europa.esig.dss.pades.validation.PDFDocumentValidator;
+import eu.europa.esig.dss.pdf.PdfMemoryUsageSetting;
 import eu.europa.esig.dss.pdf.pdfbox.PdfBoxDocumentReader;
 import eu.europa.esig.dss.simplereport.SimpleReport;
 import eu.europa.esig.dss.validation.reports.Reports;
@@ -79,8 +80,14 @@ public final class DssSignatureValidator implements SignatureValidator {
           report = validate(content, OptionalInt.of(pages), trailingData);
         }
       }
-      if (!report.signatures().isEmpty() && VisibleDocumentTimestamps.present(bytes)) {
-        report = withChange(report, LaterChange.VISIBLE_DOCUMENT_TIMESTAMP, changes -> true);
+      if (!report.signatures().isEmpty()) {
+        switch (VisibleDocumentTimestamps.check(bytes)) {
+          case VISIBLE ->
+              report = withChange(report, LaterChange.VISIBLE_DOCUMENT_TIMESTAMP, changes -> true);
+          case INCOMPLETE ->
+              report = withChange(report, LaterChange.NOT_FULLY_INSPECTED, changes -> true);
+          case NONE -> {}
+        }
       }
       return report;
     } catch (SigningException e) {
@@ -167,7 +174,10 @@ public final class DssSignatureValidator implements SignatureValidator {
   }
 
   private static int pageCount(DSSDocument content) {
-    try (PdfBoxDocumentReader reader = new PdfBoxDocumentReader(content)) {
+    // En archivos temporales, como el resto de la validación: el documento ya está en memoria una
+    // vez y puede pesar 100 MiB.
+    try (PdfBoxDocumentReader reader =
+        new PdfBoxDocumentReader(content, null, PdfMemoryUsageSetting.fileOnly())) {
       return reader.getNumberOfPages();
     } catch (IOException e) {
       throw new SigningException(tr("No se pudo leer el documento."), e);
