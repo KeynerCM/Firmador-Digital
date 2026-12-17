@@ -86,9 +86,10 @@ public final class SignDocumentUseCase {
   }
 
   /**
-   * Cofirmar no puede dañar las firmas que ya tenía el documento: todas siguen ahí, ninguna que no
-   * era inválida pasa a serlo (por ejemplo, porque una certificación no admitía más firmas) y
-   * ninguna suma cambios sospechosos por la firma nueva.
+   * Cofirmar no puede dañar las firmas que ya tenía el documento: todas siguen ahí, ninguna empeora
+   * su resultado (de válida a indeterminada o inválida, o de indeterminada a inválida; por ejemplo,
+   * porque una certificación no admitía más firmas) y ninguna suma cambios sospechosos por la firma
+   * nueva.
    */
   private static void requirePreviousSignaturesKept(
       ValidationReport before, ValidationReport after) {
@@ -102,10 +103,19 @@ public final class SignDocumentUseCase {
                 "La firma nueva hizo desaparecer la firma de %s. El documento no se guardó.",
                 previous.signerName()));
       }
-      boolean invalidated =
-          previous.indication() != Indication.TOTAL_FAILED
-              && now.indication() == Indication.TOTAL_FAILED;
-      if (invalidated
+      if (previous.indication() == Indication.TOTAL_PASSED
+          && now.indication() == Indication.INDETERMINATE
+          && suspicious(now).equals(suspicious(previous))) {
+        throw new SigningException(
+            tr(
+                "Después de firmar ya no se pudo comprobar la firma de %s (resultado: %s%s). Puede"
+                    + " ser un problema de conexión: inténtelo de nuevo. El documento no se"
+                    + " guardó.",
+                previous.signerName(),
+                now.indication(),
+                now.subIndication().map(sub -> " / " + sub).orElse("")));
+      }
+      if (rank(now.indication()) < rank(previous.indication())
           || suspicious(now).stream().anyMatch(change -> !suspicious(previous).contains(change))) {
         throw new SigningException(
             tr(
@@ -114,6 +124,15 @@ public final class SignDocumentUseCase {
                 previous.signerName()));
       }
     }
+  }
+
+  /** Orden de los resultados, de peor a mejor. */
+  private static int rank(Indication indication) {
+    return switch (indication) {
+      case TOTAL_FAILED -> 0;
+      case INDETERMINATE -> 1;
+      case TOTAL_PASSED -> 2;
+    };
   }
 
   private static Set<LaterChange> suspicious(SignatureCheck check) {
