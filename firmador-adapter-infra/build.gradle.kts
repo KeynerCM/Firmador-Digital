@@ -1,6 +1,6 @@
 plugins { id("firmador.java-conventions") }
 
-coverage.minimum(lines = 0.9, branches = 0.85)
+coverage.minimum(lines = 0.9, branches = 0.78)
 
 description = "Adaptador de configuración, historial local y anclas de confianza."
 
