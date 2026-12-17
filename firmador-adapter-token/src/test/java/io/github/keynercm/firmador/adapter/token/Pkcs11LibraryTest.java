@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -108,6 +109,50 @@ class Pkcs11LibraryTest {
     assertThatThrownBy(() -> Pkcs11Library.validate(injected, ANY_SIGNATURE))
         .isInstanceOf(SigningException.class)
         .hasMessageContaining("caracteres no admitidos");
+  }
+
+  @Test
+  @EnabledOnOs({OS.LINUX, OS.MAC})
+  void aCleanLinkToAPathWithQuotesIsRejected() throws IOException {
+    // Auditoría v2 (V2-M6): la comilla estaba en el destino del enlace, no en la ruta indicada.
+    Path target = Files.createFile(dir.resolve("a\"b.so"));
+    Path link = Files.createSymbolicLink(dir.resolve("limpia.so"), target);
+
+    assertThatThrownBy(() -> Pkcs11Library.validate(link, ANY_SIGNATURE))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("caracteres no admitidos");
+  }
+
+  @Test
+  void onlyALocalWindowsFolderIsAcceptedAsSystemRoot() {
+    // Las rutas se arman al ejecutar para no escribir rutas absolutas fijas en el código.
+    String windows = String.join("\\", "C:", "Windows");
+    String otherDrive = String.join("\\", "D:", "Windows");
+    Path standard = Path.of(windows, "System32", "wintrust.dll");
+    String network = String.join("\\", "", "", "servidor", "recurso");
+
+    assertThat(LibrarySignature.Authenticode.systemWintrust(otherDrive))
+        .isEqualTo(Path.of(otherDrive, "System32", "wintrust.dll"));
+    assertThat(LibrarySignature.Authenticode.systemWintrust(network)).isEqualTo(standard);
+    assertThat(LibrarySignature.Authenticode.systemWintrust("Windows")).isEqualTo(standard);
+    assertThat(LibrarySignature.Authenticode.systemWintrust(null)).isEqualTo(standard);
+  }
+
+  @Test
+  @EnabledOnOs({OS.LINUX, OS.MAC})
+  void aLibraryInAFolderOthersCanWriteIsRejected() throws IOException {
+    Path folder = Files.createDirectory(dir.resolve("controlador"));
+    Path library = Files.createFile(folder.resolve("libtarjeta.so"));
+    Files.setPosixFilePermissions(library, PosixFilePermissions.fromString("rwxr-xr-x"));
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxr-xr-x"));
+    Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
+
+    LibrarySignature.ownerOnlyWritable(library.toRealPath());
+
+    Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwxrwxrwx"));
+    assertThatThrownBy(() -> LibrarySignature.ownerOnlyWritable(library.toRealPath()))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("Otros usuarios");
   }
 
   @Test

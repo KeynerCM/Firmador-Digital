@@ -58,9 +58,13 @@ final class WipingPkcs11Token extends Pkcs11SignatureToken {
     return new WipingPkcs11Token(library, new WipingPin(source), slotId);
   }
 
-  /** El inicio de sesión, que pide el PIN, ocurre dentro de la carga del almacén. */
+  /**
+   * El inicio de sesión, que pide el PIN, ocurre dentro de la carga del almacén. Es sincronizado:
+   * si dos hilos cargaran a la vez, el borrado del primero podría borrar el PIN recién entregado al
+   * segundo antes de usarlo.
+   */
   @Override
-  protected KeyStore getKeyStore() throws DSSException {
+  protected synchronized KeyStore getKeyStore() throws DSSException {
     try {
       return super.getKeyStore();
     } finally {

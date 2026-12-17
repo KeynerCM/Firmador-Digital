@@ -12,4 +12,12 @@
   <Match>
     <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
   </Match>
+  <!--
+    La prueba de la librería PKCS#11 crea a propósito una carpeta que cualquiera puede modificar,
+    para comprobar que la librería se rechaza.
+  -->
+  <Match>
+    <Class name="io.github.keynercm.firmador.adapter.token.Pkcs11LibraryTest"/>
+    <Bug pattern="OVERLY_PERMISSIVE_FILE_PERMISSION"/>
+  </Match>
 </FindBugsFilter>
