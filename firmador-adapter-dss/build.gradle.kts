@@ -3,6 +3,8 @@ plugins {
   `java-test-fixtures`
 }
 
+coverage.minimum(lines = 0.85, branches = 0.70)
+
 description = "Adaptador de firma y validación PAdES basado en EU DSS."
 
 dependencies {

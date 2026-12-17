@@ -137,3 +137,29 @@ tasks.withType<SpotBugsTask>().configureEach {
   val filter = if (name == "spotbugsMain") "main-exclude.xml" else "test-exclude.xml"
   excludeFilter = rootProject.layout.projectDirectory.file("config/spotbugs/$filter")
 }
+
+// Cobertura mínima de líneas y ramas en todos los módulos; cada uno fija la suya con
+// coverage.minimum(...). Se lee después de evaluar el módulo, cuando ya la fijó.
+val coverage = extensions.create<CoverageThresholds>("coverage")
+
+coverage.minimum(lines = 0.80, branches = 0.70)
+
+afterEvaluate {
+  tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
+    dependsOn(tasks.named("test"))
+    violationRules {
+      rule {
+        limit {
+          counter = "LINE"
+          minimum = coverage.lines.get()
+        }
+        limit {
+          counter = "BRANCH"
+          minimum = coverage.branches.get()
+        }
+      }
+    }
+  }
+}
+
+tasks.named("check") { dependsOn(tasks.named("jacocoTestCoverageVerification")) }

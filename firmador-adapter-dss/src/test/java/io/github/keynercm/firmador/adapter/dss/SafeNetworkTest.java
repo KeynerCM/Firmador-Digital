@@ -86,6 +86,42 @@ class SafeNetworkTest {
   }
 
   @Test
+  void ocspQueriesOnlyGoToPublicHttpAddresses() {
+    var loader = SafeNetwork.ocspLoader(1_000);
+    byte[] request = new byte[] {0x30, 0x00};
+
+    assertThatThrownBy(() -> loader.post("http://127.0.0.1:9/ocsp", request))
+        .hasStackTraceContaining("no es una dirección pública");
+    assertThatThrownBy(() -> loader.post("http://[::1]:9/ocsp", request))
+        .hasStackTraceContaining("no es una dirección pública");
+    for (String other : new String[] {"file:///etc/passwd", "ldap://ldap/x", "ftp://ftp/x"}) {
+      assertThatThrownBy(() -> loader.get(other)).as(other).hasStackTraceContaining("http y https");
+    }
+    assertThat(loader.isRedirectsEnabled()).isFalse();
+  }
+
+  @Test
+  void theTimestampAuthorityConnectionHasNoRedirectsAndOnlyHttp() {
+    // La TSA la elige el usuario y puede ser interna: no se filtran direcciones, pero sí
+    // protocolos.
+    var loader = SafeNetwork.timestampLoader(1_000);
+
+    for (String other : new String[] {"file:///etc/passwd", "ldap://ldap/x", "ftp://ftp/x"}) {
+      assertThatThrownBy(() -> loader.get(other)).as(other).hasStackTraceContaining("http y https");
+    }
+    assertThat(loader.isRedirectsEnabled()).isFalse();
+  }
+
+  @Test
+  void issuerCertificatesUseTheSmallLimit() {
+    var loader = SafeNetwork.certificateLoader(1_000);
+
+    assertThatThrownBy(() -> loader.get("http://169.254.169.254/ca.crt"))
+        .hasStackTraceContaining("no es una dirección pública");
+    assertThat(loader.isRedirectsEnabled()).isFalse();
+  }
+
+  @Test
   void responsesHaveAMaximumSize() throws IOException {
     var handler = new SafeNetwork.BoundedResponseHandler(4);
 
