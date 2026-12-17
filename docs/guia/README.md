@@ -46,7 +46,7 @@ Se instala solo para su usuario: no pide permisos de administrador. Para desinst
    - si quiere, escriba su cargo, el motivo y el lugar.
 
    Si no quiere sello visible, desmarque **Mostrar un sello visible**: la firma queda igual de válida.
-4. Pulse **Firmar documento**, elija dónde guardar el firmado y escriba su **PIN** en la ventana del controlador de la tarjeta. Firmador nunca ve su PIN.
+4. Pulse **Firmar documento**, elija dónde guardar el firmado y escriba su **PIN**. En Windows, sin una librería elegida en Ajustes, el PIN se escribe en la ventana del controlador de la tarjeta y Firmador nunca lo ve; con una librería PKCS#11 elegida (en Linux y macOS siempre), se escribe en una ventana de Firmador, que lo borra de la memoria apenas la tarjeta inicia sesión.
 
 ![Documento abierto con la tarjeta leída y el sello](img/02-firmar.png)
 
@@ -132,7 +132,7 @@ Los cambios se aplican desde la próxima firma; **Valores de fábrica** vuelve a
 | No aparece la ventana del PIN | Puede haber quedado detrás de Firmador: búsquela en la barra de tareas. |
 | «No se pudo obtener el sello de tiempo…» | Revise la conexión a internet e intente de nuevo. Si cambió la TSA en Ajustes, vuelva a la TSA del SINPE. |
 | «El documento está protegido con contraseña» | Quite la protección del PDF antes de firmarlo. |
-| El PDF supera 100 MB | Firmador acepta documentos de hasta 100 MB. Reduzca el tamaño (por ejemplo, escaneando con menos resolución). |
+| El PDF supera 100 MiB | Firmador acepta documentos de hasta 100 MiB. Reduzca el tamaño (por ejemplo, escaneando con menos resolución). |
 | Windows advierte al instalar | Vea el [paso 2 de Instalar](#2-instalar). |
 | Bloqueó el PIN | Firmador no puede desbloquearlo: acuda a su entidad emisora o a la oficina donde obtuvo la tarjeta. |
 

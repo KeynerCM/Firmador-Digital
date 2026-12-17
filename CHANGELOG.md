@@ -30,6 +30,25 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Los filtros de archivos, el nombre del informe, «(desconocido)» y la versión de `--version` ya se traducen al inglés.
 - Una plantilla con medidas casi nulas o una imagen dañada ya no producen un error interno al dibujar el sello.
 - Si el diálogo de guardar devuelve un nombre sin `.pdf` y con la extensión ya existe un archivo, la ventana pregunta antes de reemplazarlo. El firmado tampoco puede reemplazar al original nombrado por un enlace.
+- Un PDF con una página sin tamaño válido (ancho o alto cero) ya no termina en un error sin explicar: se rechaza indicando la página. Lo encontró el fuzzing.
+- Un PDF con la estructura dañada (por ejemplo, un árbol de páginas que declara páginas que no tiene) se rechaza con el mensaje de documento ilegible en vez de un error interno de PDFBox. También lo encontró el fuzzing.
+- Una página en forma de tira (enorme de ancho y casi sin alto) ya no agota la memoria al mostrarla: el límite de megapíxeles se cuenta por lado, como PDFBox reserva la imagen. Un PDF de 236 bytes bastaba para colgar la vista previa; también lo encontró el fuzzing.
+- Validar ya no se puede engañar cerrando objetos agregados con el `startxref` de una revisión vieja, apuntando el `startxref` a un objeto que no es una tabla de referencias o escribiendo en una revisión objetos que su tabla no registra.
+- La advertencia de sello de tiempo de documento visible también revisa las anotaciones de cada página y los sellos sin apariencia propia, y avisa si el documento tiene demasiados campos o anotaciones para revisarlos todos.
+- Un sello de tiempo que la biblioteca de firma no evaluó ya no se da por válido.
+- Cofirmar no guarda el documento si una firma anterior empeora (por ejemplo, de válida a indeterminada); si puede ser un problema de conexión, el mensaje lo dice. Ampliar tampoco se ofrece ni se guarda con cambios sospechosos.
+- Los certificados de emisores (AIA) se descargan con un máximo de 1 MiB, y se bloquean más direcciones que no son de internet (NAT64, 6to4, Teredo, rangos de pruebas y reservados).
+- El informe de validación en PDF ya no se puede colgar con un nombre de documento o una identificación enorme: se recortan, y el ajuste de líneas tarda en proporción al texto.
+- La advertencia de contenido activo también detecta páginas de otros documentos (`/Ref`), archivos externos asociados, portafolios y acciones que muestran u ocultan partes; un documento grande ya no se da por «demasiado complejo» por sus números y nombres, y capas opcionales vacías no se advierten.
+- El historial de firmas resiste dos ventanas o dos lecturas a la vez, guarda aparte cada archivo dañado sin perder ninguno (conserva los cinco últimos) y no se pierde al quitar una entrada de un archivo dañado.
+- Las plantillas y el historial rechazan claves JSON repetidas y versiones que no son un número entero; una plantilla de más de 20 elementos se rechaza antes de leer sus imágenes.
+- Renombrar una plantilla con 200 guardadas ya funciona, y los archivos de plantilla dañados no cuentan para el máximo ni esconden las buenas.
+- La línea de comandos revisa si el archivo de salida ya existe antes de pedir el PIN o consultar la red; la ventana ya no menciona `--sobrescribir`.
+- La ventana del PIN no queda esperando para siempre si falla, se cancela sola a los 10 minutos, borra un PIN que llega tarde y traduce «Cancelar».
+- Si la tarjeta detiene un lote, hay que volver a leerla antes de firmar otra vez.
+- El anillo de foco vuelve a verse en las opciones seleccionadas de Ajustes y Lote, y sobre el encabezado y la barra de zoom tiene contraste suficiente en el tema claro.
+- Guardar el informe de validación pregunta antes de reemplazar un archivo, igual que al guardar un PDF, y la pregunta tiene título y el tema de la ventana.
+- No se puede cambiar de sección mientras se guarda una plantilla o se revisa el historial, y una miniatura que termina de dibujarse ya no queda en blanco si la lista se movió.
 
 ### Added
 
@@ -37,7 +56,7 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - **Guía de usuario** con capturas (`docs/guia/README.md`): instalar, firmar, firmar por lotes, diseñar el sello, validar, historial, ajustes y problemas frecuentes. Las capturas se generan en las pruebas con datos ficticios. Protocolo de la **prueba de usabilidad** en `docs/qa/prueba-de-usabilidad.md`.
 - **Español e inglés** (RF-10): Ajustes > Apariencia permite elegir el idioma de la ventana (como el sistema, español o inglés) y lo aplica sin reiniciar. Se traducen todas las pantallas, los mensajes de error, el informe de validación en PDF y la línea de comandos, que sigue el idioma del sistema. En inglés las fechas van en orden ISO. Una prueba falla si un texto nuevo no tiene traducción (ADR 0011).
 - **Términos y condiciones en español** en el instalador: qué es el programa, la licencia, la falta de garantía, la responsabilidad de quien firma y qué datos salen del equipo. En Windows hay que aceptarlos para instalar, con los diálogos del instalador en español. `LICENSE`, `NOTICE` y los términos quedan en la carpeta de la aplicación.
-- **Fuzzing con Jazzer** de la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas corren en cada compilación y la CI busca entradas nuevas cada semana (`docs/fuzzing.md`).
+- **Fuzzing con Jazzer** de la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas corren en cada compilación y la CI busca entradas nuevas dos veces por semana (`docs/fuzzing.md`).
 - Menú **Plantilla ▾** en Firmar y Lote: la predeterminada, las plantillas guardadas (marcada la que está en uso), "Desde un archivo…" y un atajo al editor. Si se edita y guarda la plantilla en uso, se toma la versión nueva.
 - La plantilla elegida se recuerda y vuelve a usarse al abrir el programa, si sigue guardada.
 - **Firmados recientemente** en la pantalla de inicio de Firmar: los cinco últimos documentos firmados, con su fecha, "Abrir", la carpeta y un enlace al historial. Salen del historial, así que siguen su interruptor en Ajustes.
@@ -57,13 +76,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 - Con PKCS#11, el PIN se borra de la memoria apenas la tarjeta inicia sesión, también si el PIN es incorrecto (amenaza T4).
 - En Windows, la librería PKCS#11 indicada con `--pkcs11` solo se carga si tiene una firma Authenticode válida (amenaza T5).
 - Cada release incluye su atestación de procedencia como `firmador-vX.Y.Z.intoto.jsonl`, para verificar los instaladores sin consultar a GitHub.
+- La librería PKCS#11 se revisa también en su ruta real (un enlace no esconde una ruta de red ni comillas), `SystemRoot` solo se acepta si es una carpeta local, y en Linux y macOS ninguna carpeta hasta la raíz puede ser modificable por otros usuarios.
+- Solo las versiones estables (`vX.Y.Z`) que están en `main` se envían a firmar, y cada release publica un único `SHA256SUMS.txt`. OSV-Scanner revisa cada semana todas las dependencias fijadas (`deps.yml`).
 - El classpath de compilación usa Guava 33.8.0 (GHSA-xxph-c9ww-hj94); la 33.6.0 que sigue usando el formateador de código está revisada en `gradle/osv-scanner.toml`. La CI valida el wrapper de Gradle en un paso explícito.
 
-### Fixed
-
-- Un PDF con una página sin tamaño válido (ancho o alto cero) ya no termina en un error sin explicar: se rechaza indicando la página. Lo encontró el fuzzing.
-- Un PDF con la estructura dañada (por ejemplo, un árbol de páginas que declara páginas que no tiene) se rechaza con el mensaje de documento ilegible en vez de un error interno de PDFBox. También lo encontró el fuzzing.
-- Una página en forma de tira (enorme de ancho y casi sin alto) ya no agota la memoria al mostrarla: el límite de 64 megapíxeles se cuenta por lado, como PDFBox reserva la imagen. Un PDF de 236 bytes bastaba para colgar la vista previa; también lo encontró el fuzzing.
 
 ## [0.6.0] - 2026-12-12
 

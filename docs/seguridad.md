@@ -1,6 +1,6 @@
 # Modelo de amenazas
 
-- **Versión:** fase 5 (diciembre de 2026)
+- **Versión:** fase 6 (diciembre de 2026), tras la segunda revisión de la auditoría de seguridad
 - **Método:** STRIDE sobre el diagrama de flujo de datos, revisado en cada versión mayor y cuando cambia una frontera de confianza.
 
 ## Alcance
@@ -87,7 +87,12 @@ flowchart LR
 - **El informe de validación es técnico, no un dictamen legal.** Lo indica el propio informe, que remite al validador del BCCR para efectos oficiales.
 - **El sistema operativo es de confianza.** Un equipo ya comprometido (malware con privilegios) queda fuera del alcance, como indica SECURITY.md.
 - **El middleware de la tarjeta es de confianza.** Es software del fabricante, distribuido por el BCCR.
+- **La librería PKCS#11 se comprueba y después se carga (T5).** Entre la comprobación y la carga, alguien que pudiera escribir en su carpeta podría cambiarla. Por eso en Linux y macOS se exige que la librería y cada carpeta hasta la raíz sean de root o del usuario y que nadie más pueda escribir en ellas (salvo carpetas con bit pegajoso, como `/tmp`), y en Windows la firma Authenticode se revisa sobre la ruta real, con `wintrust.dll` de la carpeta del sistema.
+- **La TSA elegida en Ajustes puede estar en la red interna.** Una institución puede tener su propia TSA, así que su dirección no se filtra como las que traen los certificados de documentos ajenos; su conexión sí tiene tamaño máximo y no sigue redirecciones.
+- **La comparación visual tiene límites.** Se comparan a ojo hasta 1000 páginas; un documento más largo con campos llenados después se marca como no comparado. Una cofirma visible que tapa contenido ya firmado no se detecta como tal: los sellos visibles son normales, y solo se advierte si cambia lo que se ve de las páginas.
+- **Revisiones con flujo de referencias comprimido.** En una revisión agregada con tabla clásica se comprueba que todo objeto escrito esté en la tabla; con un flujo de referencias comprimido esa revisión no se hace (sí se exige que el último `startxref` apunte a la tabla de la última revisión).
+- **Sin proxy del sistema.** Las consultas de OCSP, CRL, AIA y la TSA no usan el proxy configurado en el sistema operativo; en una red que obliga a usar proxy, firmar y ampliar fallan con un mensaje de conexión.
 
 ## Próxima revisión
 
-Antes de la versión 1.0, cuando SignPath Foundation apruebe el proyecto y se firme el primer release (T15). El fuzzing corre cada semana y el corpus de ataques a PDF en cada compilación; cada hallazgo nuevo se agrega aquí.
+Antes de la versión 1.0, cuando SignPath Foundation apruebe el proyecto y se firme el primer release (T15). El fuzzing corre dos veces por semana y el corpus de ataques a PDF en cada compilación; cada hallazgo nuevo se agrega aquí.

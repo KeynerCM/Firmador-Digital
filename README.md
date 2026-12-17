@@ -7,7 +7,7 @@
 
 Aplicación de escritorio para **firmar documentos PDF con la firma digital de Costa Rica** (tarjeta y lector), con un sello visual personalizable, sin suscripción y sin enviar documentos a ningún servidor.
 
-> **Estado:** en desarrollo, fase 5 (validador detallado, ampliación a largo plazo y firma por lotes). La firma con sello visible funciona desde la interfaz gráfica y la línea de comandos, y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
+> **Estado:** en desarrollo, fase 6 (endurecimiento y versión 1.0: instaladores, firma de los instaladores, fuzzing, español e inglés, guía de usuario y correcciones de dos auditorías de seguridad). La firma con sello visible funciona desde la interfaz gráfica y la línea de comandos, y está validada en GAUDI. Ver la [hoja de ruta](#hoja-de-ruta).
 
 ## Objetivos
 
@@ -135,7 +135,7 @@ Cada build ejecuta:
 - **Dependencias:** versiones bloqueadas y verificación de sumas SHA-256 de cada artefacto.
 
 - **Firma LTA sin red:** una PKI de prueba en memoria (raíz, TSA y CRL) prueba la firma PAdES-BASELINE-LTA completa y la falla segura.
-- **Fuzzing:** [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer) prueba con entradas generadas la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas y los hallazgos corren en cada compilación, y la búsqueda de entradas nuevas cada semana ([docs/fuzzing.md](docs/fuzzing.md)).
+- **Fuzzing:** [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer) prueba con entradas generadas la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas y los hallazgos corren en cada compilación, y la búsqueda de entradas nuevas dos veces por semana ([docs/fuzzing.md](docs/fuzzing.md)).
 - **Ataques a firmas PDF:** un corpus reproduce los ataques de [pdf-insecurity.org](https://pdf-insecurity.org) (USF, ISA, SWA, *shadow* y EAA) y comprueba que Validar no muestre ninguno como una firma válida sin advertencia ([docs/ataques-pdf.md](docs/ataques-pdf.md)).
 - **Documentos grandes:** un expediente de 500 páginas y un escaneado de 94 MiB se firman en LTA, se validan y se cofirman en las pruebas, con el heap de un equipo de 4 GB ([docs/documentos-grandes.md](docs/documentos-grandes.md)).
 
@@ -156,8 +156,8 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 | 2 | Núcleo hexagonal con PKI de prueba ✅ |
 | 3 | Sello visual con plantillas ✅ (`v0.3.0`) |
 | 4 | Interfaz JavaFX ✅ (`v0.4.0`) |
-| 5 | Validador detallado, ampliación a LTA y firmado por lotes ← **actual** |
-| 6 | Endurecimiento y versión 1.0 |
+| 5 | Validador detallado, ampliación a LTA y firmado por lotes ✅ (`v0.5.0`) |
+| 6 | Endurecimiento y versión 1.0 ← **actual** (`v0.6.0`) |
 | 7 | Editor de PDF |
 
 ## Contribuir

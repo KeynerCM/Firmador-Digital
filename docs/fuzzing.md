@@ -44,7 +44,7 @@ El corpus que se genera queda en `.cifuzz-corpus/` de cada módulo, sin versiona
 
 **Memoria.** Las pruebas corren con 1 GiB de heap, por debajo de lo que la aplicación recibe en un equipo normal (un cuarto de la RAM), así que un agotamiento de memoria que encuentre el fuzzing es un hallazgo real.
 
-**En la CI**, `.github/workflows/fuzz.yml` corre los siete objetivos en paralelo cada lunes y a pedido. Si alguno falla, sube la entrada como artefacto (`hallazgo-N`) durante 30 días.
+**En la CI**, `.github/workflows/fuzz.yml` corre los siete objetivos en paralelo cada lunes y jueves, y a pedido; dos rondas por semana mantienen vivo el corpus guardado, porque GitHub borra la caché que no se usa en 7 días. Si alguno falla, sube la entrada como artefacto (`hallazgo-<objetivo>`) durante 30 días.
 
 ## Hallazgos
 
@@ -52,7 +52,7 @@ El corpus que se genera queda en `.cifuzz-corpus/` de cada módulo, sin versiona
 |---|---|---|---|
 | 2026-12-13 | `pageSizes`, `renderFirstPage` | Página cuyo recuadro visible no tiene superficie (`crash-pagina-sin-tamano`) | El adaptador rechaza la página con un mensaje que la nombra, en vez de dejar escapar `IllegalArgumentException` |
 | 2026-12-13 | `renderFirstPage` | Árbol de páginas que declara una página que no tiene (`crash-arbol-de-paginas-roto`) | Las excepciones de ejecución de PDFBox ante estructuras dañadas se convierten en `SigningException` en la vista previa y en la revisión de contenido activo |
-| 2026-12-13 | `renderFirstPage` | PDF de 236 bytes con una página de unos 10⁵⁷ por 0,17 puntos que agotaba la memoria (`crash-pagina-en-tira`) | El límite de 64 megapíxeles se cuenta por lado, redondeado hacia arriba como lo reserva PDFBox, y no multiplicando los puntos |
+| 2026-12-13 | `renderFirstPage` | PDF de 236 bytes con una página de unos 10⁵⁷ por 0,17 puntos que agotaba la memoria (`crash-pagina-en-tira`) | El límite de megapíxeles (entonces 64, hoy 32) se cuenta por lado, redondeado hacia arriba como lo reserva PDFBox, y no multiplicando los puntos |
 
 Después de las correcciones, una ronda completa con la instrumentación (5 minutos por objetivo, en Windows) no dio hallazgos:
 
@@ -66,10 +66,10 @@ Después de las correcciones, una ronda completa con la instrumentación (5 minu
 | `history` | 480 213 | 693 |
 | `read` (ajustes) | 596 759 | 47 |
 
-La validación con DSS es lenta (unas 10 entradas por segundo) porque cada una recorre la política completa; las rondas semanales de la CI van sumando. Los ajustes cubren pocas ramas porque `java.util.Properties` es del JDK y Jazzer no lo instrumenta.
+La validación con DSS es lenta (unas 10 entradas por segundo) porque cada una recorre la política completa; las rondas de la CI van sumando. Los ajustes cubren pocas ramas porque `java.util.Properties` es del JDK y Jazzer no lo instrumenta.
 
 ## Límites
 
 - Se fuzzea en la JVM, con las mismas versiones de PDFBox y DSS que usa la aplicación. Los errores dentro de esas librerías se corrigen o se contienen en los adaptadores, y se informan a sus proyectos cuando corresponde.
-- Los cuelgues se detectan por tiempo. Un PDF que tarda pero termina no es un hallazgo; los límites de tamaño (100 MiB, 64 megapíxeles por página) acotan el peor caso.
+- Los cuelgues se detectan por tiempo. Un PDF que tarda pero termina no es un hallazgo; los límites de tamaño (100 MiB, 32 megapíxeles por página) acotan el peor caso.
 - OpenSSF Scorecard todavía no reconoce Jazzer por sí solo; reconoce OSS-Fuzz y ClusterFuzzLite.
