@@ -31,14 +31,19 @@ class LargeDocumentsIntegrationTest {
   private static final TestPki FIRST_SIGNER = TestPki.create();
   private static final TestPki SECOND_SIGNER = TestPki.create();
 
+  /**
+   * El tope protege contra volver a comparar a ojo las 500 páginas al cofirmar (30 s cada vez). En
+   * los ejecutores de Windows de la CI el flujo completo llegó a pasar de 2 minutos sin regresión,
+   * así que el tope es de 4.
+   */
   @Test
-  @Timeout(value = 2, unit = TimeUnit.MINUTES)
+  @Timeout(value = 4, unit = TimeUnit.MINUTES)
   void aDocumentOf500PagesGoesThroughTheWholeFlow() {
     goesThroughTheWholeFlow(LargeDocuments.textPages(500), 500);
   }
 
   @Test
-  @Timeout(value = 3, unit = TimeUnit.MINUTES)
+  @Timeout(value = 4, unit = TimeUnit.MINUTES)
   void aScannedDocumentNearTheMaximumSizeGoesThroughTheWholeFlow() {
     PdfDocument scanned = LargeDocuments.scannedPages(33, 1000);
     assertThat(scanned.size())

@@ -59,8 +59,13 @@ tasks.withType<Javadoc>().configureEach {
   (options as StandardJavadocDocletOptions).apply {
     encoding = "UTF-8"
     addBooleanOption("Xdoclint:all,-missing", true)
+    // Una advertencia de la documentación (enlace roto, HTML mal formado) es un error, como en javac.
+    addBooleanOption("Werror", true)
   }
 }
+
+// La documentación se genera en cada «check»: así se nota enseguida si deja de compilar.
+tasks.named("check") { dependsOn(tasks.named("javadoc")) }
 
 tasks.withType<Test>().configureEach {
   useJUnitPlatform()
