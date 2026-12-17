@@ -405,79 +405,92 @@ final class BatchView extends StackPane {
     return spacer;
   }
 
-  /** Fila de un documento: estado, nombre, carpeta o resultado y botón para quitarlo. */
+  /**
+   * Fila de un documento: estado, nombre, carpeta o resultado y botón para quitarlo. Sus nodos se
+   * crean una sola vez: al reciclarse para otro documento solo cambian los textos y el escucha, sin
+   * acumular botones ni enlaces nuevos.
+   */
   private final class EntryCell extends ListCell<Entry> {
+    private final StackPane badge = new StackPane();
+    private final Label name = new Label();
+    private final Label detail = new Label();
+    private final Label state = new Label();
+    private final Button remove = new Button();
+    private final HBox row;
     private Entry shown;
-    private javafx.beans.InvalidationListener refresh;
+    private final javafx.beans.InvalidationListener refresh = observable -> update();
+
+    EntryCell() {
+      badge.setMinSize(30, 30);
+      badge.setMaxSize(30, 30);
+      name.getStyleClass().add("strong");
+      detail.getStyleClass().add("muted-small");
+      detail.setWrapText(true);
+      state.getStyleClass().add("state-chip");
+      remove.setGraphic(Icons.icon(Icons.CLOSE, 14, "icon-muted"));
+      remove.getStyleClass().add("icon-button");
+      remove.setTooltip(new Tooltip(tr("Quitar del lote")));
+      remove.setOnAction(event -> {
+        if (shown != null) {
+          model.remove(shown);
+        }
+      });
+      remove.visibleProperty().bind(model.busyProperty().not());
+      VBox texts = new VBox(2, name, detail);
+      HBox.setHgrow(texts, Priority.ALWAYS);
+      row = new HBox(12, badge, texts, state, remove);
+      row.setAlignment(Pos.CENTER_LEFT);
+      row.getStyleClass().add("entry-row");
+    }
 
     @Override
     protected void updateItem(Entry entry, boolean empty) {
       super.updateItem(entry, empty);
       setText(null);
-      if (shown != null && refresh != null) {
+      if (shown != null) {
         shown.stateProperty().removeListener(refresh);
         shown.detailProperty().removeListener(refresh);
       }
       shown = null;
-      refresh = null;
       if (empty || entry == null) {
         setGraphic(null);
         return;
       }
-      StackPane badge = new StackPane();
-      badge.setMinSize(30, 30);
-      badge.setMaxSize(30, 30);
-      Label name = new Label(entry.name());
-      name.getStyleClass().add("strong");
-      Label detail = new Label();
-      detail.getStyleClass().add("muted-small");
-      detail.setWrapText(true);
-      Label state = new Label();
-      state.getStyleClass().add("state-chip");
-      Button remove = new Button();
-      remove.setGraphic(Icons.icon(Icons.CLOSE, 14, "icon-muted"));
-      remove.getStyleClass().add("icon-button");
-      remove.setAccessibleText(tr("Quitar %s", entry.name()));
-      remove.setTooltip(new Tooltip(tr("Quitar del lote")));
-      remove.setOnAction(event -> model.remove(entry));
-      remove.visibleProperty().bind(model.busyProperty().not());
-
-      Runnable update =
-          () -> {
-            EntryState current = entry.stateProperty().get();
-            String style = current.name().toLowerCase(Locale.ROOT);
-            badge.getStyleClass().setAll("entry-badge", "entry-" + style);
-            badge
-                .getChildren()
-                .setAll(
-                    switch (current) {
-                      case PENDING -> Icons.icon(Icons.DOCUMENT, 16, "icon-muted");
-                      case SIGNING -> spinner();
-                      case SIGNED -> Icons.icon(Icons.CHECK, 16, "icon-on-accent");
-                      case FAILED -> Icons.icon(Icons.CLOSE, 16, "icon-on-accent");
-                    });
-            state.setText(current.description());
-            state.getStyleClass().setAll("state-chip", "state-" + style);
-            String text = entry.detailProperty().get();
-            detail.setText(
-                text.isEmpty()
-                    ? Optional.ofNullable(entry.path().toAbsolutePath().getParent())
-                        .map(String::valueOf)
-                        .orElse("")
-                    : current == EntryState.SIGNED ? tr("Guardado como %s", text) : text);
-          };
       shown = entry;
-      refresh = observable -> update.run();
+      name.setText(entry.name());
+      remove.setAccessibleText(tr("Quitar %s", entry.name()));
       entry.stateProperty().addListener(refresh);
       entry.detailProperty().addListener(refresh);
-      update.run();
-
-      VBox texts = new VBox(2, name, detail);
-      HBox.setHgrow(texts, Priority.ALWAYS);
-      HBox row = new HBox(12, badge, texts, state, remove);
-      row.setAlignment(Pos.CENTER_LEFT);
-      row.getStyleClass().add("entry-row");
+      update();
       setGraphic(row);
+    }
+
+    private void update() {
+      Entry entry = shown;
+      if (entry == null) {
+        return;
+      }
+      EntryState current = entry.stateProperty().get();
+      String style = current.name().toLowerCase(Locale.ROOT);
+      badge.getStyleClass().setAll("entry-badge", "entry-" + style);
+      badge
+          .getChildren()
+          .setAll(
+              switch (current) {
+                case PENDING -> Icons.icon(Icons.DOCUMENT, 16, "icon-muted");
+                case SIGNING -> spinner();
+                case SIGNED -> Icons.icon(Icons.CHECK, 16, "icon-on-accent");
+                case FAILED -> Icons.icon(Icons.CLOSE, 16, "icon-on-accent");
+              });
+      state.setText(current.description());
+      state.getStyleClass().setAll("state-chip", "state-" + style);
+      String text = entry.detailProperty().get();
+      detail.setText(
+          text.isEmpty()
+              ? Optional.ofNullable(entry.path().toAbsolutePath().getParent())
+                  .map(String::valueOf)
+                  .orElse("")
+              : current == EntryState.SIGNED ? tr("Guardado como %s", text) : text);
     }
 
     private static Node spinner() {
