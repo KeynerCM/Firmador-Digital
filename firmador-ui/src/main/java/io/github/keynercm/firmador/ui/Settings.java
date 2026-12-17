@@ -22,6 +22,7 @@ import java.util.Optional;
  * @param language idioma de la interfaz
  * @param pkcs11Library librería PKCS#11 del controlador de la tarjeta; vacía para usar el almacén
  *     de certificados de Windows
+ * @param proxy proxy HTTP para las consultas de red; vacío para conectarse directamente
  */
 public record Settings(
     Optional<Path> outputFolder,
@@ -30,7 +31,8 @@ public record Settings(
     Theme theme,
     boolean keepHistory,
     LanguageChoice language,
-    Optional<Path> pkcs11Library) {
+    Optional<Path> pkcs11Library,
+    Optional<Proxy> proxy) {
 
   /** Sufijo predeterminado de los documentos firmados. */
   public static final String DEFAULT_SUFFIX = "-firmado";
@@ -43,6 +45,36 @@ public record Settings(
 
   /** Largo máximo de la dirección de la TSA. */
   public static final int MAX_TSA_LENGTH = 2048;
+
+  /** Largo máximo del nombre del servidor proxy (RFC 1035). */
+  public static final int MAX_PROXY_HOST_LENGTH = 253;
+
+  /**
+   * Proxy HTTP por el que salen las consultas de red (TSA, OCSP, CRL y certificados de emisores).
+   *
+   * @param host nombre o dirección IP del servidor
+   * @param port puerto, de 1 a 65535
+   */
+  public record Proxy(String host, int port) {
+
+    /**
+     * Valida el servidor y el puerto.
+     *
+     * @throws IllegalArgumentException si no son válidos
+     */
+    public Proxy {
+      Objects.requireNonNull(host, "host");
+      proxyProblem(host, Integer.toString(port))
+          .ifPresent(problem -> {
+            throw new IllegalArgumentException(problem);
+          });
+    }
+
+    @Override
+    public String toString() {
+      return host + ":" + port;
+    }
+  }
 
   /** Tema de colores de la ventana. */
   public enum Theme {
@@ -91,6 +123,7 @@ public record Settings(
     Objects.requireNonNull(theme, "theme");
     Objects.requireNonNull(language, "language");
     Objects.requireNonNull(pkcs11Library, "pkcs11Library");
+    Objects.requireNonNull(proxy, "proxy");
     if (pkcs11Library.isPresent() && !pkcs11Library.get().isAbsolute()) {
       throw new IllegalArgumentException(
           tr("La librería PKCS#11 debe indicarse con su ruta completa"));
@@ -167,8 +200,38 @@ public record Settings(
   }
 
   /**
+   * Ajustes sin proxy: las consultas de red se hacen directamente.
+   *
+   * @param outputFolder carpeta de los firmados; vacía para guardarlos junto al original
+   * @param signedSuffix sufijo del nombre del firmado
+   * @param timestampAuthority dirección de la TSA
+   * @param theme tema de colores
+   * @param keepHistory si se anota cada firma en el historial
+   * @param language idioma de la interfaz
+   * @param pkcs11Library librería PKCS#11; vacía para usar el almacén de Windows
+   */
+  public Settings(
+      Optional<Path> outputFolder,
+      String signedSuffix,
+      URI timestampAuthority,
+      Theme theme,
+      boolean keepHistory,
+      LanguageChoice language,
+      Optional<Path> pkcs11Library) {
+    this(
+        outputFolder,
+        signedSuffix,
+        timestampAuthority,
+        theme,
+        keepHistory,
+        language,
+        pkcs11Library,
+        Optional.empty());
+  }
+
+  /**
    * {@return los ajustes de fábrica: junto al original, «-firmado», TSA SINPE, tema e idioma del
-   * sistema e historial activado}
+   * sistema, historial activado y sin proxy}
    */
   public static Settings defaults() {
     return new Settings(Optional.empty(), DEFAULT_SUFFIX, SINPE_TSA, Theme.SYSTEM);
@@ -241,5 +304,52 @@ public record Settings(
       return Optional.of(tr("La dirección de la TSA no puede llevar usuario, contraseña ni #."));
     }
     return Optional.empty();
+  }
+
+  /**
+   * Explica por qué un servidor y un puerto no sirven como proxy.
+   *
+   * @param host nombre o dirección IP propuestos
+   * @param port puerto propuesto, como texto
+   * @return el problema, o vacío si sirven
+   */
+  public static Optional<String> proxyProblem(String host, String port) {
+    String name = host == null ? "" : host.strip();
+    if (name.isEmpty()) {
+      return Optional.of(tr("Escriba el servidor proxy."));
+    }
+    if (name.length() > MAX_PROXY_HOST_LENGTH || !isHostName(name)) {
+      return Optional.of(
+          tr(
+              "Escriba solo el nombre o la dirección IP del proxy, sin http:// ni el puerto (por"
+                  + " ejemplo, proxy.empresa.cr)."));
+    }
+    String number = port == null ? "" : port.strip();
+    if (number.isEmpty() || number.length() > 5 || !number.chars().allMatch(Settings::isDigit)) {
+      return Optional.of(tr("El puerto del proxy debe ser un número entre 1 y 65535."));
+    }
+    int value = Integer.parseInt(number);
+    if (value < 1 || value > 65_535) {
+      return Optional.of(tr("El puerto del proxy debe ser un número entre 1 y 65535."));
+    }
+    return Optional.empty();
+  }
+
+  /** Letras, dígitos, puntos y guiones, o una dirección IPv6 sin corchetes. */
+  private static boolean isHostName(String host) {
+    boolean ipv6 = host.indexOf(':') >= 0;
+    return host.chars()
+        .allMatch(character ->
+            ipv6
+                ? Character.digit(character, 16) >= 0 || character == ':' || character == '.'
+                : (character >= 'a' && character <= 'z')
+                    || (character >= 'A' && character <= 'Z')
+                    || isDigit(character)
+                    || character == '.'
+                    || character == '-');
+  }
+
+  private static boolean isDigit(int character) {
+    return character >= '0' && character <= '9';
   }
 }

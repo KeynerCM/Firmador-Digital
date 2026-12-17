@@ -25,8 +25,8 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 
 /**
- * Pantalla de ajustes (RF-10): carpeta y nombre de los firmados, autoridad de sellado de tiempo y
- * tema.
+ * Pantalla de ajustes (RF-10): carpeta y nombre de los firmados, autoridad de sellado de tiempo,
+ * proxy de red y tema.
  *
  * <p>Los cambios son un borrador hasta que el usuario los guarda; entonces se aplican desde la
  * próxima firma, sin reiniciar.
@@ -49,12 +49,16 @@ public final class SettingsViewModel {
   private final BooleanProperty keepHistory = new SimpleBooleanProperty(true);
   private final ObjectProperty<Settings.LanguageChoice> language = new SimpleObjectProperty<>();
   private final ObjectProperty<Path> pkcs11Library = new SimpleObjectProperty<>();
+  private final BooleanProperty useProxy = new SimpleBooleanProperty();
+  private final StringProperty proxyHost = new SimpleStringProperty("");
+  private final StringProperty proxyPort = new SimpleStringProperty("");
   private final ObjectProperty<Status> status = new SimpleObjectProperty<>();
   private final BooleanProperty working = new SimpleBooleanProperty();
 
   private final StringBinding folderProblem;
   private final StringBinding suffixProblem;
   private final StringBinding timestampProblem;
+  private final StringBinding proxyProblem;
   private final StringBinding example;
   private final BooleanBinding valid;
   private final BooleanBinding dirty;
@@ -91,6 +95,15 @@ public final class SettingsViewModel {
                     : Settings.timestampAuthorityProblem(customTimestampAuthority.get()).orElse(""),
             sinpeTimestamps,
             customTimestampAuthority);
+    proxyProblem =
+        Bindings.createStringBinding(
+            () ->
+                useProxy.get()
+                    ? Settings.proxyProblem(proxyHost.get(), proxyPort.get()).orElse("")
+                    : "",
+            useProxy,
+            proxyHost,
+            proxyPort);
     example =
         Bindings.createStringBinding(
             () ->
@@ -101,7 +114,12 @@ public final class SettingsViewModel {
                     + ".pdf",
             suffix,
             suffixProblem);
-    valid = folderProblem.isEmpty().and(suffixProblem.isEmpty()).and(timestampProblem.isEmpty());
+    valid =
+        folderProblem
+            .isEmpty()
+            .and(suffixProblem.isEmpty())
+            .and(timestampProblem.isEmpty())
+            .and(proxyProblem.isEmpty());
     dirty =
         Bindings.createBooleanBinding(
             () -> draft().map(draft -> !draft.equals(saved.get())).orElse(true),
@@ -115,6 +133,9 @@ public final class SettingsViewModel {
             keepHistory,
             language,
             pkcs11Library,
+            useProxy,
+            proxyHost,
+            proxyPort,
             valid);
     canSave = valid.and(dirty).and(working.not());
   }
@@ -174,6 +195,16 @@ public final class SettingsViewModel {
     } else {
       return Optional.empty();
     }
+    Optional<Settings.Proxy> proxy = Optional.empty();
+    if (useProxy.get()) {
+      if (Settings.proxyProblem(proxyHost.get(), proxyPort.get()).isPresent()) {
+        return Optional.empty();
+      }
+      proxy =
+          Optional.of(
+              new Settings.Proxy(
+                  proxyHost.get().strip(), Integer.parseInt(proxyPort.get().strip())));
+    }
     return Optional.of(
         new Settings(
             besideOriginal.get() ? Optional.empty() : Optional.of(outputFolder.get()),
@@ -182,7 +213,8 @@ public final class SettingsViewModel {
             Objects.requireNonNullElse(theme.get(), Settings.Theme.SYSTEM),
             keepHistory.get(),
             Objects.requireNonNullElse(language.get(), Settings.LanguageChoice.SYSTEM),
-            Optional.ofNullable(pkcs11Library.get()).filter(Path::isAbsolute)));
+            Optional.ofNullable(pkcs11Library.get()).filter(Path::isAbsolute),
+            proxy));
   }
 
   private void show(Settings settings) {
@@ -196,6 +228,9 @@ public final class SettingsViewModel {
     keepHistory.set(settings.keepHistory());
     language.set(settings.language());
     pkcs11Library.set(settings.pkcs11Library().orElse(null));
+    useProxy.set(settings.proxy().isPresent());
+    proxyHost.set(settings.proxy().map(Settings.Proxy::host).orElse(""));
+    proxyPort.set(settings.proxy().map(proxy -> Integer.toString(proxy.port())).orElse(""));
   }
 
   /** {@return ajustes guardados y vigentes} */
@@ -236,6 +271,26 @@ public final class SettingsViewModel {
   /** {@return librería PKCS#11 del controlador de la tarjeta, o nula para el almacén de Windows} */
   public ObjectProperty<Path> pkcs11LibraryProperty() {
     return pkcs11Library;
+  }
+
+  /** {@return si las consultas de red salen por un proxy} */
+  public BooleanProperty useProxyProperty() {
+    return useProxy;
+  }
+
+  /** {@return nombre o dirección IP del proxy} */
+  public StringProperty proxyHostProperty() {
+    return proxyHost;
+  }
+
+  /** {@return puerto del proxy, como texto} */
+  public StringProperty proxyPortProperty() {
+    return proxyPort;
+  }
+
+  /** {@return problema con el proxy, o texto vacío} */
+  public StringBinding proxyProblemBinding() {
+    return proxyProblem;
   }
 
   /** {@return idioma de la interfaz} */
