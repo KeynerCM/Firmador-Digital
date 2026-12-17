@@ -8,11 +8,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
@@ -20,10 +23,16 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Stream;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -54,7 +63,21 @@ public final class JsonSigningHistory implements SigningHistory {
   /** Sufijo de la copia de un archivo que no se pudo leer. */
   static final String DAMAGED_SUFFIX = ".danado-";
 
-  private static final JsonMapper MAPPER = JsonMapper.builder().build();
+  /** Copias de archivos dañados que se conservan; las más antiguas se borran. */
+  static final int MAX_BACKUPS = 5;
+
+  /** Registros inválidos tolerados antes de dejar de leer la lista. */
+  static final int MAX_INVALID = 100;
+
+  private static final JsonMapper MAPPER =
+      JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
+
+  /**
+   * Candado por archivo dentro de este proceso: el candado de archivo del sistema no excluye a dos
+   * instancias de la misma JVM (lanzaría {@code OverlappingFileLockException}).
+   */
+  private static final ConcurrentMap<Path, ReentrantLock> PROCESS_LOCKS = new ConcurrentHashMap<>();
+
   private static final DateTimeFormatter STAMP =
       DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.ROOT).withZone(ZoneOffset.UTC);
 
@@ -69,12 +92,15 @@ public final class JsonSigningHistory implements SigningHistory {
    * @param file archivo; se crea con la primera firma
    */
   public JsonSigningHistory(Path file) {
-    this.file = Objects.requireNonNull(file, "file").toAbsolutePath();
+    this.file = Objects.requireNonNull(file, "file").toAbsolutePath().normalize();
   }
 
   @Override
   public synchronized List<SigningRecord> entries() throws IOException {
-    return read().records();
+    if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+      return List.of();
+    }
+    return locked(() -> read().records());
   }
 
   @Override
@@ -85,16 +111,20 @@ public final class JsonSigningHistory implements SigningHistory {
       records.add(record);
       records.addAll(readForUpdate());
       write(records.subList(0, Math.min(records.size(), MAX_ENTRIES)));
+      return null;
     });
   }
 
   @Override
   public synchronized void remove(SigningRecord record) throws IOException {
     locked(() -> {
-      List<SigningRecord> records = new ArrayList<>(readForUpdate());
-      if (records.remove(record)) {
+      // Si el archivo está dañado no hay nada que quitar: se deja como está para no perderlo.
+      Contents contents = read();
+      List<SigningRecord> records = new ArrayList<>(contents.records());
+      if (!contents.damaged() && records.remove(record)) {
         write(records);
       }
+      return null;
     });
   }
 
@@ -130,19 +160,24 @@ public final class JsonSigningHistory implements SigningHistory {
     } catch (JacksonException e) {
       return Contents.DAMAGED;
     }
+    JsonNode version = root.path("version");
     if (!FORMAT.equals(root.path("formato").stringValue(null))
-        || root.path("version").asInt(0) != VERSION) {
+        || !version.isIntegralNumber()
+        || version.asInt() != VERSION) {
       return Contents.DAMAGED;
     }
     List<SigningRecord> records = new ArrayList<>();
+    int invalid = 0;
     for (JsonNode node : root.path("firmas")) {
-      if (records.size() >= MAX_ENTRIES) {
+      if (records.size() >= MAX_ENTRIES || invalid > MAX_INVALID) {
         break;
       }
-      try {
-        records.add(record(node));
-      } catch (IllegalArgumentException | DateTimeParseException e) {
+      SigningRecord parsed = record(node);
+      if (parsed == null) {
         // Registro dañado: se omite y se conservan los demás.
+        invalid++;
+      } else {
+        records.add(parsed);
       }
     }
     return new Contents(false, List.copyOf(records));
@@ -152,11 +187,41 @@ public final class JsonSigningHistory implements SigningHistory {
   private List<SigningRecord> readForUpdate() throws IOException {
     Contents contents = read();
     if (contents.damaged()) {
-      Path backup =
-          file.resolveSibling(file.getFileName() + DAMAGED_SUFFIX + STAMP.format(Instant.now()));
-      Files.move(file, backup);
+      keepAside();
     }
     return contents.records();
+  }
+
+  /** Guarda aparte el archivo dañado con un nombre libre y borra las copias más antiguas. */
+  private void keepAside() throws IOException {
+    String prefix = file.getFileName() + DAMAGED_SUFFIX;
+    String name = prefix + STAMP.format(Instant.now());
+    Path backup = file.resolveSibling(name);
+    for (int n = 2; Files.exists(backup, LinkOption.NOFOLLOW_LINKS); n++) {
+      backup = file.resolveSibling(name + "-" + n);
+    }
+    Files.move(file, backup);
+    List<Path> backups;
+    try (Stream<Path> siblings = Files.list(backup.getParent())) {
+      backups =
+          siblings
+              .filter(path -> path.getFileName().toString().startsWith(prefix))
+              .sorted(
+                  Comparator.comparing((Path path) -> lastModified(path))
+                      .thenComparing(Path::getFileName))
+              .toList();
+    }
+    for (int i = 0; i < backups.size() - MAX_BACKUPS; i++) {
+      Files.deleteIfExists(backups.get(i));
+    }
+  }
+
+  private static FileTime lastModified(Path path) {
+    try {
+      return Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS);
+    } catch (IOException e) {
+      return FileTime.fromMillis(0);
+    }
   }
 
   private void write(List<SigningRecord> records) throws IOException {
@@ -185,8 +250,13 @@ public final class JsonSigningHistory implements SigningHistory {
     Path temporary = Files.createTempFile(folder, ".historial-", ".tmp");
     try {
       Files.write(temporary, content);
-      Files.move(
-          temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+      try {
+        Files.move(
+            temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+      } catch (AtomicMoveNotSupportedException e) {
+        // Por ejemplo, en algunas carpetas de red: se reemplaza sin garantía de atomicidad.
+        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
+      }
     } finally {
       Files.deleteIfExists(temporary);
     }
@@ -200,46 +270,73 @@ public final class JsonSigningHistory implements SigningHistory {
     }
     Files.createDirectories(folder);
     if (Files.getFileStore(folder).supportsFileAttributeView(PosixFileAttributeView.class)) {
-      Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
+      try {
+        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
+      } catch (FileSystemException e) {
+        // Una carpeta de otro dueño no se puede cambiar; el historial igual funciona.
+      }
     }
     return folder;
   }
 
   /** Acción sobre el archivo que puede fallar con una excepción de E/S. */
   @FunctionalInterface
-  private interface Update {
-    void run() throws IOException;
+  private interface Action<T> {
+    T run() throws IOException;
   }
 
-  /** Ejecuta un cambio con un candado entre procesos, por si hay dos ventanas abiertas. */
-  private void locked(Update update) throws IOException {
-    Path lockFile = folder().resolve(".historial.lock");
-    try (FileChannel channel =
-        FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE)) {
-      FileLock lock = channel.lock();
-      try {
-        update.run();
-      } finally {
-        lock.release();
+  /**
+   * Ejecuta una acción con el candado del proceso y uno entre procesos, por si hay dos ventanas
+   * abiertas. El archivo del candado no sigue enlaces simbólicos.
+   */
+  private <T> T locked(Action<T> action) throws IOException {
+    ReentrantLock processLock = PROCESS_LOCKS.computeIfAbsent(file, key -> new ReentrantLock());
+    processLock.lock();
+    try {
+      Path lockFile = folder().resolve(".historial.lock");
+      try (FileChannel channel =
+          FileChannel.open(
+              lockFile,
+              StandardOpenOption.CREATE,
+              StandardOpenOption.WRITE,
+              LinkOption.NOFOLLOW_LINKS)) {
+        FileLock lock = channel.lock();
+        try {
+          return action.run();
+        } finally {
+          lock.release();
+        }
       }
+    } finally {
+      processLock.unlock();
     }
   }
 
+  /** El registro, o {@code null} si está dañado. */
   private static SigningRecord record(JsonNode node) {
-    return new SigningRecord(
-        Instant.parse(string(node, "firmadoEl")),
-        string(node, "documento"),
-        string(node, "original"),
-        string(node, "firmado"),
-        string(node, "sha256"),
-        string(node, "firmante"));
+    String signedAt = string(node, "firmadoEl");
+    String document = string(node, "documento");
+    String original = string(node, "original");
+    String signed = string(node, "firmado");
+    String sha256 = string(node, "sha256");
+    String signer = string(node, "firmante");
+    if (signedAt == null
+        || document == null
+        || original == null
+        || signed == null
+        || sha256 == null
+        || signer == null) {
+      return null;
+    }
+    try {
+      return new SigningRecord(Instant.parse(signedAt), document, original, signed, sha256, signer);
+    } catch (IllegalArgumentException | DateTimeParseException e) {
+      return null;
+    }
   }
 
   private static String string(JsonNode node, String field) {
     JsonNode value = node.get(field);
-    if (value == null || !value.isString()) {
-      throw new IllegalArgumentException(tr("El campo \"%s\" debe ser un texto", field));
-    }
-    return value.stringValue();
+    return value != null && value.isString() ? value.stringValue() : null;
   }
 }
