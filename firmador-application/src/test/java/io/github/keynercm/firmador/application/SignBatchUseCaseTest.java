@@ -240,6 +240,9 @@ class SignBatchUseCaseTest {
     assertThat(results.get(2).error())
         .hasValueSatisfying(error -> assertThat(error).contains("el lote se detuvo"));
     assertThat(documents.written).containsOnlyKeys("1p.pdf");
+    assertThat(results)
+        .extracting(BatchItemResult::cardProblem)
+        .containsExactly(false, true, true, true);
   }
 
   @Test

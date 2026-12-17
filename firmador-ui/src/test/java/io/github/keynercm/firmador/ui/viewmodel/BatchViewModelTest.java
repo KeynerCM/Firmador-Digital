@@ -120,6 +120,10 @@ class BatchViewModelTest {
     assertThat(states()).containsExactly(EntryState.FAILED, EntryState.FAILED);
     assertThat(batch.entries().get(1).detailProperty().get()).contains("el lote se detuvo");
     assertThat(fake.written).isEmpty();
+    // Auditoría v2 (V2-M8): las llaves leídas ya no sirven; hay que volver a leer la tarjeta.
+    assertThat(sign.keys()).isEmpty();
+    assertThat(sign.selectedKeyProperty().get()).isNull();
+    assertThat(batch.canStartBinding().get()).isFalse();
   }
 
   @Test
