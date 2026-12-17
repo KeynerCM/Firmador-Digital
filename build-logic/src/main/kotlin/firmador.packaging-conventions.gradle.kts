@@ -94,8 +94,8 @@ val toolchainHome =
 fun tool(name: String): Provider<String> =
   toolchainHome.map { it.file("bin/$name${if (isWindows) ".exe" else ""}").asFile.absolutePath }
 
-val jlinkRuntime by
-  tasks.registering(Exec::class) {
+val jlinkRuntime =
+  tasks.register<Exec>("jlinkRuntime") {
     group = "distribution"
     description = "Crea el runtime de Java recortado para el instalador."
     val output = packaging.map { it.dir("runtime") }
@@ -122,8 +122,8 @@ val jlinkRuntime by
 
 // Lo que se agrega con --app-content. En macOS, codesign rechaza archivos sueltos en Contents/:
 // ahí van dentro de una carpeta Resources, que jpackage une con Contents/Resources.
-val jpackageLegal by
-  tasks.registering(Sync::class) {
+val jpackageLegal =
+  tasks.register<Sync>("jpackageLegal") {
     description = "Reúne la licencia, el aviso y los términos para la carpeta de la aplicación."
     from(legalFiles)
     into(packaging.map { it.dir(if (isMac) "legal/Resources" else "legal/files") })
@@ -140,16 +140,16 @@ val appContent: Provider<String> =
 // Con -PjpackageVerbose, jpackage muestra la salida de WiX y de las demás herramientas.
 val jpackageVerbose = providers.gradleProperty("jpackageVerbose").map { it != "false" }.orElse(false)
 
-val jpackageInput by
-  tasks.registering(Sync::class) {
+val jpackageInput =
+  tasks.register<Sync>("jpackageInput") {
     description = "Reúne los JAR de la aplicación para jpackage."
     from(tasks.named("jar"))
     from(configurations.named("runtimeClasspath"))
     into(packaging.map { it.dir("input") })
   }
 
-val jpackageImage by
-  tasks.registering(Exec::class) {
+val jpackageImage =
+  tasks.register<Exec>("jpackageImage") {
     group = "distribution"
     description = "Crea la carpeta de la aplicación con su ejecutable (sin instalador)."
     dependsOn(jlinkRuntime, jpackageInput, jpackageLegal)
@@ -233,8 +233,8 @@ val jpackageImage by
     }
   }
 
-val jpackageInstaller by
-  tasks.registering(Exec::class) {
+val jpackageInstaller =
+  tasks.register<Exec>("jpackageInstaller") {
     group = "distribution"
     description =
       "Crea el instalador del sistema actual (EXE o MSI, DMG o DEB). En Windows necesita WiX."
