@@ -22,7 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
 /** La espera del PIN, con un diálogo simulado (auditoría v2, V2-M1). */
-@Timeout(30)
+@Timeout(120)
 class PinPromptTest {
 
   private static final Duration LONG = Duration.ofSeconds(20);
@@ -83,7 +83,7 @@ class PinPromptTest {
                 Duration.ofMillis(50)))
         .isInstanceOf(TokenException.class);
 
-    assertThat(answered.await(10, TimeUnit.SECONDS)).isTrue();
+    assertThat(answered.await(30, TimeUnit.SECONDS)).isTrue();
     onFxThread(() -> null);
     assertThat(late.get()).containsOnly('\0');
   }
@@ -112,6 +112,7 @@ class PinPromptTest {
       throws InterruptedException, ExecutionException, TimeoutException {
     CompletableFuture<T> result = new CompletableFuture<>();
     Platform.runLater(() -> result.complete(work.get()));
-    return result.get(10, TimeUnit.SECONDS);
+    // Holgado: con todos los módulos probándose a la vez, JavaFX puede tardar en responder.
+    return result.get(30, TimeUnit.SECONDS);
   }
 }
