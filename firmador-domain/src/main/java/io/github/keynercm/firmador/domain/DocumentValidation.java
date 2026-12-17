@@ -4,6 +4,7 @@ import static io.github.keynercm.firmador.domain.Texts.tr;
 
 import java.time.Instant;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Validación completa de un documento, lista para mostrar o exportar como informe.
@@ -26,7 +27,15 @@ public record DocumentValidation(
     if (size < 0) {
       throw new IllegalArgumentException(tr("El tamaño no puede ser negativo"));
     }
+    if (documentName.isBlank()) {
+      throw new IllegalArgumentException(tr("El nombre del documento no puede estar vacío"));
+    }
+    if (!SHA256.matcher(sha256).matches()) {
+      throw new IllegalArgumentException(tr("El SHA-256 debe tener 64 dígitos hexadecimales"));
+    }
   }
+
+  private static final Pattern SHA256 = Pattern.compile("[0-9a-f]{64}");
 
   /**
    * Crea la validación de un documento.
