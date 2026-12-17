@@ -52,6 +52,7 @@ final class ExtendCommand implements Callable<Integer> {
     PdfDocument document = InputFiles.readPdf(input);
     Path target =
         output != null ? output : OutputFiles.withSuffix(input, OutputFiles.LONG_TERM_SUFFIX);
+    OutputFiles.requireWritable(target, overwrite);
     out.println(tr("Obteniendo sellos de tiempo y datos de validación..."));
     PdfDocument extended = wiring.extendToLongTerm().extend(document);
     OutputFiles.writeAtomically(target, extended.content(), overwrite);
