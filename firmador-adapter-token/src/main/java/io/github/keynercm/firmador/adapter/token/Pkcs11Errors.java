@@ -56,6 +56,18 @@ final class Pkcs11Errors {
         return Optional.of(
             tr("No hay una tarjeta en el lector, o se retiró. Insértela y vuelva a leerla."));
       }
+      if (message.contains("CKR_SLOT_ID_INVALID")) {
+        return Optional.of(
+            tr(
+                "El lector indicado no existe. Revise el número de lector (--slot) o quite la opción"
+                    + " para usar el primero."));
+      }
+      if (message.contains("CKR_USER_PIN_NOT_INITIALIZED")) {
+        return Optional.of(
+            tr(
+                "La tarjeta todavía no tiene un PIN asignado. Acuda a la oficina donde la obtuvo"
+                    + " para activarla."));
+      }
     }
     return Optional.empty();
   }

@@ -199,4 +199,12 @@ class Pkcs11LibraryTest {
     assertThat(Pkcs11Errors.describe(new IllegalStateException("login", cancelled)))
         .contains("Se canceló el ingreso del PIN.");
   }
+
+  @Test
+  void explainsAWrongSlotAndACardWithoutPin() {
+    assertThat(Pkcs11Errors.describe(new IllegalStateException("CKR_SLOT_ID_INVALID")))
+        .hasValueSatisfying(message -> assertThat(message).contains("--slot"));
+    assertThat(Pkcs11Errors.describe(new IllegalStateException("CKR_USER_PIN_NOT_INITIALIZED")))
+        .hasValueSatisfying(message -> assertThat(message).contains("no tiene un PIN"));
+  }
 }
