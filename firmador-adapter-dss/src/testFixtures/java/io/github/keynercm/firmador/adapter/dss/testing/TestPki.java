@@ -169,6 +169,18 @@ public final class TestPki {
   }
 
   /**
+   * Servicios completos, pero con la TSA revocada en la CRL de la raíz desde antes de ahora: un
+   * sello hecho con ella no puede contar como hora certificada.
+   *
+   * @return los servicios
+   */
+  public DssTrustServices trustServicesWithRevokedTimestampAuthority() {
+    return baseServices()
+        .crlSource(new ExternalResourcesCRLSource(new InMemoryDocument(crl(true))))
+        .build();
+  }
+
+  /**
    * Servicios sin ninguna fuente de revocación, para probar la falla segura.
    *
    * @return los servicios
@@ -221,6 +233,10 @@ public final class TestPki {
   }
 
   private byte[] crl() {
+    return crl(false);
+  }
+
+  private byte[] crl(boolean tsaRevoked) {
     Instant now = Instant.now();
     X509v2CRLBuilder builder =
         new X509v2CRLBuilder(name("CA RAIZ DE PRUEBA"), Date.from(now.minusSeconds(60)));
@@ -228,6 +244,10 @@ public final class TestPki {
     if (signerRevoked) {
       builder.addCRLEntry(
           signer.getSerialNumber(), Date.from(now.minusSeconds(120)), CRLReason.keyCompromise);
+    }
+    if (tsaRevoked) {
+      builder.addCRLEntry(
+          tsa.getSerialNumber(), Date.from(now.minusSeconds(3600)), CRLReason.keyCompromise);
     }
     try {
       X509CRLHolder holder = builder.build(contentSigner(rootKeys.getPrivate()));
