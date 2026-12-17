@@ -16,9 +16,11 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.scene.layout.BorderPane;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 /**
@@ -27,6 +29,12 @@ import javafx.stage.Stage;
  * <p>Vive en un paquete no exportado y abierto solo a JavaFX, que la instancia por reflexión.
  */
 public final class FirmadorFxApp extends Application {
+
+  /** Ancho mínimo de la ventana, en puntos. */
+  static final double MIN_WIDTH = 760;
+
+  /** Alto mínimo de la ventana, en puntos. */
+  static final double MIN_HEIGHT = 500;
 
   private static final AtomicReference<UiServices> SERVICES = new AtomicReference<>();
 
@@ -61,9 +69,15 @@ public final class FirmadorFxApp extends Application {
                               "/io/github/keynercm/firmador/ui/icono-" + size + ".png"))
                       .toExternalForm()));
     }
-    stage.setMinWidth(980);
-    stage.setMinHeight(640);
+    // Mínimo que cabe en un portátil 1366×768 al 150 % o 1920×1080 al 200 % (unos 910×512 o 960×540
+    // puntos útiles): la cabecera ya pasa a su forma compacta en ventanas angostas.
+    stage.setMinWidth(MIN_WIDTH);
+    stage.setMinHeight(MIN_HEIGHT);
     stage.setScene(scene);
+    // El tamaño inicial no puede pasar del área útil de la pantalla (sin la barra de tareas).
+    Rectangle2D usable = Screen.getPrimary().getVisualBounds();
+    stage.setWidth(Math.max(MIN_WIDTH, Math.min(scene.getWidth(), usable.getWidth())));
+    stage.setHeight(Math.max(MIN_HEIGHT, Math.min(scene.getHeight(), usable.getHeight())));
     stage.show();
   }
 

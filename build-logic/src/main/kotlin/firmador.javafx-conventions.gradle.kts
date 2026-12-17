@@ -29,8 +29,8 @@ dependencies {
   }
 }
 
-val javafxAllPlatforms by
-  configurations.creating {
+val javafxAllPlatforms =
+  configurations.create("javafxAllPlatforms") {
     isCanBeConsumed = false
     isCanBeResolved = true
     description = "JAR de JavaFX de todas las plataformas, solo para la verificación de dependencias."

@@ -6,8 +6,11 @@ import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.Status;
 import java.nio.file.Path;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
@@ -15,6 +18,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressIndicator;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
@@ -44,6 +49,11 @@ final class Overlays {
     StackPane overlay = new StackPane(card);
     overlay.getStyleClass().add("overlay");
     overlay.visibleProperty().bind(working);
+    // La capa misma toma el foco: así Enter o Espacio no activan los botones que quedan detrás, y
+    // un lector de pantalla anuncia el trabajo en curso.
+    overlay.setFocusTraversable(true);
+    overlay.accessibleTextProperty().bind(message.textProperty());
+    trapFocus(overlay, () -> overlay, null);
     return overlay;
   }
 
@@ -104,7 +114,72 @@ final class Overlays {
     StackPane overlay = new StackPane(card);
     overlay.getStyleClass().add("overlay");
     overlay.visibleProperty().bind(shown.and(model.busyProperty().not()));
+    trapFocus(overlay, () -> open, () -> shown.set(false));
     return overlay;
+  }
+
+  /**
+   * Mientras la capa se ve, el foco no sale de ella: al aparecer pasa a su primer control, y si se
+   * va a algo que quedó detrás (con Tab o con el mouse) vuelve. Escape ejecuta {@code onEscape}, si
+   * hay.
+   *
+   * @param overlay capa
+   * @param first control que recibe el foco
+   * @param onEscape acción de Escape, o {@code null} si la capa no se puede cerrar
+   */
+  static void trapFocus(StackPane overlay, Supplier<Node> first, Runnable onEscape) {
+    ChangeListener<Node> keepInside =
+        (observable, previous, owner) -> {
+          if (owner != null && shown(overlay) && !isInside(owner, overlay)) {
+            Platform.runLater(() -> first.get().requestFocus());
+          }
+        };
+    overlay
+        .sceneProperty()
+        .addListener((observable, previous, scene) -> {
+          if (previous != null) {
+            previous.focusOwnerProperty().removeListener(keepInside);
+          }
+          if (scene != null) {
+            scene.focusOwnerProperty().addListener(keepInside);
+          }
+        });
+    overlay
+        .visibleProperty()
+        .addListener((observable, wasVisible, visible) -> {
+          if (visible && shown(overlay)) {
+            Platform.runLater(() -> first.get().requestFocus());
+          }
+        });
+    if (onEscape != null) {
+      overlay.addEventHandler(
+          KeyEvent.KEY_PRESSED,
+          event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+              onEscape.run();
+              event.consume();
+            }
+          });
+    }
+  }
+
+  /** La capa y todos sus contenedores se ven (la sección puede estar oculta detrás de otra). */
+  static boolean shown(Node node) {
+    for (Node current = node; current != null; current = current.getParent()) {
+      if (!current.isVisible()) {
+        return false;
+      }
+    }
+    return node.getScene() != null;
+  }
+
+  private static boolean isInside(Node node, Node container) {
+    for (Node current = node; current != null; current = current.getParent()) {
+      if (current.equals(container)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static Button action(String text, String icon, String style) {
