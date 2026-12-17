@@ -20,7 +20,12 @@ final class FxTestSupport {
       return;
     }
     CountDownLatch latch = new CountDownLatch(1);
-    Platform.startup(latch::countDown);
+    try {
+      Platform.startup(latch::countDown);
+    } catch (IllegalStateException alreadyStarted) {
+      // Otra clase de pruebas ya inició JavaFX en esta JVM.
+      latch.countDown();
+    }
     Platform.setImplicitExit(false);
     if (!latch.await(20, TimeUnit.SECONDS)) {
       throw new IllegalStateException("JavaFX no inició");

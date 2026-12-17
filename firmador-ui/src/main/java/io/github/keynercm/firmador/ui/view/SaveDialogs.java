@@ -4,6 +4,7 @@ import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
 
 import java.io.File;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Optional;
@@ -29,11 +30,28 @@ final class SaveDialogs {
    * @return la ruta elegida, terminada en {@code .pdf}, o vacío si se canceló
    */
   static Optional<Path> choosePdf(Window owner, String title, Path suggested) {
+    return chooseFile(owner, title, suggested, tr("Documentos PDF"), "pdf");
+  }
+
+  /**
+   * Pide dónde guardar un archivo de un tipo. El diálogo del sistema pregunta si se quiere
+   * reemplazar un archivo existente; si la persona escribió el nombre sin la extensión y con ella
+   * ya existe un archivo (o un enlace), se pregunta aquí.
+   *
+   * @param owner ventana dueña
+   * @param title título del diálogo
+   * @param suggested ruta sugerida (carpeta y nombre); puede ser nula
+   * @param description descripción del tipo de archivo
+   * @param extension extensión sin punto, como {@code pdf}
+   * @return la ruta elegida, con la extensión, o vacío si se canceló
+   */
+  static Optional<Path> chooseFile(
+      Window owner, String title, Path suggested, String description, String extension) {
     FileChooser chooser = new FileChooser();
     chooser.setTitle(title);
     chooser
         .getExtensionFilters()
-        .add(new FileChooser.ExtensionFilter(tr("Documentos PDF"), "*.pdf"));
+        .add(new FileChooser.ExtensionFilter(description, "*." + extension));
     if (suggested != null) {
       chooser.setInitialFileName(String.valueOf(suggested.getFileName()));
       folderOf(suggested).ifPresent(chooser::setInitialDirectory);
@@ -44,13 +62,14 @@ final class SaveDialogs {
     }
     Path path = file.toPath();
     String name = String.valueOf(path.getFileName());
-    if (name.toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+    if (name.toLowerCase(Locale.ROOT).endsWith("." + extension)) {
       return Optional.of(path);
     }
-    // El diálogo del sistema confirmó el nombre sin «.pdf»; si con la extensión ya existe un
-    // archivo, nadie confirmó reemplazarlo.
-    Path withExtension = path.resolveSibling(name + ".pdf");
-    if (Files.exists(withExtension) && !confirmReplace(owner, withExtension)) {
+    // El diálogo del sistema confirmó el nombre sin la extensión; si con ella ya existe un
+    // archivo, nadie confirmó reemplazarlo. Un enlace roto también cuenta como existente.
+    Path withExtension = path.resolveSibling(name + "." + extension);
+    if (Files.exists(withExtension, LinkOption.NOFOLLOW_LINKS)
+        && !confirmReplace(owner, withExtension)) {
       return Optional.empty();
     }
     return Optional.of(withExtension);
@@ -66,7 +85,15 @@ final class SaveDialogs {
             replace,
             cancel);
     alert.initOwner(owner);
+    alert.setTitle(tr("Reemplazar archivo"));
     alert.setHeaderText(null);
+    // Mismos estilos y tema (claro u oscuro) que la ventana principal.
+    if (owner != null && owner.getScene() != null) {
+      alert.getDialogPane().getStylesheets().setAll(owner.getScene().getStylesheets());
+      if (owner.getScene().getRoot() != null) {
+        alert.getDialogPane().getStyleClass().addAll(owner.getScene().getRoot().getStyleClass());
+      }
+    }
     return alert.showAndWait().filter(replace::equals).isPresent();
   }
 

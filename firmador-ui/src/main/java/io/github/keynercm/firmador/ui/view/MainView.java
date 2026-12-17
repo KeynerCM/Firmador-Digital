@@ -147,10 +147,16 @@ public final class MainView extends BorderPane {
           }
         });
     HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab, historyTab, settingsTab);
-    // Mientras se firma, se firma un lote o se valida, no se cambia de sección: así no se pueden
-    // cambiar la TSA, la librería de la tarjeta o el idioma a mitad del trabajo.
+    // Mientras se firma, se firma un lote, se valida, se guarda una plantilla o se revisa el
+    // historial, no se cambia de sección: así no se pueden cambiar la TSA, la librería de la
+    // tarjeta o el idioma a mitad del trabajo.
     nav.disableProperty()
-        .bind(sign.busyProperty().or(batch.busyProperty()).or(validation.busyProperty()));
+        .bind(
+            sign.busyProperty()
+                .or(batch.busyProperty())
+                .or(validation.busyProperty())
+                .or(templateEditor.busyProperty())
+                .or(history.busyProperty()));
     nav.getStyleClass().add("segmented");
 
     setTop(header(sign, nav, widthProperty().greaterThan(COMPACT_HEADER_BELOW)));

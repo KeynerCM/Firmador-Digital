@@ -8,10 +8,13 @@ import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import java.io.ByteArrayInputStream;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.function.IntConsumer;
 import java.util.stream.IntStream;
 import javafx.collections.FXCollections;
@@ -46,6 +49,12 @@ final class PageThumbnails extends ListView<Integer> {
   /** Páginas que no se pudieron dibujar, para no reintentar en cada desplazamiento. */
   private final Set<Integer> failed = new HashSet<>();
 
+  /**
+   * Celdas creadas por la lista. Una celda se recicla para otra página mientras la suya se dibuja:
+   * al terminar se actualiza cualquier celda que muestre esa página, no solo la que la pidió.
+   */
+  private final Set<ThumbnailCell> cells = Collections.newSetFromMap(new WeakHashMap<>());
+
   private final ObservableList<Integer> pageNumbers = FXCollections.observableArrayList();
   private boolean syncing;
   private int generation;
@@ -59,7 +68,11 @@ final class PageThumbnails extends ListView<Integer> {
     setItems(pageNumbers);
     setPrefWidth(170);
     setMinWidth(170);
-    setCellFactory(list -> new ThumbnailCell());
+    setCellFactory(list -> {
+      ThumbnailCell cell = new ThumbnailCell();
+      cells.add(cell);
+      return cell;
+    });
 
     model
         .pages()
@@ -148,14 +161,14 @@ final class PageThumbnails extends ListView<Integer> {
       frame.setMinHeight(THUMB_WIDTH * ratio);
       image.setImage(cache.get(page));
       if (!cache.containsKey(page) && !pending.contains(page) && !failed.contains(page)) {
-        load(page, this);
+        load(page);
       }
       setGraphic(content);
       setAccessibleText(tr("Página %d", page));
     }
   }
 
-  private void load(int page, ThumbnailCell cell) {
+  private void load(int page) {
     PdfDocument document = model.documentProperty().get();
     if (document == null) {
       return;
@@ -168,8 +181,10 @@ final class PageThumbnails extends ListView<Integer> {
           if (requestedIn == generation) {
             pending.remove(page);
             cache.put(page, new Image(new ByteArrayInputStream(rendered.png())));
-            if (cell.getItem() != null && cell.getItem() == page) {
-              cell.updateItem(page, false);
+            for (ThumbnailCell cell : List.copyOf(cells)) {
+              if (cell.getItem() != null && cell.getItem() == page) {
+                cell.updateItem(page, false);
+              }
             }
           }
         },

@@ -15,11 +15,13 @@ import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFileAttributeView;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Comprueba la firma de código de una librería nativa antes de cargarla (amenaza T5).
@@ -62,17 +64,47 @@ interface LibrarySignature {
       if (!Files.getFileStore(library).supportsFileAttributeView(PosixFileAttributeView.class)) {
         return;
       }
-      Set<PosixFilePermission> permissions = Files.getPosixFilePermissions(library);
-      if (permissions.contains(PosixFilePermission.GROUP_WRITE)
-          || permissions.contains(PosixFilePermission.OTHERS_WRITE)) {
-        throw new SigningException(
-            tr(
-                "Otros usuarios del equipo pueden modificar la librería PKCS#11, así que no se"
-                    + " carga: %s",
-                library));
+      String user = System.getProperty("user.name", "");
+      // La librería y cada carpeta hasta la raíz: quien puede escribir en una carpeta puede
+      // reemplazar lo que hay dentro. Una carpeta compartida con el bit pegajoso (como /tmp) no
+      // deja
+      // reemplazar archivos ajenos.
+      for (Path path = library; path != null; path = path.getParent()) {
+        if (!trusted(path, path.equals(library), user)) {
+          throw new SigningException(
+              tr(
+                  "Otros usuarios del equipo pueden modificar la librería PKCS#11, así que no se"
+                      + " carga: %s",
+                  path));
+        }
       }
     } catch (IOException e) {
       throw new SigningException(tr("No se pudo comprobar la librería PKCS#11: %s", library), e);
+    }
+  }
+
+  /** Su dueño es root o el usuario, y nadie más puede escribir (salvo carpeta pegajosa). */
+  private static boolean trusted(Path path, boolean isLibrary, String user) throws IOException {
+    String owner = Files.getOwner(path, LinkOption.NOFOLLOW_LINKS).getName();
+    if (!owner.equals("root") && !owner.equals(user)) {
+      return false;
+    }
+    Set<PosixFilePermission> permissions =
+        Files.getPosixFilePermissions(path, LinkOption.NOFOLLOW_LINKS);
+    boolean othersWrite =
+        permissions.contains(PosixFilePermission.GROUP_WRITE)
+            || permissions.contains(PosixFilePermission.OTHERS_WRITE);
+    return !othersWrite || (!isLibrary && sticky(path));
+  }
+
+  private static boolean sticky(Path folder) {
+    int stickyBit = 0x200; // 01000 en los permisos de Unix
+    try {
+      return (((Integer) Files.getAttribute(folder, "unix:mode", LinkOption.NOFOLLOW_LINKS))
+              & stickyBit)
+          != 0;
+    } catch (IOException | UnsupportedOperationException | IllegalArgumentException e) {
+      return false;
     }
   }
 
@@ -244,10 +276,22 @@ interface LibrarySignature {
      * junto al programa o en el directorio de trabajo.
      */
     static Path systemWintrust() {
-      String root = System.getenv("SystemRoot");
-      return Path.of(
-          root == null || root.isBlank() ? "C:\\Windows" : root, "System32", "wintrust.dll");
+      return systemWintrust(System.getenv("SystemRoot"));
     }
+
+    /**
+     * {@code wintrust.dll} de la carpeta de Windows. La variable {@code SystemRoot} la puede
+     * cambiar quien inicia el programa: solo se acepta una carpeta local con letra de unidad
+     * ({@code C:\\Windows}); si no, se usa la de siempre.
+     */
+    static Path systemWintrust(String root) {
+      boolean local = root != null && LOCAL_FOLDER.matcher(root).matches();
+      return Path.of(local ? root : "C:\\Windows", "System32", "wintrust.dll");
+    }
+
+    /** Letra de unidad, dos puntos, barra y nombres sin comillas, comodines ni controles. */
+    private static final Pattern LOCAL_FOLDER =
+        Pattern.compile("[A-Za-z]:\\\\[^\"*?<>|:\\p{Cntrl}]*");
 
     private static long offset(MemoryLayout layout, String field) {
       return layout.byteOffset(MemoryLayout.PathElement.groupElement(field));

@@ -544,7 +544,11 @@ public final class TemplateEditorViewModel {
     return saved.stream().anyMatch(template -> template.name().equals(candidate));
   }
 
+  /** Una operación a la vez: mientras guarda, importa o borra, no empieza otra. */
   private <T> void run(java.util.concurrent.Callable<T> work, java.util.function.Consumer<T> done) {
+    if (busy.get()) {
+      return;
+    }
     busy.set(true);
     executor.run(
         work,
