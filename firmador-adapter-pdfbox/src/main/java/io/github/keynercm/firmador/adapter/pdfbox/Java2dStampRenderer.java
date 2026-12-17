@@ -155,13 +155,15 @@ public final class Java2dStampRenderer implements StampRenderer {
     return font.deriveFont((float) (font.getSize2D() * factor));
   }
 
-  private static String truncate(FontMetrics metrics, String text, double maxWidth) {
+  static String truncate(FontMetrics metrics, String text, double maxWidth) {
     if (metrics.stringWidth(text) <= maxWidth) {
       return text;
     }
+    // Se recorta por punto de código: cortar entre las dos mitades de un emoji o de un carácter
+    // fuera del plano básico dejaría un carácter inválido.
     int end = text.length();
     while (end > 0 && metrics.stringWidth(text.substring(0, end) + ELLIPSIS) > maxWidth) {
-      end--;
+      end = text.offsetByCodePoints(end, -1);
     }
     return text.substring(0, end).stripTrailing() + ELLIPSIS;
   }
@@ -222,7 +224,11 @@ public final class Java2dStampRenderer implements StampRenderer {
                   "La imagen del sello es demasiado grande (%d×%d px; máximo %d px por lado).",
                   width, height, MAX_IMAGE_DIMENSION));
         }
-        return reader.read(0);
+        BufferedImage image = reader.read(0);
+        if (image == null) {
+          throw new IOException("No image in the stamp file");
+        }
+        return image;
       } finally {
         reader.dispose();
       }

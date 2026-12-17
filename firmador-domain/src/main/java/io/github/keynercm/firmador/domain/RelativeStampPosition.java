@@ -108,6 +108,10 @@ public record RelativeStampPosition(
       StampPlacement placement, PageSize pageSize, double height, int pageCount) {
     Objects.requireNonNull(placement, "placement");
     Objects.requireNonNull(pageSize, "pageSize");
+    if (!(Double.isFinite(height) && height > 0) || pageCount < 1) {
+      throw new IllegalArgumentException(
+          tr("El alto del sello y la cantidad de páginas deben ser positivos"));
+    }
     boolean last = placement.page() == pageCount;
     return new RelativeStampPosition(
         last ? 1 : placement.page(),

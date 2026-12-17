@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Implementa {@link SignatureToken} sobre las conexiones de token de EU DSS.
@@ -40,6 +41,8 @@ public final class DssSignatureToken implements SignatureToken {
 
   /** Llaves de la última lectura; se reemplaza entera, nunca a medias. */
   private volatile Map<String, DSSPrivateKeyEntry> entries = Map.of();
+
+  private final AtomicBoolean closed = new AtomicBoolean();
 
   DssSignatureToken(SignatureTokenConnection connection) {
     this.connection = Objects.requireNonNull(connection, "connection");
@@ -137,6 +140,10 @@ public final class DssSignatureToken implements SignatureToken {
 
   @Override
   public void close() {
+    // Cerrar dos veces (por ejemplo, al salir después de un error) no vuelve a tocar la librería.
+    if (!closed.compareAndSet(false, true)) {
+      return;
+    }
     entries = Map.of();
     connection.close();
   }

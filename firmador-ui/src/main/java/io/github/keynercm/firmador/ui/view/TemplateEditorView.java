@@ -30,6 +30,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ColorPicker;
+import javafx.scene.control.Control;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -226,8 +227,8 @@ final class TemplateEditorView extends HBox {
     Label sizeTitle = new Label(tr("Sello"));
     sizeTitle.getStyleClass().add("step-title");
     GridPane size = new GridPane(8, 8);
-    size.addRow(0, label(tr("Ancho (pt)")), numberField(model.widthProperty(), null));
-    size.addRow(1, label(tr("Alto (pt)")), numberField(model.heightProperty(), null));
+    addLabeled(size, 0, tr("Ancho (pt)"), numberField(model.widthProperty(), null));
+    addLabeled(size, 1, tr("Alto (pt)"), numberField(model.heightProperty(), null));
 
     Label elementsTitle = new Label(tr("Elementos"));
     elementsTitle.getStyleClass().add("step-title");
@@ -314,9 +315,8 @@ final class TemplateEditorView extends HBox {
       text.textProperty().bindBidirectional(element.textProperty());
       unbindSelected.add(() -> text.textProperty().unbindBidirectional(element.textProperty()));
       text.textProperty().addListener(observable -> model.markDirty());
-      grid.addRow(row++, label(tr("Texto")), text);
-      grid.addRow(
-          row++, label(tr("Tamaño (pt)")), numberField(element.fontSizeProperty(), element));
+      addLabeled(grid, row++, tr("Texto"), text);
+      addLabeled(grid, row++, tr("Tamaño (pt)"), numberField(element.fontSizeProperty(), element));
       CheckBox bold = new CheckBox(tr("Negrita"));
       bold.selectedProperty().bindBidirectional(element.boldProperty());
       unbindSelected.add(() -> bold.selectedProperty().unbindBidirectional(element.boldProperty()));
@@ -324,12 +324,12 @@ final class TemplateEditorView extends HBox {
       grid.addRow(row++, new Region(), bold);
     }
     if (element.kind() != Kind.IMAGE) {
-      grid.addRow(row++, label(tr("Color")), colorPicker(element));
+      addLabeled(grid, row++, tr("Color"), colorPicker(element));
     }
-    grid.addRow(row++, label(tr("X (pt)")), numberField(element.xProperty(), element));
-    grid.addRow(row++, label(tr("Y (pt)")), numberField(element.yProperty(), element));
-    grid.addRow(row++, label(tr("Ancho (pt)")), numberField(element.widthProperty(), element));
-    grid.addRow(row, label(tr("Alto (pt)")), numberField(element.heightProperty(), element));
+    addLabeled(grid, row++, tr("X (pt)"), numberField(element.xProperty(), element));
+    addLabeled(grid, row++, tr("Y (pt)"), numberField(element.yProperty(), element));
+    addLabeled(grid, row++, tr("Ancho (pt)"), numberField(element.widthProperty(), element));
+    addLabeled(grid, row, tr("Alto (pt)"), numberField(element.heightProperty(), element));
     box.getChildren().addAll(title, grid);
   }
 
@@ -498,6 +498,17 @@ final class TemplateEditorView extends HBox {
         .add(
             new FileChooser.ExtensionFilter(tr("Imágenes PNG o JPEG"), "*.png", "*.jpg", "*.jpeg"));
     return Optional.ofNullable(chooser.showOpenDialog(getScene().getWindow())).map(File::toPath);
+  }
+
+  /**
+   * Agrega una fila con su etiqueta unida al control: un lector de pantalla lee la etiqueta al
+   * llegar al campo.
+   */
+  private static void addLabeled(GridPane grid, int row, String text, Control control) {
+    Label label = label(text);
+    label.setLabelFor(control);
+    control.setAccessibleText(text);
+    grid.addRow(row, label, control);
   }
 
   private static Label label(String text) {
