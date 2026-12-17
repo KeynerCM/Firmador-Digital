@@ -40,7 +40,11 @@ class OutputFilesTest {
 
     assertThatThrownBy(() -> OutputFiles.writeAtomically(target, bytes("nuevo"), false))
         .isInstanceOf(IOException.class)
+        .hasMessageContaining("ya existe")
+        .hasMessageNotContaining("--sobrescribir");
+    assertThatThrownBy(() -> OutputFiles.requireWritable(target, false))
         .hasMessageContaining("--sobrescribir");
+    OutputFiles.requireWritable(target, true);
     assertThat(target).hasContent("original");
 
     OutputFiles.writeAtomically(target, bytes("nuevo"), true);
