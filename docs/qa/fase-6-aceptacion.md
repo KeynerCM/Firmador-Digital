@@ -58,3 +58,4 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 2026-12-13 | Prueba 38 (PR #37) | 25 | ✅ Aprobado | Advertencia por cambios después de firmar, según el autor ("ya lo probé y funciona"). |
 | 2026-12-14 | Prueba 41 (PR #38) | 26 | ✅ Aprobado | Documentos grandes, según el autor ("ya lo probé y funciona"). En la prueba 39 la barra de las miniaturas no se veía; se corrigió en las pruebas 40 y 41 (más ancha y con flechas). |
 | 2026-12-14 | Prueba 44 (PR #39) | 27 | ✅ Aprobado | Términos y condiciones en el instalador, según el autor ("ya lo probé y funciona"). |
+| 2026-12-15 | Prueba 45 (PR #40) | 28 | ✅ Aprobado | Idiomas español e inglés, según el autor ("ya lo probé y funciona"). |

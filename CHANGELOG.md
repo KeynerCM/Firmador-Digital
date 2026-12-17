@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
+Fase 6, tercera entrega: endurecimiento de seguridad (fuzzing, corpus de ataques a firmas PDF, documentos grandes, borrado del PIN y firma de la librería PKCS#11), firmar desde la ventana en Linux y macOS, español e inglés, términos y condiciones en el instalador, la firma de los instaladores lista para SignPath, la guía de usuario y las correcciones de dos revisiones de auditoría de seguridad y QA. El autor probó con el instalador de Windows las funciones nuevas hasta el idioma (casos 25 a 28); la firma con PKCS#11 desde la ventana (caso 29) y las correcciones de las auditorías quedan para la QA manual con la tarjeta.
+
 ### Fixed
 
 - El historial de firmas ya no se puede perder: al escribir nunca pasa de 4 MiB (se quitan las entradas más antiguas) y un archivo que no se puede leer se guarda aparte como `historial.json.danado-<fecha>` en lugar de reemplazarse por la firma nueva.
@@ -218,7 +222,8 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.6.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.7.0...dev
+[0.7.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...v0.4.0
