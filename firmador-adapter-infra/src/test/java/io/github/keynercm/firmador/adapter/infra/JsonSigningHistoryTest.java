@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -192,7 +193,8 @@ class JsonSigningHistoryTest {
   }
 
   @Test
-  void twoInstancesOnTheSameFileDoNotCollide() throws Exception {
+  void twoInstancesOnTheSameFileDoNotCollide()
+      throws IOException, InterruptedException, ExecutionException {
     JsonSigningHistory first = new JsonSigningHistory(file());
     JsonSigningHistory second = new JsonSigningHistory(file());
     try (ExecutorService pool = Executors.newFixedThreadPool(2)) {

@@ -76,7 +76,7 @@ public final class StampTemplateJson {
           tr("El archivo no es una plantilla de sello (formato distinto de \"%s\")", FORMAT));
     }
     JsonNode version = root.path("version");
-    if (!version.isIntegralNumber() || version.asInt() != VERSION) {
+    if (!version.isInt() || version.intValue() != VERSION) {
       throw new IllegalArgumentException(
           tr("Versión de plantilla no admitida: %s (se admite %d)", root.path("version"), VERSION));
     }

@@ -162,8 +162,8 @@ public final class JsonSigningHistory implements SigningHistory {
     }
     JsonNode version = root.path("version");
     if (!FORMAT.equals(root.path("formato").stringValue(null))
-        || !version.isIntegralNumber()
-        || version.asInt() != VERSION) {
+        || !version.isInt()
+        || version.intValue() != VERSION) {
       return Contents.DAMAGED;
     }
     List<SigningRecord> records = new ArrayList<>();
@@ -202,10 +202,10 @@ public final class JsonSigningHistory implements SigningHistory {
     }
     Files.move(file, backup);
     List<Path> backups;
-    try (Stream<Path> siblings = Files.list(backup.getParent())) {
+    try (Stream<Path> siblings = Files.list(folder())) {
       backups =
           siblings
-              .filter(path -> path.getFileName().toString().startsWith(prefix))
+              .filter(path -> String.valueOf(path.getFileName()).startsWith(prefix))
               .sorted(
                   Comparator.comparing((Path path) -> lastModified(path))
                       .thenComparing(Path::getFileName))
