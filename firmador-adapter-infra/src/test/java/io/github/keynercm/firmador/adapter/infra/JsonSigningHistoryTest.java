@@ -9,6 +9,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -109,5 +116,138 @@ class JsonSigningHistoryTest {
 
     Files.writeString(file(), "{\"formato\": \"otro\", \"version\": 1}", StandardCharsets.UTF_8);
     assertThat(new JsonSigningHistory(file()).entries()).isEmpty();
+  }
+
+  @Test
+  void neverWritesMoreThanTheLimitAndKeepsTheNewest() throws IOException {
+    JsonSigningHistory history = new JsonSigningHistory(file());
+    String longFolder = "C:\\" + "carpeta-muy-larga\\".repeat(200);
+    for (int number = 0; number < SigningHistory.MAX_ENTRIES; number++) {
+      history.add(
+          new SigningRecord(
+              NOW.plusSeconds(number),
+              "Documento " + number + ".pdf",
+              longFolder + "Documento " + number + ".pdf",
+              longFolder + "Documento " + number + "-firmado.pdf",
+              String.format("%064x", number),
+              "ANA PÉREZ"));
+    }
+
+    assertThat(Files.size(file())).isLessThanOrEqualTo(JsonSigningHistory.MAX_BYTES);
+    List<SigningRecord> entries = history.entries();
+    assertThat(entries).isNotEmpty().hasSizeLessThan(SigningHistory.MAX_ENTRIES);
+    assertThat(entries.getFirst().documentName())
+        .isEqualTo("Documento " + (SigningHistory.MAX_ENTRIES - 1) + ".pdf");
+  }
+
+  @Test
+  void keepsADamagedFileAsideInsteadOfReplacingIt() throws IOException {
+    Files.createDirectories(dir.resolve("datos"));
+    Files.writeString(file(), "{ no es json", StandardCharsets.UTF_8);
+    JsonSigningHistory history = new JsonSigningHistory(file());
+
+    history.add(record(1));
+
+    assertThat(history.entries()).containsExactly(record(1));
+    List<Path> backups = backups();
+    assertThat(backups).hasSize(1);
+    assertThat(Files.readString(backups.getFirst())).isEqualTo("{ no es json");
+  }
+
+  @Test
+  void keepsAnOversizedFileAsideToo() throws IOException {
+    Files.createDirectories(dir.resolve("datos"));
+    Files.write(file(), new byte[(int) JsonSigningHistory.MAX_BYTES + 1]);
+    JsonSigningHistory history = new JsonSigningHistory(file());
+
+    assertThat(history.entries()).isEmpty();
+    history.add(record(1));
+
+    assertThat(history.entries()).containsExactly(record(1));
+    assertThat(backups()).hasSize(1);
+  }
+
+  @Test
+  void damagedFilesDamagedTwiceInTheSameSecondKeepBothCopiesUpToALimit() throws IOException {
+    // Auditoría v2 (V2-M5): dos respaldos en el mismo segundo chocaban y se acumulaban sin límite.
+    Files.createDirectories(dir.resolve("datos"));
+    JsonSigningHistory history = new JsonSigningHistory(file());
+    for (int i = 0; i < JsonSigningHistory.MAX_BACKUPS + 2; i++) {
+      Files.writeString(file(), "{ dañado " + i, StandardCharsets.UTF_8);
+      history.add(record(i));
+    }
+
+    assertThat(backups()).hasSize(JsonSigningHistory.MAX_BACKUPS);
+  }
+
+  @Test
+  void removingFromADamagedFileLeavesItInPlace() throws IOException {
+    Files.createDirectories(dir.resolve("datos"));
+    Files.writeString(file(), "{ no es json", StandardCharsets.UTF_8);
+    JsonSigningHistory history = new JsonSigningHistory(file());
+
+    history.remove(record(1));
+
+    assertThat(Files.readString(file())).isEqualTo("{ no es json");
+    assertThat(backups()).isEmpty();
+  }
+
+  @Test
+  void twoInstancesOnTheSameFileDoNotCollide()
+      throws IOException, InterruptedException, ExecutionException {
+    JsonSigningHistory first = new JsonSigningHistory(file());
+    JsonSigningHistory second = new JsonSigningHistory(file());
+    try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+      List<Future<?>> tasks = new ArrayList<>();
+      for (int i = 0; i < 20; i++) {
+        int number = i;
+        JsonSigningHistory history = i % 2 == 0 ? first : second;
+        tasks.add(
+            pool.submit(() -> {
+              history.add(record(number));
+              return history.entries();
+            }));
+      }
+      for (Future<?> task : tasks) {
+        task.get();
+      }
+    }
+
+    assertThat(first.entries()).hasSize(20);
+  }
+
+  @Test
+  void aVersionThatIsNotAWholeNumberOrADuplicateKeyIsDamaged() throws IOException {
+    Files.createDirectories(dir.resolve("datos"));
+    JsonSigningHistory history = new JsonSigningHistory(file());
+    for (String content :
+        new String[] {
+          "{\"formato\":\"firmador-historial\",\"version\":\"1\",\"firmas\":[]}",
+          "{\"formato\":\"firmador-historial\",\"version\":1.9,\"firmas\":[]}",
+          "{\"formato\":\"firmador-historial\",\"version\":1,\"firmas\":[],\"firmas\":[]}"
+        }) {
+      Files.writeString(file(), content, StandardCharsets.UTF_8);
+      history.add(record(1));
+    }
+
+    assertThat(backups()).hasSize(3);
+  }
+
+  @Test
+  void manyDamagedEntriesStopTheReadingEarly() throws IOException {
+    Files.createDirectories(dir.resolve("datos"));
+    String broken = "{\"documento\":1},".repeat(200_000);
+    Files.writeString(
+        file(),
+        "{\"formato\":\"firmador-historial\",\"version\":1,\"firmas\":[" + broken + "{}]}",
+        StandardCharsets.UTF_8);
+
+    assertThat(new JsonSigningHistory(file()).entries()).isEmpty();
+  }
+
+  private List<Path> backups() throws IOException {
+    try (Stream<Path> files = Files.list(dir.resolve("datos"))) {
+      return files.filter(path -> String.valueOf(path.getFileName()).contains(".danado-")).toList();
+    }
   }
 }

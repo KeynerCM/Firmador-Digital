@@ -1,11 +1,12 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.adapter.infra.StampTemplateJson;
 import io.github.keynercm.firmador.domain.StampPlacement;
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 import picocli.CommandLine.Option;
@@ -56,7 +57,7 @@ final class StampOptions {
       return Optional.empty();
     }
     if (x == null || y == null) {
-      throw new IllegalArgumentException("Con --sello hay que indicar --x y --y (en puntos).");
+      throw new IllegalArgumentException(tr("Con --sello hay que indicar --x y --y (en puntos)."));
     }
     StampTemplate loaded = loadTemplate(template);
     StampPlacement placement =
@@ -69,9 +70,10 @@ final class StampOptions {
       return StampTemplateJson.defaultTemplate();
     }
     Path file = Path.of(nameOrPath);
-    if (Files.size(file) > StampTemplateJson.MAX_BYTES) {
-      throw new IllegalArgumentException("La plantilla supera el tamaño máximo de 8 MiB");
-    }
-    return StampTemplateJson.read(Files.readAllBytes(file));
+    return StampTemplateJson.read(
+        InputFiles.read(
+            file,
+            StampTemplateJson.MAX_BYTES,
+            tr("La plantilla supera el tamaño máximo de 8 MiB")));
   }
 }

@@ -91,7 +91,9 @@ class DssValidationDetailsTest {
             .filter(check -> signedOnceIds().contains(check.id()))
             .findFirst()
             .orElseThrow();
-    assertThat(details(first).laterChanges()).contains(LaterChange.SIGNATURES_OR_FORM_FILL);
+    assertThat(details(first).laterChanges())
+        .contains(LaterChange.OTHER_SIGNATURES)
+        .doesNotContain(LaterChange.FORM_FILL);
     assertThat(details(first).hasSuspiciousChanges()).isFalse();
     assertThat(first.isValidLongTerm()).isTrue();
   }

@@ -29,6 +29,16 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | 17 | Estado del archivo | Mover o borrar un firmado, y ampliar otro a LTA; volver a Historial | "No se encuentra en esa ruta" y "Cambió después de firmarlo" |
 | 18 | Acciones | Validar desde una fila, abrir la carpeta, copiar el SHA-256 y quitar una fila | Abre Validar con ese documento; los documentos no se tocan al quitar |
 | 19 | Privacidad | Desactivar el historial en Ajustes y firmar; luego "Borrar historial…" | No se anota la firma nueva; tras confirmar, la lista queda vacía |
+| 20 | Menú de plantillas | Guardar dos plantillas en Plantillas; en Firmar y en Lote abrir "Plantilla ▾" y elegir una | Aparecen la predeterminada y las guardadas; la elegida queda marcada y el sello cambia |
+| 21 | Plantilla recordada | Elegir una plantilla guardada, cerrar y abrir el programa | Firmar empieza con esa plantilla; si se borró, con la predeterminada |
+| 22 | Recientes | Firmar dos documentos y volver al inicio de Firmar ("Firmar otro") | "Firmados recientemente" muestra los dos con su fecha; "Abrir" abre el firmado y la carpeta se muestra |
+| 23 | Validar desde el resultado | Firmar un documento y pulsar "Validar firma" en la tarjeta de éxito | Se abre Validar con el documento firmado y su firma válida a largo plazo |
+| 24 | Guías de alineación | Arrastrar el sello cerca del margen izquierdo, del centro y de la esquina inferior derecha; repetir con Alt | Aparece la línea punteada y el sello se alinea; al soltar desaparece; con Alt no se alinea. Firmar y comprobar que el sello queda donde se veía |
+| 25 | Cambios después de firmar | Firmar un PDF de prueba con la tarjeta; abrir el firmado en otro lector, agregarle un comentario o un cuadro de texto y guardarlo; validarlo. Validar también `ataque-anotacion.pdf` de las semillas de `SignatureValidationFuzzTest` | La tarjeta muestra «Atención…» y el detalle indica anotaciones agregadas. El firmado sin tocar se valida sin advertencia |
+| 26 | Documentos grandes | Abrir `expediente-500-paginas.pdf` y `escaneado-94-MiB.pdf` (en la carpeta de la prueba), recorrer las páginas, firmar cada uno con la tarjeta y validarlo; cofirmar uno de los firmados | Se abren sin trabarse; firmar y validar terminan con la firma válida a largo plazo (el escaneado tarda más); el cofirmado muestra «Se agregaron otras firmas» sin advertencia |
+| 27 | Términos del instalador | Ejecutar el `.exe` de prueba; leer el segundo paso; intentar seguir sin marcar la casilla; aceptarlos e instalar. Abrir la carpeta de instalación | Los diálogos están en español; los términos dicen «TÉRMINOS Y CONDICIONES DE USO DE FIRMADOR DIGITAL» con tildes legibles; «Siguiente» está desactivado hasta marcar «Acepto». La carpeta tiene `LICENSE`, `NOTICE` y `TERMINOS.txt`, y Firmador abre igual que antes |
+| 28 | Idioma | En Ajustes > Apariencia elegir «English» y guardar; recorrer Firmar, Lote, Validar, Plantillas, Historial y Ajustes; validar un PDF firmado y exportar el informe en PDF; volver a «Español». Cerrar y abrir el programa | Al guardar, la ventana pasa al inglés sin reiniciar y vuelve a Ajustes; no quedan textos en español salvo el sello dentro del documento y los nombres de archivo; las fechas van como 2026-12-14; el informe sale en inglés. Al volver a «Español» todo vuelve al español y el idioma elegido se mantiene al reabrir |
+| 29 | Firmar con PKCS#11 desde la ventana | En Ajustes > Tarjeta elegir `idoPKCS.dll` (Windows) o la librería del controlador (Linux/macOS) y guardar; leer la tarjeta; firmar un PDF de prueba escribiendo el PIN; repetir cancelando la ventana del PIN. Volver a «Usar el almacén de Windows» | Aparece la ventana de Firmador para el PIN con el aviso de bloqueo; firma en LTA; al cancelar, el mensaje dice que se canceló y no se firma; sin librería en Linux/macOS, el error lleva a Ajustes > Tarjeta |
 
 ## Registro de resultados
 
@@ -41,3 +51,11 @@ Los instaladores de prueba se generan en cada PR (workflow **Instaladores**, art
 | — | — | 4–10 | ⏳ Pendiente | El autor reportó que funciona en general; falta el registro caso por caso. |
 | 2026-12-12 | Prueba 21 (PR #25) | 11–15 | ✅ Aprobado | Ajustes y tema oscuro, según el autor ("ya lo probé y funciona"). |
 | 2026-12-12 | Prueba 22 (PR #26) | 16–19 | ✅ Aprobado | Historial de firmas, según el autor ("ya lo probé y funciona"). Después se compactó el encabezado en ventanas angostas para Linux; no cambia el uso a tamaño normal. |
+| 2026-12-12 | Prueba 26 (PR #29) | 20–21 | ✅ Aprobado | Menú de plantillas y plantilla recordada, según el autor ("ya lo probé y funciona"). |
+| 2026-12-12 | Prueba 27 (PR #30) | 22 | ✅ Aprobado | Documentos firmados recientemente, según el autor ("ya lo probé y funciona"). |
+| 2026-12-12 | Prueba 28 (PR #31) | 23 | ✅ Aprobado | Validar desde la tarjeta de documento firmado, según el autor ("ya lo probé y funciona"). |
+| 2026-12-12 | Prueba 29 (PR #32) | 24 | ✅ Aprobado | Guías de alineación del sello, según el autor ("ya lo probé y funciona"). |
+| 2026-12-13 | Prueba 38 (PR #37) | 25 | ✅ Aprobado | Advertencia por cambios después de firmar, según el autor ("ya lo probé y funciona"). |
+| 2026-12-14 | Prueba 41 (PR #38) | 26 | ✅ Aprobado | Documentos grandes, según el autor ("ya lo probé y funciona"). En la prueba 39 la barra de las miniaturas no se veía; se corrigió en las pruebas 40 y 41 (más ancha y con flechas). |
+| 2026-12-14 | Prueba 44 (PR #39) | 27 | ✅ Aprobado | Términos y condiciones en el instalador, según el autor ("ya lo probé y funciona"). |
+| 2026-12-15 | Prueba 45 (PR #40) | 28 | ✅ Aprobado | Idiomas español e inglés, según el autor ("ya lo probé y funciona"). |

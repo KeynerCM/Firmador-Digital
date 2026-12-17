@@ -11,6 +11,9 @@
   -fd-blue-600: #2563eb;
   -fd-blue-700: #1d4ed8;
   -fd-blue-50: #eff6ff;
+  -fd-focus: #1d4ed8;
+  -fd-focus-on-dark: #93c5fd;
+  -fd-green-700: #047857;
   -fd-green-600: #059669;
   -fd-green-50: #ecfdf5;
   -fd-amber-700: #b45309;
@@ -29,8 +32,8 @@
   -fd-blue-100: #e3eafc;
   -fd-border-strong: #c7d5ea;
   -fd-border-hover: #bfd3f8;
-  -fd-placeholder: #8796aa;
-  -fd-faint: #9aa8ba;
+  -fd-placeholder: #687789;
+  -fd-faint: #66758a;
   -fd-thumb: #b6c3d6;
   -fd-link: #2563eb;
   -fd-link-strong: #1d4ed8;
@@ -39,6 +42,8 @@
   -fd-error-text: #b91c1c;
   -fd-warning-text: #92400e;
   -fd-amber-border: #f3d19c;
+  /* Guías de alineación del sello; van sobre la hoja, blanca en los dos temas. */
+  -fd-guide: #db2777;
   -fx-font-family: "Segoe UI", "Noto Sans", "Helvetica Neue", sans-serif;
   -fx-font-size: 13px;
   -fx-background-color: -fd-background;
@@ -104,9 +109,23 @@
   -fx-graphic-text-gap: 8;
 }
 .button:hover { -fx-background-color: -fd-blue-50; -fx-border-color: -fd-border-hover; }
-.button:focused { -fx-border-color: -fd-blue-600; -fx-border-width: 2; }
+/*
+ * Foco visible sin cambiar el grosor del borde (cambiarlo movía el diseño 2 px al tabular): un anillo
+ * alrededor del control, que también se ve sobre los botones azules.
+ */
+.button:focused,
+.text-field:focused,
+.menu-button:focused,
+.segment:focused,
+.toggle-button:focused,
+.detail-toggle:focused,
+.check-box:focused > .box {
+  -fx-effect: dropshadow(gaussian, -fd-focus, 5, 0.85, 0, 0);
+}
+.button:focused { -fx-border-color: -fd-blue-600; }
 .button.primary {
-  -fx-background-color: linear-gradient(to bottom, #3b82f6, -fd-blue-600);
+  /* Texto blanco con contraste AA: el degradado empieza en el azul 600, no en el 500. */
+  -fx-background-color: linear-gradient(to bottom, -fd-blue-600, -fd-blue-700);
   -fx-border-color: transparent;
   -fx-text-fill: white;
   -fx-font-weight: bold;
@@ -142,7 +161,7 @@
   -fx-padding: 8 10 8 10;
   -fx-prompt-text-fill: -fd-placeholder;
 }
-.text-field:focused { -fx-border-color: -fd-blue-600; -fx-border-width: 2; }
+.text-field:focused { -fx-border-color: -fd-blue-600; }
 .check-box { -fx-font-weight: bold; }
 .check-box > .box { -fx-background-radius: 6; -fx-border-radius: 6; }
 .check-box:selected > .box { -fx-background-color: -fd-blue-600; }
@@ -186,7 +205,7 @@
 .thumb-number { -fx-text-fill: -fd-muted; -fx-font-size: 12px; }
 .thumbnails .list-cell:selected .thumb-number { -fx-text-fill: -fd-link-strong; -fx-font-weight: bold; }
 .thumb-badge {
-  -fx-background-color: -fd-green-600;
+  -fx-background-color: -fd-green-700;
   -fx-text-fill: white;
   -fx-font-size: 10px;
   -fx-font-weight: bold;
@@ -204,7 +223,8 @@
   -fx-background-color: white;
   -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.22), 16, 0, 0, 4);
 }
-.page-loading { -fx-text-fill: -fd-faint; }
+/* Sobre el papel, que es blanco también en el tema oscuro. */
+.page-loading { -fx-text-fill: #5f6d82; }
 .stamp-overlay {
   -fx-border-color: -fd-blue-600;
   -fx-border-style: segments(6, 4);
@@ -213,6 +233,12 @@
 }
 .stamp-overlay:hover { -fx-background-color: rgba(37, 99, 235, 0.10); }
 .stamp-overlay:focused { -fx-border-style: solid; -fx-border-width: 2; }
+/* Guías de alineación al arrastrar el sello, en un color distinto al del sello. */
+.stamp-guide {
+  -fx-stroke: -fd-guide;
+  -fx-stroke-width: 1;
+  -fx-stroke-dash-array: 5 3;
+}
 .stamp-handle {
   -fx-background-color: white;
   -fx-border-color: -fd-blue-600;
@@ -329,6 +355,38 @@
 .scroll-bar { -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: -fd-thumb; -fx-background-radius: 999; }
 .scroll-bar .increment-button, .scroll-bar .decrement-button { -fx-padding: 0; -fx-pref-height: 0; -fx-pref-width: 0; }
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow { -fx-padding: 0; -fx-shape: null; }
+/*
+ * En las listas el ancho de la barra sale de los botones de flecha, que aquí miden 0, y Modena le
+ * resta un píxel más: sin un ancho propio la barra queda en ~3 px y el pulgar no se ve.
+ */
+.list-view > .virtual-flow > .scroll-bar:vertical { -fx-pref-width: 12; -fx-padding: 0; }
+.list-view > .virtual-flow > .scroll-bar:horizontal { -fx-pref-height: 12; -fx-padding: 0; }
+.list-view > .virtual-flow > .corner { -fx-background-color: transparent; }
+/*
+ * Las miniaturas pueden ser cientos: su barra es más ancha, tiene flechas para avanzar de a poco y
+ * el pulgar se oscurece al pasar el puntero para que se note que se puede arrastrar.
+ */
+.thumbnails > .virtual-flow > .scroll-bar:vertical { -fx-pref-width: 18; }
+.thumbnails > .virtual-flow > .scroll-bar > .thumb { -fx-background-insets: 2 3 2 3; }
+.thumbnails > .virtual-flow > .scroll-bar > .thumb:hover,
+.thumbnails > .virtual-flow > .scroll-bar > .thumb:pressed { -fx-background-color: -fd-muted; }
+.thumbnails > .virtual-flow > .scroll-bar > .increment-button,
+.thumbnails > .virtual-flow > .scroll-bar > .decrement-button {
+  -fx-background-color: transparent;
+  -fx-padding: 5 4 5 4;
+  -fx-pref-width: -1;
+  -fx-pref-height: -1;
+}
+.thumbnails > .virtual-flow > .scroll-bar > .increment-button > .increment-arrow,
+.thumbnails > .virtual-flow > .scroll-bar > .decrement-button > .decrement-arrow {
+  -fx-background-color: -fd-muted;
+  -fx-padding: 3 5 3 5;
+}
+.thumbnails > .virtual-flow > .scroll-bar > .increment-button > .increment-arrow { -fx-shape: "M0 0 H10 L5 6 Z"; }
+.thumbnails > .virtual-flow > .scroll-bar > .decrement-button > .decrement-arrow { -fx-shape: "M0 6 H10 L5 0 Z"; }
+.thumbnails > .virtual-flow > .scroll-bar > .increment-button:hover > .increment-arrow,
+.thumbnails > .virtual-flow > .scroll-bar > .decrement-button:hover > .decrement-arrow { -fx-background-color: -fd-text; }
 
 /* Validación detallada */
 .doc-bar {
@@ -348,7 +406,7 @@
   -fx-cursor: hand;
 }
 .menu-button:hover { -fx-background-color: -fd-blue-50; -fx-border-color: -fd-border-hover; }
-.menu-button:focused { -fx-border-color: -fd-blue-600; -fx-border-width: 2; }
+.menu-button:focused { -fx-border-color: -fd-blue-600; }
 .menu-button > .label { -fx-text-fill: -fd-link-strong; -fx-font-weight: bold; -fx-graphic-text-gap: 8; }
 .menu-button > .arrow-button > .arrow { -fx-background-color: -fd-link-strong; }
 .context-menu { -fx-background-color: -fd-surface; -fx-background-radius: 10; -fx-padding: 6; }
@@ -432,6 +490,16 @@
   -fx-text-fill: -fd-link-strong;
   -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.12), 4, 0, 0, 1);
 }
+/* La sombra de la opción elegida no puede tapar el anillo de foco. */
+.choice:selected:focused { -fx-effect: dropshadow(gaussian, -fd-focus, 5, 0.85, 0, 0); }
+/*
+ * Sobre el encabezado y la barra flotante, azul marino en los dos temas, el anillo es claro: el azul
+ * del tema claro no llega a 3:1 contra ese fondo (WCAG 2.2, 1.4.11).
+ */
+.app-header .segment:focused,
+.floating-bar .button:focused {
+  -fx-effect: dropshadow(gaussian, -fd-focus-on-dark, 5, 0.85, 0, 0);
+}
 .progress-bar > .bar { -fx-background-color: -fd-blue-600; -fx-background-radius: 999; -fx-background-insets: 0; }
 .progress-bar > .track { -fx-background-color: -fd-blue-100; -fx-background-radius: 999; }
 .icon-warn { -fx-stroke: -fd-amber-700; }
@@ -476,6 +544,7 @@
  * blanco porque es el documento tal como se imprimirá. El texto sobre fondo mantiene contraste >= 4.5:1.
  */
 .root.tema-oscuro {
+  -fd-focus: #93c5fd;
   -fd-navy-900: #050c18;
   -fd-navy-700: #0d2244;
   -fd-blue-50: #16223d;
@@ -498,7 +567,7 @@
   -fd-muted: #9aa8bd;
   -fd-placeholder: #7d8ca3;
   -fd-faint: #6c7a90;
-  -fd-thumb: #3a4963;
+  -fd-thumb: #5b6b86;
   -fd-link: #7aa7ff;
   -fd-link-strong: #9cbcff;
   -fd-info-text: #bfd4ff;

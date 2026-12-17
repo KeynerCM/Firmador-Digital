@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.adapter.dss.DssPadesExtender;
 import io.github.keynercm.firmador.adapter.dss.DssPadesSigner;
 import io.github.keynercm.firmador.adapter.dss.DssSignatureValidator;
@@ -20,6 +22,9 @@ import io.github.keynercm.firmador.domain.PdfContentInspector;
 import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.ValidationReportExporter;
+import io.github.keynercm.firmador.domain.i18n.Language;
+import io.github.keynercm.firmador.domain.i18n.Translator;
+import io.github.keynercm.firmador.ui.PinPrompt;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.io.Console;
 import java.nio.file.Path;
@@ -41,6 +46,9 @@ record Wiring(
     PdfContentInspector contentInspector,
     DssTrustServices trustServices,
     Clock clock) {
+
+  /** Configuración regional del sistema, antes de que la cambie el idioma elegido. */
+  private static final Locale SYSTEM_LOCALE = Locale.getDefault();
 
   /** Copia la lista de exportadores. */
   Wiring {
@@ -87,13 +95,21 @@ record Wiring(
    * Servicios para la interfaz gráfica. En Windows usa el almacén de certificados, donde el
    * middleware de la tarjeta pide el PIN en su propia ventana.
    *
-   * <p>Lee los ajustes del usuario y aplica la TSA elegida; la línea de comandos no los usa.
+   * <p>Lee los ajustes del usuario y aplica la TSA y el idioma elegidos; la línea de comandos no
+   * los usa.
    */
   UiServices desktop() {
     SettingsFile settings =
         new SettingsFile(
             DesktopAdapters.dataFolder().resolve("ajustes.properties"),
-            applied -> trustServices.useTimestampAuthority(applied.timestampAuthority()));
+            applied -> {
+              trustServices.useTimestampAuthority(applied.timestampAuthority());
+              Language language = applied.language().resolve(SYSTEM_LOCALE);
+              Translator.setLanguage(language);
+              // Los textos propios de JavaFX (por ejemplo, los nombres de colores) siguen la
+              // configuración regional; JavaFX los lee una vez, así que cambian al reabrir.
+              Locale.setDefault(language.locale());
+            });
     return new UiServices(
         signDocument,
         listSigningKeys,
@@ -104,12 +120,38 @@ record Wiring(
         new PdfBoxPreview(),
         contentInspector,
         new Java2dStampRenderer(),
-        () -> openToken(Optional.empty(), OptionalInt.empty()),
+        () -> desktopToken(settings.current().pkcs11Library(), isWindows()),
         new DesktopAdapters.DiskDocuments(settings::current),
         new DesktopAdapters.Templates(DesktopAdapters.Templates.defaultFolder()),
         settings,
         new JsonSigningHistory(DesktopAdapters.dataFolder().resolve("historial.json")),
         clock);
+  }
+
+  /**
+   * Dispositivo de firma de la ventana: la librería PKCS#11 elegida en Ajustes, con el PIN en una
+   * ventana de Firmador, o, en Windows y sin librería, el almacén de certificados.
+   *
+   * @param library librería elegida en Ajustes
+   * @param windows si el sistema es Windows
+   * @return el dispositivo abierto
+   * @throws SigningException fuera de Windows y sin librería, con el camino para elegirla
+   */
+  static SignatureToken desktopToken(Optional<Path> library, boolean windows) {
+    if (library.isPresent()) {
+      return DssSignatureToken.pkcs11(library.get(), PinPrompt::ask);
+    }
+    if (!windows) {
+      throw new SigningException(
+          tr(
+              "Para firmar en este sistema, elija la librería PKCS#11 del controlador de la tarjeta"
+                  + " en Ajustes > Tarjeta."));
+    }
+    return DssSignatureToken.windowsStore();
+  }
+
+  private static boolean isWindows() {
+    return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows");
   }
 
   /**
@@ -121,11 +163,11 @@ record Wiring(
       return DssSignatureToken.pkcs11(pkcs11Library.get(), Wiring::readPinFromConsole, pkcs11Slot);
     }
     if (pkcs11Slot.isPresent()) {
-      throw new SigningException("La opción --slot solo aplica junto con --pkcs11.");
+      throw new SigningException(tr("La opción --slot solo aplica junto con --pkcs11."));
     }
     if (!System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("windows")) {
       throw new SigningException(
-          "En este sistema operativo indique la librería PKCS#11 de la tarjeta con --pkcs11.");
+          tr("En este sistema operativo indique la librería PKCS#11 de la tarjeta con --pkcs11."));
     }
     return DssSignatureToken.windowsStore();
   }
@@ -136,11 +178,12 @@ record Wiring(
             .filter(Console::isTerminal)
             .orElseThrow(() ->
                 new SigningException(
-                    "No hay una terminal interactiva para pedir el PIN. Ejecute el comando"
-                        + " en una terminal."));
-    char[] pin = console.readPassword("PIN de la tarjeta: ");
+                    tr(
+                        "No hay una terminal interactiva para pedir el PIN. Ejecute el comando"
+                            + " en una terminal.")));
+    char[] pin = console.readPassword("%s", tr("PIN de la tarjeta: "));
     if (pin == null || pin.length == 0) {
-      throw new SigningException("No se ingresó el PIN.");
+      throw new SigningException(tr("No se ingresó el PIN."));
     }
     return pin;
   }

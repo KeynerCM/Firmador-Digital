@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.adapter.infra.StampTemplateJson;
 import io.github.keynercm.firmador.adapter.pdfbox.Java2dStampRenderer;
 import io.github.keynercm.firmador.domain.StampPlacement;
@@ -45,7 +47,7 @@ final class StampCommand {
     public Integer call() throws IOException {
       OutputFiles.writeAtomically(
           output, StampTemplateJson.write(StampTemplateJson.defaultTemplate()), false);
-      spec.commandLine().getOut().println("Plantilla guardada en: " + output.toAbsolutePath());
+      spec.commandLine().getOut().println(tr("Plantilla guardada en: %s", output.toAbsolutePath()));
       return 0;
     }
   }
@@ -103,11 +105,12 @@ final class StampCommand {
               Optional.of("1-0000-0000"),
               ZonedDateTime.now(COSTA_RICA),
               Optional.of(position),
-              Optional.of("Motivo de ejemplo"),
-              Optional.of("Lugar de ejemplo"));
+              Optional.of(tr("Motivo de ejemplo")),
+              Optional.of(tr("Lugar de ejemplo")));
       byte[] png = new Java2dStampRenderer().render(stamp, values).png();
+      OutputFiles.requireWritable(output, overwrite);
       OutputFiles.writeAtomically(output, png, overwrite);
-      out.println("Vista previa guardada en: " + output.toAbsolutePath());
+      out.println(tr("Vista previa guardada en: %s", output.toAbsolutePath()));
       return 0;
     }
   }

@@ -1,5 +1,9 @@
 package io.github.keynercm.firmador.application;
 
+import static io.github.keynercm.firmador.application.Texts.tr;
+
+import io.github.keynercm.firmador.domain.Indication;
+import io.github.keynercm.firmador.domain.LaterChange;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.PdfSigner;
 import io.github.keynercm.firmador.domain.RenderedStamp;
@@ -17,9 +21,13 @@ import io.github.keynercm.firmador.domain.ValidationReport;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import java.time.Clock;
 import java.time.ZonedDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Firma un documento en el nivel mínimo aceptado y verifica el resultado antes de entregarlo.
@@ -73,7 +81,65 @@ public final class SignDocumentUseCase {
     ValidationReport after = validator.validate(signed);
 
     requireValidNewSignature(after.signaturesNotIn(before));
+    requirePreviousSignaturesKept(before, after);
     return signed;
+  }
+
+  /**
+   * Cofirmar no puede dañar las firmas que ya tenía el documento: todas siguen ahí, ninguna empeora
+   * su resultado (de válida a indeterminada o inválida, o de indeterminada a inválida; por ejemplo,
+   * porque una certificación no admitía más firmas) y ninguna suma cambios sospechosos por la firma
+   * nueva.
+   */
+  private static void requirePreviousSignaturesKept(
+      ValidationReport before, ValidationReport after) {
+    Map<String, SignatureCheck> afterById = new HashMap<>();
+    after.signatures().forEach(check -> afterById.put(check.id(), check));
+    for (SignatureCheck previous : before.signatures()) {
+      SignatureCheck now = afterById.get(previous.id());
+      if (now == null) {
+        throw new SigningException(
+            tr(
+                "La firma nueva hizo desaparecer la firma de %s. El documento no se guardó.",
+                previous.signerName()));
+      }
+      if (previous.indication() == Indication.TOTAL_PASSED
+          && now.indication() == Indication.INDETERMINATE
+          && suspicious(now).equals(suspicious(previous))) {
+        throw new SigningException(
+            tr(
+                "Después de firmar ya no se pudo comprobar la firma de %s (resultado: %s%s). Puede"
+                    + " ser un problema de conexión: inténtelo de nuevo. El documento no se"
+                    + " guardó.",
+                previous.signerName(),
+                now.indication(),
+                now.subIndication().map(sub -> " / " + sub).orElse("")));
+      }
+      if (rank(now.indication()) < rank(previous.indication())
+          || suspicious(now).stream().anyMatch(change -> !suspicious(previous).contains(change))) {
+        throw new SigningException(
+            tr(
+                "La firma nueva alteraría la firma de %s (por ejemplo, porque el documento está"
+                    + " certificado y no admite más firmas). El documento no se guardó.",
+                previous.signerName()));
+      }
+    }
+  }
+
+  /** Orden de los resultados, de peor a mejor. */
+  private static int rank(Indication indication) {
+    return switch (indication) {
+      case TOTAL_FAILED -> 0;
+      case INDETERMINATE -> 1;
+      case TOTAL_PASSED -> 2;
+    };
+  }
+
+  private static Set<LaterChange> suspicious(SignatureCheck check) {
+    return check.details().stream()
+        .flatMap(details -> details.laterChanges().stream())
+        .filter(LaterChange::isSuspicious)
+        .collect(Collectors.toSet());
   }
 
   private RenderedStamp render(VisibleStamp stamp, SignatureRequest request) {
@@ -97,35 +163,35 @@ public final class SignDocumentUseCase {
   private void requireUsableKey(SigningKey key) {
     if (!key.nonRepudiation()) {
       throw new SigningException(
-          "El certificado seleccionado es de autenticación, no de firma. Elija el certificado"
-              + " de firma.");
+          tr(
+              "El certificado seleccionado es de autenticación, no de firma. Elija el"
+                  + " certificado de firma."));
     }
     if (!key.isValidAt(clock.instant())) {
       throw new SigningException(
-          "El certificado de firma no está vigente (válido del "
-              + key.notBefore()
-              + " al "
-              + key.notAfter()
-              + ").");
+          tr(
+              "El certificado de firma no está vigente (válido del %s al %s).",
+              key.notBefore(), key.notAfter()));
     }
   }
 
   private static void requireValidNewSignature(List<SignatureCheck> added) {
     if (added.size() != 1) {
       throw new SigningException(
-          "No se pudo identificar la firma nueva en el documento firmado ("
-              + added.size()
-              + " firmas nuevas). El documento no se guardó.");
+          tr(
+              "No se pudo identificar la firma nueva en el documento firmado (%d firmas nuevas)."
+                  + " El documento no se guardó.",
+              added.size()));
     }
     SignatureCheck check = added.getFirst();
     if (!check.isValidLongTerm()) {
       throw new SigningException(
-          "La firma generada no alcanzó el nivel exigido PAdES-BASELINE-LTA (nivel: "
-              + check.level().map(Enum::name).orElse("desconocido")
-              + ", resultado: "
-              + check.indication()
-              + check.subIndication().map(sub -> " / " + sub).orElse("")
-              + "). El documento no se guardó.");
+          tr(
+              "La firma generada no alcanzó el nivel exigido PAdES-BASELINE-LTA (nivel: %s,"
+                  + " resultado: %s%s). El documento no se guardó.",
+              check.level().map(Enum::name).orElse(tr("desconocido")),
+              check.indication(),
+              check.subIndication().map(sub -> " / " + sub).orElse("")));
     }
   }
 }

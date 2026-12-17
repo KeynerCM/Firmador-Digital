@@ -5,8 +5,8 @@ import eu.europa.esig.dss.model.x509.revocation.crl.CRL;
 import eu.europa.esig.dss.model.x509.revocation.ocsp.OCSP;
 import eu.europa.esig.dss.service.crl.OnlineCRLSource;
 import eu.europa.esig.dss.service.http.commons.CommonsDataLoader;
-import eu.europa.esig.dss.service.http.commons.OCSPDataLoader;
 import eu.europa.esig.dss.service.ocsp.OnlineOCSPSource;
+import eu.europa.esig.dss.spi.client.http.Protocol;
 import eu.europa.esig.dss.spi.x509.aia.AIASource;
 import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
 import eu.europa.esig.dss.spi.x509.revocation.RevocationSource;
@@ -91,13 +91,17 @@ public final class DssTrustServices {
    */
   public static DssTrustServices costaRica(Duration timeout, URI timestampAuthority) {
     int millis = toMillis(timeout);
-    CommonsDataLoader dataLoader = withTimeouts(new CommonsDataLoader(), millis);
+    // Conexiones endurecidas: solo HTTP y HTTPS públicos, sin redirecciones y con respuestas
+    // acotadas, porque las direcciones vienen de los certificados de documentos ajenos.
+    CommonsDataLoader crlLoader = SafeNetwork.documentLoader(millis);
+    DefaultAIASource aia = new DefaultAIASource(SafeNetwork.certificateLoader(millis));
+    aia.setAcceptedProtocols(List.of(Protocol.HTTP, Protocol.HTTPS));
     return builder()
         .trustAnchor(TrustAnchors.nationalRoot())
         .timestampSource(new SwitchableTspSource(timestampAuthority, millis))
-        .ocspSource(new OnlineOCSPSource(withTimeouts(new OCSPDataLoader(), millis)))
-        .crlSource(new OnlineCRLSource(dataLoader))
-        .aiaSource(new DefaultAIASource(dataLoader))
+        .ocspSource(new OnlineOCSPSource(SafeNetwork.ocspLoader(millis)))
+        .crlSource(new OnlineCRLSource(crlLoader))
+        .aiaSource(aia)
         .build();
   }
 

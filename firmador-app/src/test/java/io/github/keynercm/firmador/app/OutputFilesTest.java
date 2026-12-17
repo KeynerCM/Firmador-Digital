@@ -40,7 +40,11 @@ class OutputFilesTest {
 
     assertThatThrownBy(() -> OutputFiles.writeAtomically(target, bytes("nuevo"), false))
         .isInstanceOf(IOException.class)
+        .hasMessageContaining("ya existe")
+        .hasMessageNotContaining("--sobrescribir");
+    assertThatThrownBy(() -> OutputFiles.requireWritable(target, false))
         .hasMessageContaining("--sobrescribir");
+    OutputFiles.requireWritable(target, true);
     assertThat(target).hasContent("original");
 
     OutputFiles.writeAtomically(target, bytes("nuevo"), true);
@@ -75,5 +79,16 @@ class OutputFilesTest {
 
     assertThat(BatchCommand.expand(java.util.List.of(dir)))
         .containsExactly(dir.resolve("a.PDF"), dir.resolve("b.pdf"));
+  }
+
+  @Test
+  void neverReplacesAFileWithoutPermissionEvenThroughALink() throws IOException {
+    Path existing = Files.writeString(dir.resolve("existente.pdf"), "original");
+    Path link = Files.createLink(dir.resolve("enlace.pdf"), existing);
+
+    assertThatThrownBy(() -> OutputFiles.writeAtomically(link, new byte[] {1}, false))
+        .isInstanceOf(IOException.class)
+        .hasMessageContaining("ya existe");
+    assertThat(Files.readString(existing)).isEqualTo("original");
   }
 }

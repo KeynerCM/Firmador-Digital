@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.ui.TemplateCatalog;
 import io.github.keynercm.firmador.ui.UiExecutor;
@@ -22,10 +24,10 @@ final class TemplateChooser {
       Consumer<StampTemplate> onLoaded,
       ObjectProperty<Status> status) {
     FileChooser chooser = new FileChooser();
-    chooser.setTitle("Elegir plantilla de sello");
+    chooser.setTitle(tr("Elegir plantilla de sello"));
     chooser
         .getExtensionFilters()
-        .add(new FileChooser.ExtensionFilter("Plantillas de sello", "*.json"));
+        .add(new FileChooser.ExtensionFilter(tr("Plantillas de sello"), "*.json"));
     File file = chooser.showOpenDialog(owner);
     if (file == null) {
       return;
@@ -36,6 +38,7 @@ final class TemplateChooser {
         error ->
             status.set(
                 new Status(
-                    Status.Kind.ERROR, "No se pudo cargar la plantilla: " + error.getMessage())));
+                    Status.Kind.ERROR,
+                    tr("No se pudo cargar la plantilla: %s", error.getMessage()))));
   }
 }

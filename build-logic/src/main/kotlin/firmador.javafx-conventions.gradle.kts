@@ -29,9 +29,6 @@ dependencies {
   }
 }
 
-// JavaFX carga librerías nativas; las pruebas corren en el classpath (módulo sin nombre).
-tasks.withType<Test>().configureEach { jvmArgs("--enable-native-access=ALL-UNNAMED") }
-
 val javafxAllPlatforms by
   configurations.creating {
     isCanBeConsumed = false

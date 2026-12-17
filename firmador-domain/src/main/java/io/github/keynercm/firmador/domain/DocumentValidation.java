@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.time.Instant;
 import java.util.Objects;
 
@@ -22,7 +24,7 @@ public record DocumentValidation(
     Objects.requireNonNull(validatedAt, "validatedAt");
     Objects.requireNonNull(report, "report");
     if (size < 0) {
-      throw new IllegalArgumentException("El tamaño no puede ser negativo");
+      throw new IllegalArgumentException(tr("El tamaño no puede ser negativo"));
     }
   }
 

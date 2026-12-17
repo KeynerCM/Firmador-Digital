@@ -1,12 +1,18 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import static io.github.keynercm.firmador.adapter.dss.Texts.translatable;
+import static io.github.keynercm.firmador.adapter.dss.Texts.translate;
+
 import eu.europa.esig.dss.diagnostic.CertificateRevocationWrapper;
 import eu.europa.esig.dss.diagnostic.CertificateWrapper;
 import eu.europa.esig.dss.diagnostic.DiagnosticData;
 import eu.europa.esig.dss.diagnostic.SignatureWrapper;
 import eu.europa.esig.dss.diagnostic.TimestampWrapper;
 import eu.europa.esig.dss.diagnostic.jaxb.XmlDigestMatcher;
+import eu.europa.esig.dss.diagnostic.jaxb.XmlObjectModification;
 import eu.europa.esig.dss.enumerations.CertificateStatus;
+import eu.europa.esig.dss.enumerations.Indication;
+import eu.europa.esig.dss.enumerations.PdfObjectModificationType;
 import eu.europa.esig.dss.enumerations.TimestampType;
 import eu.europa.esig.dss.jaxb.object.Message;
 import eu.europa.esig.dss.simplereport.SimpleReport;
@@ -20,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Date;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -27,12 +34,25 @@ import java.util.Set;
 /** Traduce los datos de diagnóstico de DSS de una firma al detalle del dominio. */
 final class SignatureDetailsMapper {
 
-  private static final String UNKNOWN_NAME = "(desconocido)";
+  private static final String UNKNOWN_NAME = translatable("(desconocido)");
 
   private SignatureDetailsMapper() {}
 
-  static SignatureDetails map(String signatureId, SimpleReport simple, DiagnosticData diagnostic) {
+  /**
+   * Arma el detalle de una firma.
+   *
+   * @param signatureId identificador de la firma en los informes
+   * @param simple informe simple
+   * @param diagnostic datos de diagnóstico
+   * @param trailingData si el archivo tiene datos después de su final ({@link TrailingData}), que
+   *     se anotan como cambio posterior a todas las firmas
+   * @return el detalle
+   */
+  static SignatureDetails map(
+      String signatureId, SimpleReport simple, DiagnosticData diagnostic, boolean trailingData) {
     SignatureWrapper signature = diagnostic.getSignatureById(signatureId);
+    EnumSet<LaterChange> trailing =
+        trailingData ? EnumSet.of(LaterChange.TRAILING_DATA) : EnumSet.noneOf(LaterChange.class);
     if (signature == null) {
       return new SignatureDetails(
           List.of(),
@@ -41,7 +61,7 @@ final class SignatureDetailsMapper {
           false,
           RevocationInfo.unknown(),
           List.of(),
-          Set.of(),
+          trailing,
           messages(simple.getAdESValidationErrors(signatureId)),
           messages(simple.getAdESValidationWarnings(signatureId)));
     }
@@ -51,8 +71,10 @@ final class SignatureDetailsMapper {
         signature.isSignatureIntact(),
         dataIntact(signature.getDigestMatchers()),
         revocation(diagnostic, signature.getSigningCertificate()),
-        signature.getTimestampList().stream().map(SignatureDetailsMapper::timestamp).toList(),
-        laterChanges(signature),
+        signature.getTimestampList().stream()
+            .map(timestamp -> timestamp(timestamp, simple))
+            .toList(),
+        laterChanges(signature, signatureFields(diagnostic), trailing),
         messages(simple.getAdESValidationErrors(signatureId)),
         messages(simple.getAdESValidationWarnings(signatureId)));
   }
@@ -66,7 +88,8 @@ final class SignatureDetailsMapper {
               ? nameOf(certificates.get(i + 1))
               : certificate.isSelfSigned()
                   ? nameOf(certificate)
-                  : Optional.ofNullable(certificate.getCertificateIssuerDN()).orElse(UNKNOWN_NAME);
+                  : Optional.ofNullable(certificate.getCertificateIssuerDN())
+                      .orElse(translate(UNKNOWN_NAME));
       chain.add(
           new CertificateInfo(
               nameOf(certificate),
@@ -82,7 +105,7 @@ final class SignatureDetailsMapper {
   private static String nameOf(CertificateWrapper certificate) {
     return Optional.ofNullable(certificate.getCommonName())
         .filter(name -> !name.isBlank())
-        .orElse(UNKNOWN_NAME);
+        .orElse(translate(UNKNOWN_NAME));
   }
 
   private static boolean dataIntact(List<XmlDigestMatcher> matchers) {
@@ -116,16 +139,24 @@ final class SignatureDetailsMapper {
         Optional.ofNullable(latest.getRevocationDate()).map(Date::toInstant));
   }
 
-  private static TimestampInfo timestamp(TimestampWrapper timestamp) {
+  /**
+   * Un sello de tiempo es válido si su firma y su huella están intactas, encadena a la raíz y DSS
+   * lo evaluó como aprobado: así un sello de una TSA revocada o vencida no se muestra como hora
+   * certificada. Un sello que DSS no evaluó no se da por válido.
+   */
+  static TimestampInfo timestamp(TimestampWrapper timestamp, SimpleReport simple) {
     CertificateWrapper tsa = timestamp.getSigningCertificate();
+    Indication indication = simple.getIndication(timestamp.getId());
     boolean valid =
         timestamp.isSignatureIntact()
+            && timestamp.isMessageImprintDataFound()
             && timestamp.isMessageImprintDataIntact()
-            && timestamp.isTrustedChain();
+            && timestamp.isTrustedChain()
+            && (indication == Indication.PASSED || indication == Indication.TOTAL_PASSED);
     return new TimestampInfo(
         kind(timestamp.getType()),
         instant(timestamp.getProductionTime()),
-        tsa == null ? UNKNOWN_NAME : nameOf(tsa),
+        tsa == null ? translate(UNKNOWN_NAME) : nameOf(tsa),
         valid);
   }
 
@@ -145,10 +176,53 @@ final class SignatureDetailsMapper {
     return TimestampInfo.Kind.OTHER;
   }
 
-  private static Set<LaterChange> laterChanges(SignatureWrapper signature) {
-    Set<LaterChange> changes = EnumSet.noneOf(LaterChange.class);
-    if (notEmpty(signature.getPdfSignatureOrFormFillChanges())) {
-      changes.add(LaterChange.SIGNATURES_OR_FORM_FILL);
+  /** Nombres de los campos de todas las firmas y sellos de tiempo de documento del PDF. */
+  static Set<String> signatureFields(DiagnosticData diagnostic) {
+    Set<String> fields = new HashSet<>();
+    diagnostic
+        .getSignatures()
+        .forEach(signature -> fields.addAll(signature.getSignatureFieldNames()));
+    diagnostic
+        .getTimestampList()
+        .forEach(timestamp -> fields.addAll(timestamp.getSignatureFieldNames()));
+    return fields;
+  }
+
+  /**
+   * Separa lo que DSS agrupa como «firmas o formularios»: crear el campo de una firma o de un sello
+   * de tiempo que está en el documento es cofirmar; cualquier otro cambio de campos es llenar el
+   * formulario. Los objetos nuevos sin campo acompañan al cambio principal; solos, cuentan como
+   * formulario, para que nunca quede un cambio sin informar.
+   */
+  static Set<LaterChange> signatureOrFormFill(
+      List<XmlObjectModification> modifications, Set<String> signatureFields) {
+    EnumSet<LaterChange> changes = EnumSet.noneOf(LaterChange.class);
+    boolean accessories = false;
+    for (XmlObjectModification modification : modifications) {
+      boolean created = modification.getAction() == PdfObjectModificationType.CREATION;
+      String field = modification.getFieldName();
+      if (created && field == null) {
+        // Objetos nuevos sin campo, como el perfil de color (/OutputIntents) que acompaña al sello
+        // de una firma visible: van con el cambio principal.
+        accessories = true;
+      } else if (created && signatureFields.contains(field)) {
+        changes.add(LaterChange.OTHER_SIGNATURES);
+      } else {
+        changes.add(LaterChange.FORM_FILL);
+      }
+    }
+    if (accessories && changes.isEmpty()) {
+      changes.add(LaterChange.FORM_FILL);
+    }
+    return changes;
+  }
+
+  private static Set<LaterChange> laterChanges(
+      SignatureWrapper signature, Set<String> signatureFields, EnumSet<LaterChange> trailing) {
+    EnumSet<LaterChange> changes = EnumSet.copyOf(trailing);
+    List<XmlObjectModification> signatureOrFormFill = signature.getPdfSignatureOrFormFillChanges();
+    if (signatureOrFormFill != null) {
+      changes.addAll(signatureOrFormFill(signatureOrFormFill, signatureFields));
     }
     if (notEmpty(signature.getPdfAnnotationChanges())
         || notEmpty(signature.getPdfAnnotationsOverlapConcernedPages())) {

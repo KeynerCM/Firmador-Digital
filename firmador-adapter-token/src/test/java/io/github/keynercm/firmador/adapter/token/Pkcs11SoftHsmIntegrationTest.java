@@ -11,6 +11,7 @@ import java.security.GeneralSecurityException;
 import java.security.Signature;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
@@ -27,6 +28,10 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 class Pkcs11SoftHsmIntegrationTest {
 
   private static DssSignatureToken openToken() {
+    return openToken(new ArrayList<>());
+  }
+
+  private static DssSignatureToken openToken(List<char[]> handedOut) {
     Path library = Path.of(System.getenv("FIRMADOR_PKCS11_LIBRARY"));
     String pin = System.getenv("FIRMADOR_PKCS11_PIN");
     String slot = System.getenv("FIRMADOR_PKCS11_SLOT");
@@ -34,7 +39,26 @@ class Pkcs11SoftHsmIntegrationTest {
         slot == null || slot.isBlank()
             ? OptionalInt.empty()
             : OptionalInt.of(Integer.parseInt(slot));
-    return DssSignatureToken.pkcs11(library, pin::toCharArray, slotId);
+    return DssSignatureToken.pkcs11(
+        library,
+        () -> {
+          char[] value = pin.toCharArray();
+          handedOut.add(value);
+          return value;
+        },
+        slotId);
+  }
+
+  @Test
+  void wipesThePinFromMemoryOnceTheCardHasUsedIt() {
+    List<char[]> handedOut = new ArrayList<>();
+    try (DssSignatureToken token = openToken(handedOut)) {
+      assertThat(token.signingKeys()).isNotEmpty();
+
+      // La sesión con la tarjeta sigue abierta, pero el PIN ya no está en la memoria.
+      assertThat(handedOut).isNotEmpty();
+      assertThat(handedOut).allSatisfy(value -> assertThat(value).containsOnly('\0'));
+    }
   }
 
   @Test

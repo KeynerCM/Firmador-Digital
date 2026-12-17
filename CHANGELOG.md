@@ -6,6 +6,85 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-16
+
+Fase 6, tercera entrega: endurecimiento de seguridad (fuzzing, corpus de ataques a firmas PDF, documentos grandes, borrado del PIN y firma de la librería PKCS#11), firmar desde la ventana en Linux y macOS, español e inglés, términos y condiciones en el instalador, la firma de los instaladores lista para SignPath, la guía de usuario y las correcciones de dos revisiones de auditoría de seguridad y QA. El autor probó con el instalador de Windows las funciones nuevas hasta el idioma (casos 25 a 28); la firma con PKCS#11 desde la ventana (caso 29) y las correcciones de las auditorías quedan para la QA manual con la tarjeta.
+
+### Fixed
+
+- El historial de firmas ya no se puede perder: al escribir nunca pasa de 4 MiB (se quitan las entradas más antiguas) y un archivo que no se puede leer se guarda aparte como `historial.json.danado-<fecha>` en lugar de reemplazarse por la firma nueva.
+- Renombrar una plantilla cambiando solo mayúsculas o símbolos («Acta» → «ACTA») ya no la borra: cada nombre exacto tiene su propio archivo. Las plantillas guardadas antes se siguen leyendo, y al pasar de 200 se avisa en lugar de esconder la nueva.
+- En Linux y macOS, escribir un firmado sin `--sobrescribir` ya no puede reemplazar un archivo que aparezca mientras se firma, y escribir en memorias USB o unidades de red sin movimiento atómico ya no falla.
+- La línea de comandos rechaza documentos de más de 100 MiB sin cargarlos completos en memoria, igual que la ventana.
+- La advertencia de contenido activo ya no se puede esquivar poniendo el JavaScript en el segundo lugar de una lista de acciones, en un campo de formulario o en un marcador: ahora se revisan todos los objetos del PDF. También advierte acciones externas (enviar datos, importar archivos, abrir otros documentos), multimedia y capas opcionales, y avisa si el documento es demasiado complejo para revisarlo entero.
+- Un PDF que declara millones de páginas ya no agota la memoria al abrirlo, y las imágenes enormes se reducen al dibujar la página.
+- En el informe de validación en PDF, un nombre de TSA o de emisor muy largo ya no esconde «· no válido» ni la fecha de revocación. Los caracteres que invierten la dirección del texto se quitan del informe y del sello, para que un nombre no aparente otro.
+- Validar un PDF ajeno ya no puede hacer que el programa lea archivos locales o rutas de red de Windows (filtrando credenciales), consulte LDAP o FTP, se conecte a direcciones internas o descargue respuestas enormes por las direcciones que traen sus certificados: solo se consultan direcciones públicas por HTTP o HTTPS, sin redirecciones y con un tamaño máximo.
+- Un sello de tiempo de una TSA revocada o vencida ya no se muestra como hora certificada.
+- Esconder objetos agregados al final del archivo cerrándolos con otro `%%EOF` ya no evita la advertencia de datos después del final.
+- Validar advierte cuando se agregó un sello de tiempo de documento visible, que podría tapar contenido firmado, y cuando un documento con campos llenados es demasiado largo para comparar todas sus páginas.
+- Cofirmar no guarda el documento si alteraría una firma anterior (por ejemplo, en un documento certificado que no admite más firmas), y ampliar no se hace si el documento tuvo cambios sospechosos o si aparecería una firma de más.
+- Los errores al firmar, ampliar o validar ya no muestran el texto técnico de la biblioteca de firma, que podía incluir rutas o datos de certificados; un certificado revocado ya no se informa como un problema de conexión.
+- Con `--pkcs11` y sin `--slot` se usa el primer slot del lector; antes se pedía el slot con identificador 0, que no existe en algunos lectores. Un PIN incorrecto, una tarjeta bloqueada o retirada tienen ahora su propio mensaje, para no seguir probando hasta bloquearla.
+- La librería PKCS#11 indicada con `--pkcs11` no puede estar en una ruta de red ni tener comillas o saltos de línea en su ruta; en Windows, `wintrust.dll` se carga desde la carpeta del sistema y se rechaza una librería firmada con un certificado revocado; en Linux y macOS, una librería que otros usuarios pueden modificar.
+- Revisar el historial ya no demora abrir, leer la tarjeta ni firmar: corre en su propio hilo y calcula el SHA-256 de cada firmado leyéndolo por partes, sin cargarlo en memoria.
+- Recorrer un documento largo con zoom ya no acumula las imágenes de todas las páginas ni de todas las miniaturas, y una página que no se pudo dibujar no se reintenta en cada desplazamiento.
+- Después de un error de la tarjeta (PIN incorrecto, tarjeta retirada) hay que volver a leerla antes de firmar; antes «Firmar documento» seguía habilitado.
+- Accesibilidad: los textos tenues, el marcador de página, el botón principal y la marca «Sello» cumplen el contraste WCAG AA; el foco se ve como un anillo, también sobre los botones azules, sin mover el diseño; Enter solo activa el botón de la pantalla visible; y mientras se firma o se valida no se puede cambiar de sección.
+- Los filtros de archivos, el nombre del informe, «(desconocido)» y la versión de `--version` ya se traducen al inglés.
+- Una plantilla con medidas casi nulas o una imagen dañada ya no producen un error interno al dibujar el sello.
+- Si el diálogo de guardar devuelve un nombre sin `.pdf` y con la extensión ya existe un archivo, la ventana pregunta antes de reemplazarlo. El firmado tampoco puede reemplazar al original nombrado por un enlace.
+- Un PDF con una página sin tamaño válido (ancho o alto cero) ya no termina en un error sin explicar: se rechaza indicando la página. Lo encontró el fuzzing.
+- Un PDF con la estructura dañada (por ejemplo, un árbol de páginas que declara páginas que no tiene) se rechaza con el mensaje de documento ilegible en vez de un error interno de PDFBox. También lo encontró el fuzzing.
+- Una página en forma de tira (enorme de ancho y casi sin alto) ya no agota la memoria al mostrarla: el límite de megapíxeles se cuenta por lado, como PDFBox reserva la imagen. Un PDF de 236 bytes bastaba para colgar la vista previa; también lo encontró el fuzzing.
+- Validar ya no se puede engañar cerrando objetos agregados con el `startxref` de una revisión vieja, apuntando el `startxref` a un objeto que no es una tabla de referencias o escribiendo en una revisión objetos que su tabla no registra.
+- La advertencia de sello de tiempo de documento visible también revisa las anotaciones de cada página y los sellos sin apariencia propia, y avisa si el documento tiene demasiados campos o anotaciones para revisarlos todos.
+- Un sello de tiempo que la biblioteca de firma no evaluó ya no se da por válido.
+- Cofirmar no guarda el documento si una firma anterior empeora (por ejemplo, de válida a indeterminada); si puede ser un problema de conexión, el mensaje lo dice. Ampliar tampoco se ofrece ni se guarda con cambios sospechosos.
+- Los certificados de emisores (AIA) se descargan con un máximo de 1 MiB, y se bloquean más direcciones que no son de internet (NAT64, 6to4, Teredo, rangos de pruebas y reservados).
+- El informe de validación en PDF ya no se puede colgar con un nombre de documento o una identificación enorme: se recortan, y el ajuste de líneas tarda en proporción al texto.
+- La advertencia de contenido activo también detecta páginas de otros documentos (`/Ref`), archivos externos asociados, portafolios y acciones que muestran u ocultan partes; un documento grande ya no se da por «demasiado complejo» por sus números y nombres, y capas opcionales vacías no se advierten.
+- El historial de firmas resiste dos ventanas o dos lecturas a la vez, guarda aparte cada archivo dañado sin perder ninguno (conserva los cinco últimos) y no se pierde al quitar una entrada de un archivo dañado.
+- Las plantillas y el historial rechazan claves JSON repetidas y versiones que no son un número entero; una plantilla de más de 20 elementos se rechaza antes de leer sus imágenes.
+- Renombrar una plantilla con 200 guardadas ya funciona, y los archivos de plantilla dañados no cuentan para el máximo ni esconden las buenas.
+- La línea de comandos revisa si el archivo de salida ya existe antes de pedir el PIN o consultar la red; la ventana ya no menciona `--sobrescribir`.
+- La ventana del PIN no queda esperando para siempre si falla, se cancela sola a los 10 minutos, borra un PIN que llega tarde y traduce «Cancelar».
+- Si la tarjeta detiene un lote, hay que volver a leerla antes de firmar otra vez.
+- El anillo de foco vuelve a verse en las opciones seleccionadas de Ajustes y Lote, y sobre el encabezado y la barra de zoom tiene contraste suficiente en el tema claro.
+- Guardar el informe de validación pregunta antes de reemplazar un archivo, igual que al guardar un PDF, y la pregunta tiene título y el tema de la ventana.
+- No se puede cambiar de sección mientras se guarda una plantilla o se revisa el historial, y una miniatura que termina de dibujarse ya no queda en blanco si la lista se movió.
+
+### Added
+
+- **Firmar desde la ventana en Linux y macOS**: en Ajustes > Tarjeta se elige la librería PKCS#11 del controlador de la tarjeta, y el PIN se escribe en una ventana de Firmador que avisa del bloqueo por intentos fallidos. En Windows sigue sin hacer falta configurar nada, y también se puede usar una librería PKCS#11.
+- **Guía de usuario** con capturas (`docs/guia/README.md`): instalar, firmar, firmar por lotes, diseñar el sello, validar, historial, ajustes y problemas frecuentes. Las capturas se generan en las pruebas con datos ficticios. Protocolo de la **prueba de usabilidad** en `docs/qa/prueba-de-usabilidad.md`.
+- **Español e inglés** (RF-10): Ajustes > Apariencia permite elegir el idioma de la ventana (como el sistema, español o inglés) y lo aplica sin reiniciar. Se traducen todas las pantallas, los mensajes de error, el informe de validación en PDF y la línea de comandos, que sigue el idioma del sistema. En inglés las fechas van en orden ISO. Una prueba falla si un texto nuevo no tiene traducción (ADR 0011).
+- **Términos y condiciones en español** en el instalador: qué es el programa, la licencia, la falta de garantía, la responsabilidad de quien firma y qué datos salen del equipo. En Windows hay que aceptarlos para instalar, con los diálogos del instalador en español. `LICENSE`, `NOTICE` y los términos quedan en la carpeta de la aplicación.
+- **Fuzzing con Jazzer** de la lectura y el dibujo de PDF, la validación de firmas, las plantillas, el historial y los ajustes. Las semillas corren en cada compilación y la CI busca entradas nuevas dos veces por semana (`docs/fuzzing.md`).
+- Menú **Plantilla ▾** en Firmar y Lote: la predeterminada, las plantillas guardadas (marcada la que está en uso), "Desde un archivo…" y un atajo al editor. Si se edita y guarda la plantilla en uso, se toma la versión nueva.
+- La plantilla elegida se recuerda y vuelve a usarse al abrir el programa, si sigue guardada.
+- **Firmados recientemente** en la pantalla de inicio de Firmar: los cinco últimos documentos firmados, con su fecha, "Abrir", la carpeta y un enlace al historial. Salen del historial, así que siguen su interruptor en Ajustes.
+- **Validar firma** en la tarjeta de documento firmado: abre Validar con el documento recién firmado.
+- **Guías de alineación** al arrastrar el sello: sus bordes se alinean con los márgenes de las posiciones rápidas y su centro con el de la hoja, con una línea punteada mientras se arrastra. Con Alt se mueve libre.
+
+### Security
+
+- **Firma de los instaladores de Windows** con SignPath Foundation (amenaza T15, ADR 0010): el workflow de releases firma el `.exe` y el `.msi` cuando el proyecto esté aprobado, con aprobación manual de cada solicitud, y comprueba la firma antes de publicar. La política de firma de código está en `docs/politica-firma-de-codigo.md`.
+- **Pruebas de documentos grandes** (caso crítico 5): un expediente de 500 páginas y un escaneado de 94 MiB recorren la vista previa, la firma LTA, la validación y la cofirma con 1 GiB de heap (`docs/documentos-grandes.md`).
+- Firmar, ampliar y validar usan archivos temporales en lugar de la memoria para el trabajo de DSS, y los borran al terminar. Un documento de 94 MiB ya no necesita 1 GiB de heap: le bastan 640 MiB.
+- Validar distingue las firmas agregadas después («Se agregaron otras firmas») de los campos de formulario llenados después. Cofirmar un documento de 500 páginas ya no dispara la comparación visual de todas las páginas: pasó de 31 s a menos de 1 s.
+- **Corpus de ataques a firmas PDF** de pdf-insecurity.org (USF, ISA, SWA, *shadow* y EAA) en las pruebas (amenaza T9, `docs/ataques-pdf.md`). Encontró tres casos que Validar daba como válidos sin advertencia, corregidos en las entradas siguientes.
+- Validar advierte en la tarjeta cuando se agregaron, cambiaron o quitaron anotaciones después de una firma: una anotación puede tapar o imitar el contenido firmado. Antes solo figuraba en el detalle.
+- Validar advierte si el archivo tiene datos después de su final que no forman parte de ninguna revisión, que otros lectores de PDF podrían mostrar.
+- En documentos de más de 10 páginas, si después de una firma se llenaron campos o se agregaron firmas, Validar compara todas las páginas con la versión firmada. Antes DSS se saltaba esa comparación y un campo llenado con otro contenido pasaba sin advertencia.
+- Con PKCS#11, el PIN se borra de la memoria apenas la tarjeta inicia sesión, también si el PIN es incorrecto (amenaza T4).
+- En Windows, la librería PKCS#11 indicada con `--pkcs11` solo se carga si tiene una firma Authenticode válida (amenaza T5).
+- Cada release incluye su atestación de procedencia como `firmador-vX.Y.Z.intoto.jsonl`, para verificar los instaladores sin consultar a GitHub.
+- La librería PKCS#11 se revisa también en su ruta real (un enlace no esconde una ruta de red ni comillas), `SystemRoot` solo se acepta si es una carpeta local, y en Linux y macOS ninguna carpeta hasta la raíz puede ser modificable por otros usuarios.
+- Solo las versiones estables (`vX.Y.Z`) que están en `main` se envían a firmar, y cada release publica un único `SHA256SUMS.txt`. OSV-Scanner revisa cada semana todas las dependencias fijadas (`deps.yml`).
+- El classpath de compilación usa Guava 33.8.0 (GHSA-xxph-c9ww-hj94); la 33.6.0 que sigue usando el formateador de código está revisada en `gradle/osv-scanner.toml`. La CI valida el wrapper de Gradle en un paso explícito.
+
+
 ## [0.6.0] - 2026-12-12
 
 Fase 6, segunda entrega: editor visual de plantillas, pantalla de ajustes con tema oscuro e historial local de firmas, cada uno probado por el autor con el instalador de Windows.
@@ -143,7 +222,8 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.6.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.7.0...dev
+[0.7.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.3.0...v0.4.0

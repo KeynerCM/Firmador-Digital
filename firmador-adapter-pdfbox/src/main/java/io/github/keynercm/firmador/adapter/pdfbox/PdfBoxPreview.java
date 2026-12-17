@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.pdfbox;
 
+import static io.github.keynercm.firmador.adapter.pdfbox.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PageImage;
 import io.github.keynercm.firmador.domain.PageSize;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -31,8 +33,14 @@ import org.apache.pdfbox.rendering.PDFRenderer;
  */
 public final class PdfBoxPreview implements PdfPreview {
 
-  /** Píxeles máximos de una página dibujada (unos 64 megapíxeles). */
-  static final long MAX_PIXELS = 64L * 1024 * 1024;
+  /**
+   * Píxeles máximos de una página dibujada (unos 32 megapíxeles, 128 MiB de imagen): alcanza para
+   * una hoja A2 a la escala máxima y deja memoria de sobra en un equipo de 4 GB.
+   */
+  static final long MAX_PIXELS = 32L * 1024 * 1024;
+
+  /** Páginas que se aceptan como máximo. */
+  static final int MAX_PAGES = 10_000;
 
   private static final StreamCacheCreateFunction TEMP_FILE_CACHE =
       IOUtils.createTempFileOnlyStreamCache();
@@ -46,13 +54,23 @@ public final class PdfBoxPreview implements PdfPreview {
   public List<PageSize> pageSizes(PdfDocument document) {
     Objects.requireNonNull(document, "document");
     try (PDDocument pdf = open(document)) {
-      List<PageSize> sizes = new ArrayList<>(pdf.getNumberOfPages());
+      // El tamaño inicial no sale de /Count: un PDF de pocos bytes puede declarar 500 millones de
+      // páginas y agotar la memoria al reservar la lista.
+      List<PageSize> sizes = new ArrayList<>();
       for (PDPage page : pdf.getPages()) {
-        sizes.add(visibleSize(page));
+        if (sizes.size() >= MAX_PAGES) {
+          throw new SigningException(
+              tr("El documento tiene más de %d páginas, el máximo que se admite.", MAX_PAGES));
+        }
+        sizes.add(visibleSize(page, sizes.size() + 1));
       }
       return List.copyOf(sizes);
-    } catch (IOException e) {
-      throw new SigningException("No se pudo leer el documento PDF.", e);
+    } catch (SigningException e) {
+      throw e;
+    } catch (IOException | RuntimeException e) {
+      // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
+      // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
+      throw new SigningException(tr("No se pudo leer el documento PDF."), e);
     }
   }
 
@@ -60,23 +78,30 @@ public final class PdfBoxPreview implements PdfPreview {
   public PageImage renderPage(PdfDocument document, int page, double scale) {
     Objects.requireNonNull(document, "document");
     if (!(scale > 0 && scale <= MAX_SCALE)) {
-      throw new IllegalArgumentException("La escala debe estar entre 0 y " + MAX_SCALE);
+      throw new IllegalArgumentException(tr("La escala debe estar entre 0 y %s", MAX_SCALE));
     }
     try (PDDocument pdf = open(document)) {
       if (page < 1 || page > pdf.getNumberOfPages()) {
         throw new SigningException(
-            "La página " + page + " no existe; el documento tiene " + pdf.getNumberOfPages() + ".");
+            tr("La página %d no existe; el documento tiene %d.", page, pdf.getNumberOfPages()));
       }
-      PageSize size = visibleSize(pdf.getPage(page - 1));
-      double pixels = size.width() * scale * size.height() * scale;
-      if (pixels > MAX_PIXELS) {
-        throw new SigningException("La página es demasiado grande para mostrarla a esta escala.");
+      PageSize size = visibleSize(pdf.getPage(page - 1), page);
+      if (pixels(size, scale) > MAX_PIXELS) {
+        throw new SigningException(
+            tr("La página es demasiado grande para mostrarla a esta escala."));
       }
-      BufferedImage image =
-          new PDFRenderer(pdf).renderImage(page - 1, (float) scale, ImageType.RGB);
+      PDFRenderer renderer = new PDFRenderer(pdf);
+      // Las imágenes del PDF se reducen al leerlas si la página se dibuja más chica que ellas: un
+      // escaneo de 10 000 × 10 000 px no se descomprime entero para una miniatura.
+      renderer.setSubsamplingAllowed(true);
+      BufferedImage image = renderer.renderImage(page - 1, (float) scale, ImageType.RGB);
       return new PageImage(toPng(image), image.getWidth(), image.getHeight());
-    } catch (IOException e) {
-      throw new SigningException("No se pudo dibujar la página " + page + ".", e);
+    } catch (SigningException e) {
+      throw e;
+    } catch (IOException | RuntimeException e) {
+      // PDFBox lanza excepciones de ejecución ante estructuras dañadas (por ejemplo, un árbol de
+      // páginas que declara más páginas de las que tiene); se contienen aquí con un mensaje.
+      throw new SigningException(tr("No se pudo dibujar la página %d.", page), e);
     }
   }
 
@@ -85,21 +110,45 @@ public final class PdfBoxPreview implements PdfPreview {
       return Loader.loadPDF(document.content(), "", null, null, TEMP_FILE_CACHE);
     } catch (InvalidPasswordException e) {
       throw new SigningException(
-          "El documento está protegido con contraseña. Quite la protección antes de firmarlo.", e);
+          tr("El documento está protegido con contraseña. Quite la protección antes de firmarlo."),
+          e);
     }
   }
 
-  private static PageSize visibleSize(PDPage page) {
+  /**
+   * Píxeles de la imagen que PDFBox reservaría para la página: cada lado se redondea hacia arriba y
+   * tiene al menos un píxel. Multiplicar los puntos no basta: una página de 10⁵⁷ por 0,01 puntos da
+   * un producto pequeño, pero una imagen de miles de millones de píxeles de ancho por uno de alto
+   * (hallazgo del fuzzing, docs/fuzzing.md).
+   */
+  static double pixels(PageSize size, double scale) {
+    double width = Math.max(1, Math.ceil(size.width() * scale));
+    double height = Math.max(1, Math.ceil(size.height() * scale));
+    return width * height;
+  }
+
+  /**
+   * Tamaño visible de la página. Un PDF dañado o manipulado puede declarar un recuadro sin
+   * superficie (ancho o alto cero) o con números que no son finitos; ese documento se rechaza con
+   * un mensaje en vez de dejar pasar un tamaño inválido (hallazgo del fuzzing, docs/fuzzing.md).
+   */
+  private static PageSize visibleSize(PDPage page, int number) {
     PDRectangle box = page.getCropBox();
+    double width = box.getWidth();
+    double height = box.getHeight();
+    if (!(width > 0 && height > 0 && Double.isFinite(width) && Double.isFinite(height))) {
+      throw new SigningException(
+          tr("La página %d del documento no tiene un tamaño válido: el PDF está dañado.", number));
+    }
     boolean rotated = page.getRotation() % 180 != 0;
-    return rotated
-        ? new PageSize(box.getHeight(), box.getWidth())
-        : new PageSize(box.getWidth(), box.getHeight());
+    return rotated ? new PageSize(height, width) : new PageSize(width, height);
   }
 
   private static byte[] toPng(BufferedImage image) throws IOException {
     try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-      ImageIO.write(image, "png", out);
+      if (!ImageIO.write(image, "png", out)) {
+        throw new IOException("No PNG writer for the page image");
+      }
       return out.toByteArray();
     }
   }

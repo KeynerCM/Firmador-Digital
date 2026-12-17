@@ -32,12 +32,20 @@ final class SettingsFile implements SettingsStore {
   static final String TSA = "tsa";
   static final String THEME = "tema";
   static final String HISTORY = "historial";
+  static final String LANGUAGE = "idioma";
+  static final String PKCS11_LIBRARY = "libreria-pkcs11";
 
   private static final Map<Settings.Theme, String> THEME_NAMES =
       Map.of(
           Settings.Theme.SYSTEM, "sistema",
           Settings.Theme.LIGHT, "claro",
           Settings.Theme.DARK, "oscuro");
+
+  private static final Map<Settings.LanguageChoice, String> LANGUAGE_NAMES =
+      Map.of(
+          Settings.LanguageChoice.SYSTEM, "sistema",
+          Settings.LanguageChoice.SPANISH, "es",
+          Settings.LanguageChoice.ENGLISH, "en");
 
   private final Path file;
   private final Consumer<Settings> apply;
@@ -71,6 +79,9 @@ final class SettingsFile implements SettingsStore {
     properties.setProperty(TSA, settings.timestampAuthority().toString());
     properties.setProperty(THEME, THEME_NAMES.get(settings.theme()));
     properties.setProperty(HISTORY, settings.keepHistory() ? "si" : "no");
+    properties.setProperty(LANGUAGE, LANGUAGE_NAMES.get(settings.language()));
+    properties.setProperty(
+        PKCS11_LIBRARY, settings.pkcs11Library().map(String::valueOf).orElse(""));
     StringWriter text = new StringWriter();
     properties.store(text, "Ajustes de Firmador Digital");
     Path folder = file.toAbsolutePath().getParent();
@@ -86,9 +97,10 @@ final class SettingsFile implements SettingsStore {
   static Settings read(Path file) {
     Properties properties = new Properties();
     try {
-      if (Files.isRegularFile(file) && Files.size(file) <= MAX_BYTES) {
+      if (Files.isRegularFile(file)) {
         properties.load(
-            new StringReader(new String(Files.readAllBytes(file), StandardCharsets.UTF_8)));
+            new StringReader(
+                new String(InputFiles.read(file, MAX_BYTES, ""), StandardCharsets.UTF_8)));
       }
     } catch (IOException | IllegalArgumentException e) {
       // Archivo ilegible o dañado: se usan los valores de fábrica.
@@ -98,7 +110,7 @@ final class SettingsFile implements SettingsStore {
     String suffix = properties.getProperty(SUFFIX, defaults.signedSuffix());
     String tsa = properties.getProperty(TSA, defaults.timestampAuthority().toString()).strip();
     return new Settings(
-        folder(properties.getProperty(OUTPUT_FOLDER, "")),
+        absolutePath(properties.getProperty(OUTPUT_FOLDER, "")),
         Settings.suffixProblem(suffix).isEmpty() ? suffix : defaults.signedSuffix(),
         Settings.timestampAuthorityProblem(tsa).isEmpty()
             ? URI.create(tsa)
@@ -108,10 +120,16 @@ final class SettingsFile implements SettingsStore {
             .map(Map.Entry::getKey)
             .findFirst()
             .orElse(defaults.theme()),
-        !"no".equals(properties.getProperty(HISTORY, "si")));
+        !"no".equals(properties.getProperty(HISTORY, "si")),
+        LANGUAGE_NAMES.entrySet().stream()
+            .filter(entry -> entry.getValue().equals(properties.getProperty(LANGUAGE, "")))
+            .map(Map.Entry::getKey)
+            .findFirst()
+            .orElse(defaults.language()),
+        absolutePath(properties.getProperty(PKCS11_LIBRARY, "")));
   }
 
-  private static Optional<Path> folder(String value) {
+  private static Optional<Path> absolutePath(String value) {
     if (value.isBlank()) {
       return Optional.empty();
     }

@@ -34,6 +34,33 @@ class SignViewModelTest {
   }
 
   @Test
+  void startsWithTheLastSavedTemplateTheUserChose() {
+    fake.savedTemplates.put("Presidencia", FakeUi.template("Presidencia", 180, 60));
+    fake.rememberedTemplate = "Presidencia";
+
+    SignViewModel restored = new SignViewModel(fake.services(), UiExecutor.direct());
+
+    assertThat(restored.templateProperty().get().name()).isEqualTo("Presidencia");
+    assertThat(restored.stampWidthProperty().get()).isEqualTo(180);
+  }
+
+  @Test
+  void fallsBackToTheDefaultWhenTheRememberedTemplateWasDeleted() {
+    fake.rememberedTemplate = "Borrada";
+
+    SignViewModel restored = new SignViewModel(fake.services(), UiExecutor.direct());
+
+    assertThat(restored.templateProperty().get().name()).isEqualTo("Predeterminado");
+  }
+
+  @Test
+  void remembersEachTemplateTheUserChooses() {
+    viewModel.templateProperty().set(FakeUi.template("Acta", 200, 50));
+
+    assertThat(fake.rememberedTemplate).isEqualTo("Acta");
+  }
+
+  @Test
   void openingADocumentPlacesTheStampAtTheBottomRightOfTheLastPage() {
     viewModel.openDocument(FakeUi.INPUT);
 
@@ -176,6 +203,22 @@ class SignViewModelTest {
   }
 
   @Test
+  void aCardErrorClearsTheKeysSoSigningNeedsReadingTheCardAgain() {
+    openAndReadCard();
+    fake.failingDocuments.put(
+        "constancia.pdf",
+        new io.github.keynercm.firmador.domain.TokenException(
+            "El PIN es incorrecto.", new IllegalStateException("CKR_PIN_INCORRECT")));
+
+    viewModel.sign();
+
+    assertThat(viewModel.keys()).isEmpty();
+    assertThat(viewModel.selectedKeyProperty().get()).isNull();
+    assertThat(viewModel.canSignBinding().get()).isFalse();
+    assertThat(viewModel.statusProperty().get().message()).contains("PIN es incorrecto");
+  }
+
+  @Test
   void changingTheTemplateResetsTheStampWidth() {
     viewModel.openDocument(FakeUi.INPUT);
 
@@ -216,6 +259,38 @@ class SignViewModelTest {
     assertThat(viewModel.stampYProperty().get()).isEqualTo(60);
     viewModel.moveStampTo(7, 0, 0);
     assertThat(viewModel.stampPageProperty().get()).isEqualTo(1);
+  }
+
+  @Test
+  void draggingTheStampSnapsItToTheGuidesUnlessTheToleranceIsZero() {
+    viewModel.openDocument(FakeUi.INPUT);
+
+    StampGuides snapped = viewModel.dragStampTo(1, 40, 300, 6);
+
+    assertThat(viewModel.stampPageProperty().get()).isEqualTo(1);
+    assertThat(viewModel.stampXProperty().get()).isEqualTo(36);
+    assertThat(viewModel.stampYProperty().get()).isEqualTo(300);
+    assertThat(snapped.vertical()).hasValue(36);
+    assertThat(snapped.horizontal()).isEmpty();
+
+    StampGuides free = viewModel.dragStampTo(1, 40, 300, 0);
+    assertThat(viewModel.stampXProperty().get()).isEqualTo(40);
+    assertThat(free.vertical()).isEmpty();
+  }
+
+  @Test
+  void draggingPastTheEdgeKeepsTheStampOnThePageWithoutGuides() {
+    viewModel.openDocument(FakeUi.INPUT);
+
+    StampGuides guides = viewModel.dragStampTo(1, 600, 1000, 6);
+
+    assertThat(viewModel.stampXProperty().get()).isEqualTo(612 - 220);
+    assertThat(viewModel.stampYProperty().get()).isEqualTo(792 - 70);
+    assertThat(guides.vertical()).isEmpty();
+    assertThat(guides.horizontal()).isEmpty();
+    StampGuides elsewhere = viewModel.dragStampTo(7, 36, 36, 6);
+    assertThat(viewModel.stampPageProperty().get()).isEqualTo(1);
+    assertThat(elsewhere.x()).isEqualTo(612 - 220);
   }
 
   @Test

@@ -24,6 +24,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 class PdfValidationReportExporterTest {
 
@@ -184,5 +185,67 @@ class PdfValidationReportExporterTest {
     assertThat(PdfValidationReportExporter.clean(hostile)).startsWith("A B C").hasSize(301);
     assertThat(text).contains("No corresponde a un nivel PAdES Baseline");
     assertThat(EXPORTER.format()).isEqualTo(ReportFormat.PDF);
+  }
+
+  @Test
+  @Timeout(10)
+  void aHugeDocumentNameIsShortenedAndDoesNotStallTheReport() throws IOException {
+    // Auditoría v2 (V2-A1): el nombre llegaba sin recortar al ajuste de líneas, que era cúbico.
+    String name = "x".repeat(200_000) + ".pdf";
+
+    String text =
+        text(
+            EXPORTER.export(
+                new DocumentValidation(
+                    name,
+                    "00".repeat(32),
+                    1,
+                    SIGNED,
+                    new ValidationReport(List.of(validSignature("ANA PÉREZ"))))));
+
+    assertThat(text).contains("…").doesNotContain("x".repeat(400));
+  }
+
+  @Test
+  void aLongTimestampAuthorityNameNeverHidesThatTheTimestampIsNotValid() throws IOException {
+    // SEC-A9: el nombre se recortaba junto con lo que venía detrás.
+    String longName = "TSA " + "x".repeat(290);
+    SignatureCheck base = validSignature("ANA PÉREZ");
+    SignatureDetails details = base.details().orElseThrow();
+    SignatureDetails withInvalidTimestamp =
+        new SignatureDetails(
+            details.certificateChain(),
+            details.chainTrusted(),
+            details.signatureIntact(),
+            details.signedDataIntact(),
+            details.revocation(),
+            List.of(new TimestampInfo(TimestampInfo.Kind.SIGNATURE, SIGNED, longName, false)),
+            details.laterChanges(),
+            details.errors(),
+            details.warnings());
+    SignatureCheck check =
+        new SignatureCheck(
+            base.id(),
+            base.signerName(),
+            base.indication(),
+            base.subIndication(),
+            base.level(),
+            base.signingTime(),
+            Optional.of(withInvalidTimestamp));
+
+    String text =
+        text(
+            EXPORTER.export(
+                new DocumentValidation(
+                    "a.pdf", "00".repeat(32), 1, SIGNED, new ValidationReport(List.of(check)))));
+
+    assertThat(text.replaceAll("\\s+", " ")).contains("no válido");
+  }
+
+  @Test
+  void textDirectionCharactersCannotDisguiseANameInTheReport() {
+    assertThat(PdfValidationReportExporter.visibleText("ANA\u202Efdp.exe"))
+        .isEqualTo("ANA fdp.exe");
+    assertThat(PdfValidationReportExporter.clean("a\u2066b\u2028c")).isEqualTo("a b c");
   }
 }

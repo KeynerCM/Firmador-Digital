@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Configuración de artefactos de Firmador Digital en SignPath (docs/politica-firma-de-codigo.md).
+  SignPath guarda su propia copia; esta es la referencia versionada. El artefacto es el ZIP que
+  sube actions/upload-artifact con el EXE y el MSI de Windows.
+  - El MSI: se firman sus lanzadores y luego el MSI, que SignPath vuelve a empaquetar.
+  - El EXE: jpackage lo arma con el MSI adentro; la firma cubre todo el archivo.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <msi-file path="Firmador-*.msi">
+      <pe-file path="**/Firmador.exe">
+        <authenticode-sign/>
+      </pe-file>
+      <pe-file path="**/firmador-consola.exe">
+        <authenticode-sign/>
+      </pe-file>
+      <authenticode-sign/>
+    </msi-file>
+    <pe-file path="Firmador-*.exe">
+      <authenticode-sign/>
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

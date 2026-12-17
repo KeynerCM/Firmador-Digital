@@ -89,4 +89,21 @@ class SettingsTest {
                 Settings.Theme.LIGHT))
         .isInstanceOf(IllegalArgumentException.class);
   }
+
+  @Test
+  void thePkcs11LibraryMustBeAFullPath() {
+    Settings defaults = Settings.defaults();
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            new Settings(
+                defaults.outputFolder(),
+                defaults.signedSuffix(),
+                defaults.timestampAuthority(),
+                defaults.theme(),
+                defaults.keepHistory(),
+                defaults.language(),
+                java.util.Optional.of(java.nio.file.Path.of("libASEP11.so"))))
+        .isInstanceOf(IllegalArgumentException.class);
+    org.assertj.core.api.Assertions.assertThat(defaults.pkcs11Library()).isEmpty();
+  }
 }

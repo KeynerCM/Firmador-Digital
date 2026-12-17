@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.pdfbox;
 
+import static io.github.keynercm.firmador.adapter.pdfbox.Texts.tr;
+
 import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.StampBox;
@@ -14,6 +16,7 @@ import java.awt.FontFormatException;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.geom.AffineTransform;
 import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
@@ -23,6 +26,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Objects;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -84,7 +88,8 @@ public final class Java2dStampRenderer implements StampRenderer {
    * Puntos a píxeles; se multiplica antes de dividir para no redondear de más (240 pt = 1000 px).
    */
   static int pixels(double points) {
-    return (int) Math.ceil(points * DPI / 72.0 - 1e-9);
+    // Al menos un píxel: un sello de medidas casi nulas no puede crear una imagen vacía.
+    return Math.max(1, (int) Math.ceil(points * DPI / 72.0 - 1e-9));
   }
 
   private static void configure(Graphics2D graphics) {
@@ -99,20 +104,46 @@ public final class Java2dStampRenderer implements StampRenderer {
   }
 
   private void drawText(Graphics2D graphics, StampElement.Text element, String text) {
-    if (text.isEmpty()) {
+    String visible = printable(text);
+    if (visible.isEmpty()) {
       return;
     }
     StampBox box = element.box();
     double boxWidth = box.width() * SCALE;
     Font base = (element.bold() ? bold : regular).deriveFont((float) (element.fontSize() * SCALE));
-    Font font = shrinkToFit(graphics, base, text, boxWidth);
+    Font font = shrinkToFit(graphics, base, visible, boxWidth);
     graphics.setFont(font);
     FontMetrics metrics = graphics.getFontMetrics();
-    String fitted = truncate(metrics, text, boxWidth);
+    String fitted = truncate(metrics, visible, boxWidth);
     graphics.setColor(Color.decode(element.color()));
     float x = (float) (box.x() * SCALE);
     float baseline = (float) (box.y() * SCALE + metrics.getAscent());
+    // Nada se dibuja fuera de la caja del elemento, aunque la fuente sea más alta que ella.
+    Shape previous = graphics.getClip();
+    graphics.clip(
+        new Rectangle2D.Double(
+            box.x() * SCALE, box.y() * SCALE, box.width() * SCALE, box.height() * SCALE));
     graphics.drawString(fitted, x, baseline);
+    graphics.setClip(previous);
+  }
+
+  /**
+   * Quita del texto los caracteres de control y de formato, entre ellos los que invierten la
+   * dirección del texto (U+202A–U+202E, U+2066–U+2069): con ellos un nombre o un cargo puede
+   * aparentar otro en el sello.
+   */
+  static String printable(String text) {
+    StringBuilder builder = new StringBuilder();
+    text.codePoints()
+        .filter(codePoint -> {
+          int type = Character.getType(codePoint);
+          return !Character.isISOControl(codePoint)
+              && type != Character.FORMAT
+              && type != Character.LINE_SEPARATOR
+              && type != Character.PARAGRAPH_SEPARATOR;
+        })
+        .forEach(builder::appendCodePoint);
+    return builder.toString().strip();
   }
 
   private static Font shrinkToFit(Graphics2D graphics, Font font, String text, double maxWidth) {
@@ -166,29 +197,41 @@ public final class Java2dStampRenderer implements StampRenderer {
         ImageIO.createImageInputStream(new ByteArrayInputStream(content))) {
       Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
       if (!readers.hasNext()) {
-        throw new SigningException("La imagen del sello no tiene un formato reconocido.");
+        throw new SigningException(tr("La imagen del sello no tiene un formato reconocido."));
       }
       ImageReader reader = readers.next();
       try {
+        // Solo PNG y JPEG, los que admite la plantilla: otros lectores de ImageIO (BMP, GIF, TIFF)
+        // no se usan con imágenes que vienen de fuera.
+        List<String> formats =
+            reader.getOriginatingProvider() == null
+                ? List.of()
+                : List.of(reader.getOriginatingProvider().getFormatNames());
+        if (!formats.contains("png") && !formats.contains("jpeg")) {
+          throw new SigningException(tr("La imagen del sello no tiene un formato reconocido."));
+        }
         reader.setInput(input, true, true);
         int width = reader.getWidth(0);
         int height = reader.getHeight(0);
+        if (width <= 0 || height <= 0) {
+          throw new SigningException(tr("No se pudo leer la imagen del sello."));
+        }
         if (width > MAX_IMAGE_DIMENSION || height > MAX_IMAGE_DIMENSION) {
           throw new SigningException(
-              "La imagen del sello es demasiado grande ("
-                  + width
-                  + "×"
-                  + height
-                  + " px; máximo "
-                  + MAX_IMAGE_DIMENSION
-                  + " px por lado).");
+              tr(
+                  "La imagen del sello es demasiado grande (%d×%d px; máximo %d px por lado).",
+                  width, height, MAX_IMAGE_DIMENSION));
         }
         return reader.read(0);
       } finally {
         reader.dispose();
       }
-    } catch (IOException e) {
-      throw new SigningException("No se pudo leer la imagen del sello.", e);
+    } catch (IOException | RuntimeException e) {
+      if (e instanceof SigningException signing) {
+        throw signing;
+      }
+      // ImageIO lanza excepciones de ejecución ante imágenes dañadas (perfiles de color, rásteres).
+      throw new SigningException(tr("No se pudo leer la imagen del sello."), e);
     }
   }
 

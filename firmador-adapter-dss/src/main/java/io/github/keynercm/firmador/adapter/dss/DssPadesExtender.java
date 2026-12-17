@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import static io.github.keynercm.firmador.adapter.dss.Texts.tr;
+
 import eu.europa.esig.dss.model.DSSDocument;
 import eu.europa.esig.dss.model.InMemoryDocument;
 import eu.europa.esig.dss.pades.PAdESSignatureParameters;
@@ -38,13 +40,14 @@ public final class DssPadesExtender implements SignatureExtender {
       throw new IllegalArgumentException("Solo se puede ampliar a B-T o a un nivel superior");
     }
     if (services.timestampSource().isEmpty()) {
-      throw new SigningException("No hay una autoridad de sellado de tiempo configurada.");
+      throw new SigningException(tr("No hay una autoridad de sellado de tiempo configurada."));
     }
-    PAdESService service = new PAdESService(CertificateVerifiers.forSigning(services));
-    services.timestampSource().ifPresent(service::setTspSource);
     PAdESSignatureParameters parameters = new PAdESSignatureParameters();
     parameters.setSignatureLevel(LevelMapping.toDss(level));
-    try {
+    try (PdfObjFactories.Session session = PdfObjFactories.open()) {
+      PAdESService service = new PAdESService(CertificateVerifiers.forSigning(services));
+      service.setPdfObjFactory(session.factory());
+      services.timestampSource().ifPresent(service::setTspSource);
       DSSDocument extended =
           service.extendDocument(new InMemoryDocument(document.content()), parameters);
       return PdfDocument.of(document.name(), DSSUtils.toByteArray(extended));
@@ -53,24 +56,27 @@ public final class DssPadesExtender implements SignatureExtender {
     }
   }
 
+  /**
+   * Explica el error sin el texto técnico de DSS, que puede traer rutas, direcciones o datos de
+   * certificados (amenaza T12); la causa queda adjunta y se ve con {@code --depurar}.
+   */
   private static String describe(RuntimeException e) {
-    String detail = String.valueOf(e.getMessage());
-    String lower = detail.toLowerCase(Locale.ROOT);
+    String lower = String.valueOf(e.getMessage()).toLowerCase(Locale.ROOT);
+    // «revoked» va antes que «revocation»: un certificado revocado no es un problema de conexión.
+    if (lower.contains("revoked")) {
+      return tr("Algún certificado de las firmas está revocado; no se puede ampliar.");
+    }
     if (lower.contains("timestamp") || lower.contains("tsp")) {
-      return "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo"
-          + " que la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
-          + " nuevo. Detalle: "
-          + detail;
+      return tr(
+          "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo que"
+              + " la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
+              + " nuevo.");
     }
     if (lower.contains("revocation") || lower.contains("ocsp") || lower.contains("crl")) {
-      return "No se pudieron obtener los datos de revocación (OCSP/CRL) de algún certificado."
-          + " Verifique la conexión a internet. Detalle: "
-          + detail;
+      return tr(
+          "No se pudieron obtener los datos de revocación (OCSP/CRL) de algún certificado."
+              + " Verifique la conexión a internet.");
     }
-    if (lower.contains("revoked")) {
-      return "Algún certificado de las firmas está revocado; no se puede ampliar. Detalle: "
-          + detail;
-    }
-    return "No se pudieron ampliar las firmas del documento. Detalle: " + detail;
+    return tr("No se pudieron ampliar las firmas del documento.");
   }
 }

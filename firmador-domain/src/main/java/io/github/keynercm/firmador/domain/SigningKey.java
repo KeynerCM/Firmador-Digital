@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
@@ -38,14 +40,15 @@ public record SigningKey(
     Objects.requireNonNull(certificateChain, "certificateChain");
     Objects.requireNonNull(holderId, "holderId");
     if (id.isBlank()) {
-      throw new IllegalArgumentException("El identificador de la llave no puede estar vacío");
+      throw new IllegalArgumentException(tr("El identificador de la llave no puede estar vacío"));
     }
     if (notAfter.isBefore(notBefore)) {
-      throw new IllegalArgumentException("La vigencia del certificado termina antes de empezar");
+      throw new IllegalArgumentException(
+          tr("La vigencia del certificado termina antes de empezar"));
     }
     certificateChain = List.copyOf(certificateChain);
     if (certificateChain.isEmpty()) {
-      throw new IllegalArgumentException("La cadena de certificados no puede estar vacía");
+      throw new IllegalArgumentException(tr("La cadena de certificados no puede estar vacía"));
     }
   }
 

@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.ActiveContent;
 import io.github.keynercm.firmador.domain.PageSize;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -11,15 +13,19 @@ import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.StampPlacement;
 import io.github.keynercm.firmador.domain.StampTemplate;
 import io.github.keynercm.firmador.domain.StampValues;
+import io.github.keynercm.firmador.domain.TokenException;
 import io.github.keynercm.firmador.domain.VisibleStamp;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.BooleanProperty;
@@ -91,6 +97,9 @@ public final class SignViewModel {
 
   private final BooleanBinding canSign;
 
+  /** Si el usuario ya eligió una plantilla; entonces no se reemplaza por la recordada. */
+  private boolean templateChosen;
+
   /**
    * Crea el ViewModel.
    *
@@ -104,6 +113,51 @@ public final class SignViewModel {
     this.stampWidth.set(template.get().width());
     this.canSign = document.isNotNull().and(selectedKey.isNotNull()).and(busy.not());
     this.template.addListener((observable, previous, next) -> resetStampWidth());
+    this.template.addListener((observable, previous, next) -> rememberTemplate(next));
+    restoreLastTemplate();
+  }
+
+  /**
+   * Vuelve a elegir la última plantilla guardada que usó el usuario, si todavía existe y no eligió
+   * otra mientras se buscaba.
+   */
+  private void restoreLastTemplate() {
+    executor.run(
+        () -> {
+          Optional<String> name = services.templates().lastUsed();
+          if (name.isEmpty()) {
+            return Optional.<StampTemplate>empty();
+          }
+          return services.templates().saved().stream()
+              .filter(saved -> saved.name().equals(name.get()))
+              .findFirst();
+        },
+        found ->
+            found.ifPresent(saved -> {
+              if (!templateChosen) {
+                template.set(saved);
+              }
+            }),
+        error -> {
+          // Si no se puede leer, se sigue con la predeterminada.
+        });
+  }
+
+  private void rememberTemplate(StampTemplate chosen) {
+    templateChosen = true;
+    if (chosen == null) {
+      return;
+    }
+    String name = chosen.name();
+    executor.run(
+        () -> {
+          services.templates().rememberLastUsed(name);
+          return name;
+        },
+        remembered -> {},
+        error -> {
+          // Recordarla es una comodidad: si falla, la firma no se ve afectada.
+        });
   }
 
   /**
@@ -112,7 +166,7 @@ public final class SignViewModel {
    * @param path archivo PDF
    */
   public void openDocument(Path path) {
-    startWork("Abriendo el documento…");
+    startWork(tr("Abriendo el documento…"));
     executor.run(
         () -> {
           PdfDocument loaded = services.files().read(path);
@@ -131,14 +185,14 @@ public final class SignViewModel {
           stampPage.set(opened.pages().size());
           placeStampAtDefault();
           finish(
-              Status.info(opened.document().name() + " · " + opened.pages().size() + " páginas"));
+              Status.info(tr("%s · %d páginas", opened.document().name(), opened.pages().size())));
         },
         this::fail);
   }
 
   /** Lee los certificados de firma vigentes de la tarjeta. */
   public void readCard() {
-    startWork("Leyendo la tarjeta…");
+    startWork(tr("Leyendo la tarjeta…"));
     executor.run(
         () -> {
           try (SignatureToken token = services.tokens().open()) {
@@ -155,8 +209,8 @@ public final class SignViewModel {
                   .orElse(found.isEmpty() ? null : found.getFirst()));
           finish(
               found.isEmpty()
-                  ? Status.error("No se encontraron certificados de firma vigentes.")
-                  : Status.info("Certificado de firma listo."));
+                  ? Status.error(tr("No se encontraron certificados de firma vigentes."))
+                  : Status.info(tr("Certificado de firma listo.")));
         },
         this::fail);
   }
@@ -189,7 +243,7 @@ public final class SignViewModel {
     if (chosenTarget != null && sameFile(chosenTarget, documentPath.get())) {
       status.set(
           Status.error(
-              "Elija un nombre distinto del documento original: el original no se reemplaza."));
+              tr("Elija un nombre distinto del documento original: el original no se reemplaza.")));
       return;
     }
     Path source = documentPath.get();
@@ -201,7 +255,7 @@ public final class SignViewModel {
             optional(reason.get()),
             optional(location.get()),
             visibleStamp.get() ? Optional.of(currentStamp()) : Optional.empty());
-    startWork("Firmando… revise la ventana del PIN y espere el sello de tiempo.");
+    startWork(tr("Firmando… revise la ventana del PIN y espere el sello de tiempo."));
     executor.run(
         () -> {
           PdfDocument signed;
@@ -223,9 +277,14 @@ public final class SignViewModel {
           lastSigned.set(saved.target());
           finish(
               Status.success(
-                  "Documento firmado (PAdES-BASELINE-LTA verificado): "
-                      + saved.target().getFileName()
-                      + (saved.noted() ? "" : ". No se pudo anotar en el historial.")));
+                  saved.noted()
+                      ? tr(
+                          "Documento firmado (PAdES-BASELINE-LTA verificado): %s",
+                          saved.target().getFileName())
+                      : tr(
+                          "Documento firmado (PAdES-BASELINE-LTA verificado): %s. No se pudo"
+                              + " anotar en el historial.",
+                          saved.target().getFileName())));
         },
         this::fail);
   }
@@ -262,6 +321,29 @@ public final class SignViewModel {
       stampPage.set(page);
       moveStamp(x, y);
     }
+  }
+
+  /**
+   * Arrastra el sello a una página y posición, atrayéndolo a las guías de alineación cercanas: los
+   * márgenes de las posiciones rápidas y el centro de la página.
+   *
+   * @param page número de página, desde 1
+   * @param x distancia deseada al borde izquierdo, en puntos
+   * @param y distancia deseada al borde superior, en puntos
+   * @param tolerance distancia máxima para atraer el sello a una guía, en puntos; 0 lo deja libre
+   * @return la posición final del sello y las guías en las que quedó, para dibujarlas
+   */
+  public StampGuides dragStampTo(int page, double x, double y, double tolerance) {
+    PageSize size = pageSize(page);
+    if (size == null) {
+      return StampGuides.none(stampX.get(), stampY.get());
+    }
+    double width = stampWidth.get();
+    double height = stampHeight();
+    StampGuides snapped =
+        StampGuides.snap(size, x, y, width, height, DEFAULT_MARGIN, Math.max(0, tolerance));
+    moveStampTo(page, snapped.x(), snapped.y());
+    return StampGuides.at(size, stampX.get(), stampY.get(), width, height, DEFAULT_MARGIN);
   }
 
   /**
@@ -343,16 +425,27 @@ public final class SignViewModel {
    * @return el sello dibujado
    */
   public RenderedStamp renderStampPreview() {
+    return stampPreviewTask().get();
+  }
+
+  /**
+   * Trabajo que dibuja el sello. Los datos se toman ahora, en el hilo de la interfaz; el trabajo
+   * solo dibuja, así que puede correr en segundo plano sin leer propiedades de JavaFX.
+   *
+   * @return el trabajo
+   */
+  public Supplier<RenderedStamp> stampPreviewTask() {
     SigningKey key = selectedKey.get();
     StampValues values =
         new StampValues(
-            key == null ? "Nombre del firmante" : StampValues.displayName(key.subjectName()),
+            key == null ? tr("Nombre del firmante") : StampValues.displayName(key.subjectName()),
             key == null ? Optional.of("0-0000-0000") : key.holderId().map(StampValues::displayId),
             ZonedDateTime.now(services.clock()),
             optional(position.get()),
             optional(reason.get()),
             optional(location.get()));
-    return services.stampRenderer().render(currentStamp(), values);
+    VisibleStamp stamp = currentStamp();
+    return () -> services.stampRenderer().render(stamp, values);
   }
 
   /**
@@ -392,9 +485,19 @@ public final class SignViewModel {
   }
 
   static boolean sameFile(Path first, Path second) {
-    return first != null
-        && second != null
-        && first.toAbsolutePath().normalize().equals(second.toAbsolutePath().normalize());
+    if (first == null || second == null) {
+      return false;
+    }
+    if (first.toAbsolutePath().normalize().equals(second.toAbsolutePath().normalize())) {
+      return true;
+    }
+    // Rutas distintas pueden ser el mismo archivo: mayúsculas en Windows, enlaces simbólicos o
+    // enlaces duros.
+    try {
+      return Files.exists(first) && Files.exists(second) && Files.isSameFile(first, second);
+    } catch (IOException e) {
+      return false;
+    }
   }
 
   private static SigningKey sameKey(List<SigningKey> available, SigningKey chosen) {
@@ -403,7 +506,7 @@ public final class SignViewModel {
         .findFirst()
         .orElseThrow(() ->
             new SigningException(
-                "El certificado elegido ya no está disponible. Vuelva a leer la tarjeta."));
+                tr("El certificado elegido ya no está disponible. Vuelva a leer la tarjeta.")));
   }
 
   private static SignatureRequest withKey(SignatureRequest request, SigningKey key) {
@@ -422,7 +525,21 @@ public final class SignViewModel {
   }
 
   private void fail(Throwable error) {
+    // Si falló la tarjeta (PIN, lector, tarjeta retirada), las llaves leídas ya no sirven: se
+    // quitan para que «Firmar» no siga habilitado como si nada y haya que volver a leerla.
+    if (error instanceof TokenException) {
+      forgetKeys();
+    }
     finish(Status.error(Status.messageOf(error)));
+  }
+
+  /**
+   * Quita las llaves leídas de la tarjeta: tras un problema con ella (PIN, lector, tarjeta
+   * retirada) ya no sirven y hay que volver a leerla.
+   */
+  public void forgetKeys() {
+    keys.clear();
+    selectedKey.set(null);
   }
 
   private static Optional<String> optional(String text) {
@@ -543,7 +660,7 @@ public final class SignViewModel {
     return Bindings.createStringBinding(
         () ->
             selectedKey.get() == null
-                ? "Sin tarjeta leída"
+                ? tr("Sin tarjeta leída")
                 : StampValues.displayName(selectedKey.get().subjectName()),
         selectedKey);
   }

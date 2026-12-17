@@ -7,8 +7,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.keynercm.firmador.domain.Indication;
+import io.github.keynercm.firmador.domain.LaterChange;
 import io.github.keynercm.firmador.domain.PdfDocument;
+import io.github.keynercm.firmador.domain.RevocationInfo;
 import io.github.keynercm.firmador.domain.SignatureCheck;
+import io.github.keynercm.firmador.domain.SignatureDetails;
 import io.github.keynercm.firmador.domain.SignatureExtender;
 import io.github.keynercm.firmador.domain.SignatureLevel;
 import io.github.keynercm.firmador.domain.SignatureValidator;
@@ -16,6 +19,8 @@ import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.ValidationReport;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class ExtendToLongTermUseCaseTest {
@@ -117,6 +122,75 @@ class ExtendToLongTermUseCaseTest {
   }
 
   @Test
+  void discardsAResultWithAnUnexpectedExtraSignature() {
+    // SEC-M12: ampliar solo agrega sellos de tiempo, nunca firmas.
+    ExtendToLongTermUseCase useCase =
+        new ExtendToLongTermUseCase(
+            new RecordingExtender(),
+            validator(
+                report(check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B)),
+                report(
+                    check("a", Indication.TOTAL_PASSED, SignatureLevel.B_LTA),
+                    check("intrusa", Indication.TOTAL_PASSED, SignatureLevel.B_LTA))));
+
+    assertThatThrownBy(() -> useCase.extend(UNSIGNED))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("no coinciden con las originales");
+  }
+
+  @Test
+  void refusesToExtendADocumentWithSuspiciousChanges() {
+    SignatureCheck tampered =
+        withAnnotationsAdded(check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B));
+    RecordingExtender extender = new RecordingExtender();
+    ExtendToLongTermUseCase useCase =
+        new ExtendToLongTermUseCase(extender, validator(report(tampered), report()));
+
+    assertThatThrownBy(() -> useCase.extend(UNSIGNED))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("cambios sospechosos");
+    assertThat(extender.calls).isZero();
+  }
+
+  @Test
+  void discardsAResultWithSuspiciousChanges() {
+    ExtendToLongTermUseCase useCase =
+        new ExtendToLongTermUseCase(
+            new RecordingExtender(),
+            validator(
+                report(check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B)),
+                report(
+                    withAnnotationsAdded(
+                        check("a", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)))));
+
+    assertThatThrownBy(() -> useCase.extend(UNSIGNED))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("cambios sospechosos")
+        .hasMessageContaining("no se guardó");
+  }
+
+  private static SignatureCheck withAnnotationsAdded(SignatureCheck base) {
+    return new SignatureCheck(
+        base.id(),
+        base.signerName(),
+        base.indication(),
+        base.subIndication(),
+        base.level(),
+        base.signingTime(),
+        Optional.of(
+            new SignatureDetails(
+                List.of(),
+                true,
+                true,
+                true,
+                RevocationInfo.unknown(),
+                List.of(),
+                Set.of(LaterChange.ANNOTATIONS),
+                List.of(),
+                List.of())));
+  }
+
+  @Test
   void discardsAResultThatLostASignature() {
     ExtendToLongTermUseCase useCase =
         new ExtendToLongTermUseCase(
@@ -152,6 +226,11 @@ class ExtendToLongTermUseCaseTest {
                 report(
                     check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B),
                     check("b", Indication.TOTAL_FAILED, SignatureLevel.B_B))))
+        .isFalse();
+    assertThat(
+            ExtendToLongTermUseCase.canExtend(
+                report(
+                    withAnnotationsAdded(check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B)))))
         .isFalse();
   }
 }

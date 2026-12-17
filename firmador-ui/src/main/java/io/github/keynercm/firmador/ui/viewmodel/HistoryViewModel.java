@@ -1,13 +1,18 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
-import io.github.keynercm.firmador.domain.PdfDocument;
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+import static io.github.keynercm.firmador.ui.i18n.Texts.translatable;
+import static io.github.keynercm.firmador.ui.i18n.Texts.translate;
+
 import io.github.keynercm.firmador.domain.SigningRecord;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.security.MessageDigest;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
@@ -37,13 +42,13 @@ public final class HistoryViewModel {
   /** Estado del archivo firmado comparado con el resumen anotado al firmarlo. */
   public enum FileState {
     /** Todavía se está revisando. */
-    CHECKING("Revisando…"),
+    CHECKING(translatable("Revisando…")),
     /** El archivo tiene el mismo SHA-256 que al firmarlo. */
-    INTACT("Sin cambios desde la firma"),
+    INTACT(translatable("Sin cambios desde la firma")),
     /** El archivo cambió; por ejemplo, se le agregó otra firma o se amplió a largo plazo. */
-    CHANGED("Cambió después de firmarlo (otra firma, ampliación o edición)"),
+    CHANGED(translatable("Cambió después de firmarlo (otra firma, ampliación o edición)")),
     /** El archivo ya no está en esa ruta. */
-    MISSING("No se encuentra en esa ruta");
+    MISSING(translatable("No se encuentra en esa ruta"));
 
     private final String description;
 
@@ -53,7 +58,7 @@ public final class HistoryViewModel {
 
     /** {@return descripción para el usuario} */
     public String description() {
-      return description;
+      return translate(description);
     }
   }
 
@@ -82,12 +87,14 @@ public final class HistoryViewModel {
     }
   }
 
-  private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
+  /** Firmas recientes que se muestran en la pantalla de inicio. */
+  public static final int RECENT_COUNT = 5;
 
   private final UiServices services;
   private final UiExecutor executor;
   private final ObservableList<Row> rows = FXCollections.observableArrayList();
   private final FilteredList<Row> visible = new FilteredList<>(rows, row -> true);
+  private final ObservableList<Row> recent = FXCollections.observableArrayList();
   private final StringProperty search = new SimpleStringProperty("");
   private final ObjectProperty<Status> status = new SimpleObjectProperty<>();
   private final BooleanProperty busy = new SimpleBooleanProperty();
@@ -105,18 +112,22 @@ public final class HistoryViewModel {
     this.services = Objects.requireNonNull(services, "services");
     this.executor = Objects.requireNonNull(executor, "executor");
     search.addListener((observable, previous, next) -> visible.setPredicate(this::matches));
+    rows.addListener(
+        (javafx.beans.InvalidationListener)
+            observable -> recent.setAll(rows.subList(0, Math.min(RECENT_COUNT, rows.size()))));
     summary =
         Bindings.createStringBinding(
             () -> {
               if (rows.isEmpty()) {
-                return "Todavía no hay firmas anotadas.";
+                return tr("Todavía no hay firmas anotadas.");
               }
-              String total = rows.size() == 1 ? "1 firma" : rows.size() + " firmas";
-              return visible.size() == rows.size() ? total : visible.size() + " de " + total;
+              String total = rows.size() == 1 ? tr("1 firma") : tr("%d firmas", rows.size());
+              return visible.size() == rows.size() ? total : tr("%d de %s", visible.size(), total);
             },
             rows,
             visible);
-    status.set(Status.info("Solo se anotan el nombre, la ruta y el SHA-256; nunca el documento."));
+    status.set(
+        Status.info(tr("Solo se anotan el nombre, la ruta y el SHA-256; nunca el documento.")));
   }
 
   /** Lee el historial y revisa en segundo plano si cada archivo firmado sigue igual. */
@@ -135,8 +146,12 @@ public final class HistoryViewModel {
           check(List.copyOf(rows), current);
         },
         error -> {
+          // Un error de una lectura vieja no pisa el resultado de la más reciente.
+          if (current != generation.get()) {
+            return;
+          }
           busy.set(false);
-          status.set(Status.error("No se pudo leer el historial: " + Status.messageOf(error)));
+          status.set(Status.error(tr("No se pudo leer el historial: %s", Status.messageOf(error))));
         });
   }
 
@@ -144,7 +159,7 @@ public final class HistoryViewModel {
     if (toCheck.isEmpty()) {
       return;
     }
-    executor.run(
+    executor.runInBackground(
         () -> {
           for (Row row : toCheck) {
             if (current != generation.get()) {
@@ -161,8 +176,14 @@ public final class HistoryViewModel {
 
   private FileState stateOf(SigningRecord record) {
     try {
-      PdfDocument document = services.files().read(Path.of(record.signedPath()));
-      return document.sha256().equals(record.sha256()) ? FileState.INTACT : FileState.CHANGED;
+      String sha256 = services.files().sha256(Path.of(record.signedPath()));
+      // Comparación en tiempo constante; no es un secreto, pero así no hay excepciones que
+      // justificar.
+      return MessageDigest.isEqual(
+              sha256.getBytes(StandardCharsets.US_ASCII),
+              record.sha256().getBytes(StandardCharsets.US_ASCII))
+          ? FileState.INTACT
+          : FileState.CHANGED;
     } catch (NoSuchFileException | InvalidPathException e) {
       return FileState.MISSING;
     } catch (IOException | RuntimeException e) {
@@ -184,9 +205,9 @@ public final class HistoryViewModel {
         },
         removed -> {
           rows.remove(removed);
-          status.set(Status.success("Se quitó del historial; el documento no se tocó."));
+          status.set(Status.success(tr("Se quitó del historial; el documento no se tocó.")));
         },
-        error -> status.set(Status.error("No se pudo quitar: " + Status.messageOf(error))));
+        error -> status.set(Status.error(tr("No se pudo quitar: %s", Status.messageOf(error)))));
   }
 
   /** Borra todo el historial; los documentos no se tocan. */
@@ -199,9 +220,9 @@ public final class HistoryViewModel {
         ignored -> {
           generation.incrementAndGet();
           rows.clear();
-          status.set(Status.success("Historial borrado. Los documentos no se tocaron."));
+          status.set(Status.success(tr("Historial borrado. Los documentos no se tocaron.")));
         },
-        error -> status.set(Status.error("No se pudo borrar: " + Status.messageOf(error))));
+        error -> status.set(Status.error(tr("No se pudo borrar: %s", Status.messageOf(error)))));
   }
 
   private boolean matches(Row row) {
@@ -222,7 +243,13 @@ public final class HistoryViewModel {
    * @return por ejemplo «12/12/2026 09:00»
    */
   public String when(Row row) {
-    return DATE.format(row.record().signedAt().atZone(services.clock().getZone()));
+    return DateTimeFormatter.ofPattern(tr("dd/MM/yyyy HH:mm"), Locale.ROOT)
+        .format(row.record().signedAt().atZone(services.clock().getZone()));
+  }
+
+  /** {@return las últimas firmas, sin filtrar, para la pantalla de inicio} */
+  public ObservableList<Row> recent() {
+    return recent;
   }
 
   /** {@return filas que cumplen la búsqueda, de la más reciente a la más antigua} */

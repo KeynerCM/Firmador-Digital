@@ -1,16 +1,16 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.domain.CertificateInfo;
 import io.github.keynercm.firmador.domain.DocumentValidation;
 import io.github.keynercm.firmador.domain.LaterChange;
-import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureCheck;
 import io.github.keynercm.firmador.domain.SignatureDetails;
 import io.github.keynercm.firmador.domain.TimestampInfo;
 import io.github.keynercm.firmador.domain.ValidationReportExporter.ReportFormat;
 import java.io.IOException;
 import java.io.PrintWriter;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -59,16 +59,16 @@ final class ValidateCommand implements Callable<Integer> {
   public Integer call() throws IOException {
     PrintWriter out = spec.commandLine().getOut();
     ReportFormat format = reportFile == null ? null : formatOf(reportFile);
+    if (reportFile != null) {
+      OutputFiles.requireWritable(reportFile, overwrite);
+    }
     DocumentValidation validation =
-        wiring
-            .validateDocument()
-            .validateInDetail(
-                PdfDocument.of(String.valueOf(file.getFileName()), Files.readAllBytes(file)));
+        wiring.validateDocument().validateInDetail(InputFiles.readPdf(file));
     print(out, validation, wiring.clock().getZone());
     if (reportFile != null) {
       byte[] report = wiring.exporter(format).export(validation);
       OutputFiles.writeAtomically(reportFile, report, overwrite);
-      out.println("Informe guardado: " + reportFile.toAbsolutePath());
+      out.println(tr("Informe guardado: %s", reportFile.toAbsolutePath()));
     }
     return validation.allValidLongTerm() ? 0 : 1;
   }
@@ -80,31 +80,32 @@ final class ValidateCommand implements Callable<Integer> {
         return format;
       }
     }
-    throw new IllegalArgumentException("El informe debe terminar en .pdf o .json: " + path);
+    throw new IllegalArgumentException(tr("El informe debe terminar en .pdf o .json: %s", path));
   }
 
   static void print(PrintWriter out, DocumentValidation validation, ZoneId zone) {
     DateTimeFormatter time =
-        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss xxx", Locale.ROOT).withZone(zone);
-    DateTimeFormatter date = DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT).withZone(zone);
+        DateTimeFormatter.ofPattern(tr("dd/MM/yyyy HH:mm:ss xxx"), Locale.ROOT).withZone(zone);
+    DateTimeFormatter date =
+        DateTimeFormatter.ofPattern(tr("dd/MM/yyyy"), Locale.ROOT).withZone(zone);
     List<SignatureCheck> signatures = validation.report().signatures();
-    out.println("Documento: " + validation.documentName());
+    out.println(tr("Documento: %s", validation.documentName()));
     out.println("SHA-256: " + validation.sha256());
     if (signatures.isEmpty()) {
-      out.println("El documento no tiene firmas.");
+      out.println(tr("El documento no tiene firmas."));
       return;
     }
     for (int i = 0; i < signatures.size(); i++) {
       SignatureCheck check = signatures.get(i);
-      out.printf("%nFirma %d de %d: %s%n", i + 1, signatures.size(), check.signerName());
-      out.println("  veredicto: " + check.verdict().description());
+      out.print(tr("%nFirma %d de %d: %s%n", i + 1, signatures.size(), check.signerName()));
+      out.println(tr("  veredicto: %s", check.verdict().description()));
       out.println(
-          "  resultado: "
-              + check.indication()
-              + check.subIndication().map(sub -> " (" + sub + ")").orElse(""));
-      out.println("  nivel: " + check.level().map(Enum::name).orElse("no PAdES Baseline"));
-      out.println("  validez a largo plazo: " + (check.isValidLongTerm() ? "sí" : "no"));
-      check.signingTime().ifPresent(at -> out.println("  hora declarada: " + time.format(at)));
+          tr(
+              "  resultado: %s%s",
+              check.indication(), check.subIndication().map(sub -> " (" + sub + ")").orElse("")));
+      out.println(tr("  nivel: %s", check.level().map(Enum::name).orElse(tr("no PAdES Baseline"))));
+      out.println(tr("  validez a largo plazo: %s", check.isValidLongTerm() ? tr("sí") : tr("no")));
+      check.signingTime().ifPresent(at -> out.println(tr("  hora declarada: %s", time.format(at))));
       check.details().ifPresent(details -> printDetails(out, details, time, date));
     }
   }
@@ -112,30 +113,34 @@ final class ValidateCommand implements Callable<Integer> {
   private static void printDetails(
       PrintWriter out, SignatureDetails details, DateTimeFormatter time, DateTimeFormatter date) {
     out.println(
-        "  hora certificada: "
-            + details
+        tr(
+            "  hora certificada: %s",
+            details
                 .certifiedTime()
                 .map(time::format)
                 .orElse(
                     details.timestamps().isEmpty()
-                        ? "sin sello de tiempo"
-                        : "ningún sello de tiempo es válido"));
+                        ? tr("sin sello de tiempo")
+                        : tr("ningún sello de tiempo es válido"))));
     details
         .signer()
         .ifPresent((CertificateInfo certificate) ->
             out.println(
-                "  certificado: emitido por "
-                    + certificate.issuerName()
-                    + ", vigente hasta "
-                    + date.format(certificate.notAfter())));
-    out.println("  cadena de confianza: " + (details.chainTrusted() ? "sí" : "no"));
+                tr(
+                    "  certificado: emitido por %s, vigente hasta %s",
+                    certificate.issuerName(), date.format(certificate.notAfter()))));
+    out.println(tr("  cadena de confianza: %s", details.chainTrusted() ? tr("sí") : tr("no")));
     out.println(
-        "  integridad: "
-            + (details.signatureIntact() && details.signedDataIntact() ? "intacta" : "alterada"));
+        tr(
+            "  integridad: %s",
+            details.signatureIntact() && details.signedDataIntact()
+                ? tr("intacta")
+                : tr("alterada")));
     out.println(
-        "  revocación: "
-            + details.revocation().status().description()
-            + details.revocation().source().map(source -> " (" + source + ")").orElse(""));
+        tr(
+            "  revocación: %s%s",
+            details.revocation().status().description(),
+            details.revocation().source().map(source -> " (" + source + ")").orElse("")));
     for (TimestampInfo timestamp : details.timestamps()) {
       out.println(
           "  "
@@ -144,13 +149,13 @@ final class ValidateCommand implements Callable<Integer> {
               + time.format(timestamp.productionTime())
               + ", "
               + timestamp.producer()
-              + (timestamp.valid() ? "" : " (no válido)"));
+              + (timestamp.valid() ? "" : tr(" (no válido)")));
     }
     if (details.laterChanges().isEmpty()) {
-      out.println("  cambios posteriores: ninguno");
+      out.println(tr("  cambios posteriores: ninguno"));
     } else {
       for (LaterChange change : details.laterChanges()) {
-        out.println("  cambio posterior: " + change.description());
+        out.println(tr("  cambio posterior: %s", change.description()));
       }
     }
   }

@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.pdfbox;
 
+import static io.github.keynercm.firmador.adapter.pdfbox.Texts.tr;
+
 import io.github.keynercm.firmador.domain.CertificateInfo;
 import io.github.keynercm.firmador.domain.DocumentValidation;
 import io.github.keynercm.firmador.domain.LaterChange;
@@ -17,8 +19,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -59,7 +63,6 @@ public final class PdfValidationReportExporter implements ValidationReportExport
 
   private final ZoneId zone;
   private final String generator;
-  private final DateTimeFormatter dateTime;
 
   /**
    * Crea el exportador.
@@ -70,8 +73,13 @@ public final class PdfValidationReportExporter implements ValidationReportExport
   public PdfValidationReportExporter(ZoneId zone, String generator) {
     this.zone = Objects.requireNonNull(zone, "zone");
     this.generator = Objects.requireNonNull(generator, "generator");
-    this.dateTime =
-        DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss '(UTC'xxx')'", Locale.ROOT).withZone(zone);
+  }
+
+  /** Fecha y hora con la zona, en el formato del idioma actual. */
+  private String dateTime(Instant instant) {
+    return DateTimeFormatter.ofPattern(tr("dd/MM/yyyy HH:mm:ss '(UTC'xxx')'"), Locale.ROOT)
+        .withZone(zone)
+        .format(instant);
   }
 
   @Override
@@ -86,44 +94,45 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       PDType0Font regular = loadFont(document, "fonts/NotoSans-Regular.ttf");
       PDType0Font bold = loadFont(document, "fonts/NotoSans-Bold.ttf");
-      Layout layout = new Layout(document, regular, bold);
-      write(layout, validation);
-      layout.finish(footer(validation));
+      try (Layout layout = new Layout(document, regular, bold)) {
+        write(layout, validation);
+        layout.finish(footer(validation));
+      }
       describe(document, validation);
       document.save(out);
       return out.toByteArray();
     } catch (IOException e) {
-      throw new SigningException("No se pudo generar el informe PDF: " + e.getMessage(), e);
+      throw new SigningException(tr("No se pudo generar el informe PDF."), e);
     }
   }
 
   private void write(Layout layout, DocumentValidation validation) throws IOException {
-    layout.title("Informe de validación de firmas");
+    layout.title(tr("Informe de validación de firmas"));
     layout.paragraph(
-        "Validación PAdES con EU DSS contra la raíz nacional de Costa Rica.", MUTED, BODY_SIZE);
+        tr("Validación PAdES con EU DSS contra la raíz nacional de Costa Rica."), MUTED, BODY_SIZE);
     layout.space(10);
 
-    layout.heading("Documento", PRIMARY);
-    layout.field("Nombre", validation.documentName());
+    layout.heading(tr("Documento"), PRIMARY);
+    layout.field(tr("Nombre"), clean(validation.documentName()));
     layout.field("SHA-256", validation.sha256());
     layout.field(
-        "Tamaño", String.format(Locale.ROOT, "%,d bytes", validation.size()).replace(',', ' '));
-    layout.field("Validado el", dateTime.format(validation.validatedAt()));
+        tr("Tamaño"), String.format(Locale.ROOT, "%,d bytes", validation.size()).replace(',', ' '));
+    layout.field(tr("Validado el"), dateTime(validation.validatedAt()));
     layout.space(8);
 
     List<SignatureCheck> signatures = validation.report().signatures();
     long longTerm = signatures.stream().filter(SignatureCheck::isValidLongTerm).count();
     if (signatures.isEmpty()) {
-      layout.banner("El documento no tiene firmas.", MUTED);
+      layout.banner(tr("El documento no tiene firmas."), MUTED);
     } else if (longTerm == signatures.size()) {
       layout.banner(
           signatures.size() == 1
-              ? "La firma es válida a largo plazo."
-              : "Las " + signatures.size() + " firmas son válidas a largo plazo.",
+              ? tr("La firma es válida a largo plazo.")
+              : tr("Las %d firmas son válidas a largo plazo.", signatures.size()),
           OK);
     } else {
       layout.banner(
-          longTerm + " de " + signatures.size() + " firmas son válidas a largo plazo.", WARN);
+          tr("%d de %d firmas son válidas a largo plazo.", longTerm, signatures.size()), WARN);
     }
 
     for (int i = 0; i < signatures.size(); i++) {
@@ -133,10 +142,11 @@ public final class PdfValidationReportExporter implements ValidationReportExport
 
     layout.space(16);
     layout.paragraph(
-        "Este informe resume la validación técnica hecha por Firmador Digital en el momento"
-            + " indicado. Los mensajes del motor de validación se muestran como los entrega EU DSS"
-            + " (en inglés). Para efectos oficiales, el documento también puede verificarse en el"
-            + " validador del Banco Central de Costa Rica.",
+        tr(
+            "Este informe resume la validación técnica hecha por Firmador Digital en el momento"
+                + " indicado. Los mensajes del motor de validación se muestran como los entrega EU"
+                + " DSS (en inglés). Para efectos oficiales, el documento también puede verificarse"
+                + " en el validador del Banco Central de Costa Rica."),
         MUTED,
         8.5f);
   }
@@ -149,43 +159,46 @@ public final class PdfValidationReportExporter implements ValidationReportExport
           case VALID_SHORT_TERM, INDETERMINATE -> WARN;
           case INVALID -> ERROR;
         };
-    layout.heading(
-        "Firma " + number + " de " + total + " · " + check.verdict().description(), tone);
+    layout.heading(tr("Firma %d de %d · %s", number, total, check.verdict().description()), tone);
     Optional<SignatureDetails> details = check.details();
     Optional<CertificateInfo> signer = details.flatMap(SignatureDetails::signer);
 
     if (details.map(SignatureDetails::hasSuspiciousChanges).orElse(false)) {
       layout.field(
-          "Atención",
-          "El documento tuvo cambios después de esta firma que pueden alterar lo que se ve. Revise"
-              + " los cambios posteriores.");
+          tr("Atención"),
+          tr(
+              "El documento tuvo cambios después de esta firma que pueden alterar lo que se ve."
+                  + " Revise los cambios posteriores."));
     }
-    layout.field("Firmante", clean(check.signerName()));
-    signer.flatMap(CertificateInfo::holderId).ifPresent(id -> layout.field("Identificación", id));
+    layout.field(tr("Firmante"), clean(check.signerName()));
+    signer
+        .flatMap(CertificateInfo::holderId)
+        .ifPresent(id -> layout.field(tr("Identificación"), clean(id)));
     layout.field(
-        "Nivel",
+        tr("Nivel"),
         check
             .level()
             .map(level -> "PAdES-BASELINE-" + level.name().substring(2))
-            .orElse("No corresponde a un nivel PAdES Baseline"));
+            .orElse(tr("No corresponde a un nivel PAdES Baseline")));
     layout.field(
-        "Resultado técnico",
+        tr("Resultado técnico"),
         check.indication().name() + check.subIndication().map(sub -> " / " + sub).orElse(""));
     layout.field(
-        "Hora declarada",
-        check.signingTime().map(dateTime::format).orElse("No declarada por el firmante"));
+        tr("Hora declarada"),
+        check.signingTime().map(this::dateTime).orElse(tr("No declarada por el firmante")));
     layout.field(
-        "Hora certificada",
+        tr("Hora certificada"),
         details
             .flatMap(SignatureDetails::certifiedTime)
-            .map(dateTime::format)
+            .map(this::dateTime)
             .orElse(
                 details
                         .map(SignatureDetails::timestamps)
                         .filter(list -> !list.isEmpty())
                         .isPresent()
-                    ? "Ningún sello de tiempo es válido: no hay prueba confiable de cuándo se firmó"
-                    : "Sin sello de tiempo: no hay prueba de cuándo se firmó"));
+                    ? tr(
+                        "Ningún sello de tiempo es válido: no hay prueba confiable de cuándo se firmó")
+                    : tr("Sin sello de tiempo: no hay prueba de cuándo se firmó")));
 
     if (details.isEmpty()) {
       return;
@@ -193,55 +206,57 @@ public final class PdfValidationReportExporter implements ValidationReportExport
     SignatureDetails detail = details.get();
     signer.ifPresent(certificate ->
         layout.field(
-            "Certificado",
-            "Emitido por "
-                + clean(certificate.issuerName())
-                + " · serie "
-                + clean(certificate.serialNumber())
-                + " · vigente del "
-                + date(certificate.notBefore())
-                + " al "
-                + date(certificate.notAfter())));
+            tr("Certificado"),
+            tr(
+                "Emitido por %s · serie %s · vigente del %s al %s",
+                clean(certificate.issuerName()),
+                clean(certificate.serialNumber()),
+                date(certificate.notBefore()),
+                date(certificate.notAfter()))));
     layout.field(
-        "Cadena de confianza",
+        tr("Cadena de confianza"),
         detail.chainTrusted()
-            ? "Llega a una raíz de confianza"
-            : "No llega a una raíz de confianza");
-    layout.field("Integridad", integrity(detail));
+            ? tr("Llega a una raíz de confianza")
+            : tr("No llega a una raíz de confianza"));
+    layout.field(tr("Integridad"), integrity(detail));
     layout.field(
-        "Revocación",
+        tr("Revocación"),
         detail.revocation().status().description()
-            + detail.revocation().source().map(source -> " · según " + source).orElse("")
-            + detail.revocation().producedAt().map(at -> " del " + dateTime.format(at)).orElse("")
+            + detail
+                .revocation()
+                .source()
+                .map(source -> tr(" · según %s", clean(source)))
+                .orElse("")
+            + detail.revocation().producedAt().map(at -> tr(" del %s", dateTime(at))).orElse("")
             + detail
                 .revocation()
                 .revokedAt()
-                .map(at -> " · revocado el " + dateTime.format(at))
+                .map(at -> tr(" · revocado el %s", dateTime(at)))
                 .orElse(""));
     layout.field(
-        "Sellos de tiempo",
-        detail.timestamps().isEmpty() ? List.of("Ninguno") : timestamps(detail.timestamps()));
+        tr("Sellos de tiempo"),
+        detail.timestamps().isEmpty() ? List.of(tr("Ninguno")) : timestamps(detail.timestamps()));
     layout.field(
-        "Cambios posteriores",
+        tr("Cambios posteriores"),
         detail.laterChanges().isEmpty()
-            ? List.of("Ninguno: el documento no cambió después de esta firma")
+            ? List.of(tr("Ninguno: el documento no cambió después de esta firma"))
             : detail.laterChanges().stream().map(LaterChange::description).toList());
     if (!detail.errors().isEmpty()) {
-      layout.field("Errores (DSS)", messages(detail.errors()));
+      layout.field(tr("Errores (DSS)"), messages(detail.errors()));
     }
     if (!detail.warnings().isEmpty()) {
-      layout.field("Advertencias (DSS)", messages(detail.warnings()));
+      layout.field(tr("Advertencias (DSS)"), messages(detail.warnings()));
     }
   }
 
   private static String integrity(SignatureDetails detail) {
     if (detail.signatureIntact() && detail.signedDataIntact()) {
-      return "La firma y el contenido firmado están intactos";
+      return tr("La firma y el contenido firmado están intactos");
     }
     if (!detail.signedDataIntact()) {
-      return "El contenido firmado fue alterado o no se encontró";
+      return tr("El contenido firmado fue alterado o no se encontró");
     }
-    return "El valor de la firma no corresponde al certificado";
+    return tr("El valor de la firma no corresponde al certificado");
   }
 
   private List<String> timestamps(List<TimestampInfo> timestamps) {
@@ -249,10 +264,10 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         .map(timestamp ->
             timestamp.kind().description()
                 + " · "
-                + dateTime.format(timestamp.productionTime())
+                + dateTime(timestamp.productionTime())
                 + " · "
                 + clean(timestamp.producer())
-                + (timestamp.valid() ? " · válido" : " · no válido"))
+                + (timestamp.valid() ? tr(" · válido") : tr(" · no válido")))
         .toList();
   }
 
@@ -263,7 +278,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         .map(PdfValidationReportExporter::clean)
         .forEach(shown::add);
     if (messages.size() > MAX_MESSAGES) {
-      shown.add("… y " + (messages.size() - MAX_MESSAGES) + " más");
+      shown.add(tr("… y %d más", messages.size() - MAX_MESSAGES));
     }
     return shown;
   }
@@ -273,26 +288,49 @@ public final class PdfValidationReportExporter implements ValidationReportExport
   }
 
   private String date(Instant instant) {
-    return DateTimeFormatter.ofPattern("dd/MM/yyyy", Locale.ROOT).withZone(zone).format(instant);
+    return DateTimeFormatter.ofPattern(tr("dd/MM/yyyy"), Locale.ROOT)
+        .withZone(zone)
+        .format(instant);
   }
 
   private void describe(PDDocument document, DocumentValidation validation) {
     PDDocumentInformation info = document.getDocumentInformation();
-    info.setTitle("Informe de validación: " + clean(validation.documentName()));
+    info.setTitle(tr("Informe de validación: %s", clean(validation.documentName())));
     info.setCreator(generator);
     info.setProducer(generator);
     Calendar created = GregorianCalendar.from(validation.validatedAt().atZone(zone));
     info.setCreationDate(created);
   }
 
-  /** Quita caracteres de control y recorta textos que vienen del documento validado. */
+  /**
+   * Limpia y recorta un texto que viene del documento validado (firmante, emisor, TSA). Se aplica a
+   * cada dato por separado, antes de componer la línea: así recortar un nombre muy largo nunca se
+   * lleva lo que va detrás, como «· no válido» o la fecha de revocación.
+   */
   static String clean(String text) {
+    String cleaned = visibleText(text);
+    return cleaned.length() > MAX_TEXT ? cleaned.substring(0, MAX_TEXT) + "…" : cleaned;
+  }
+
+  /**
+   * Cambia por espacios los caracteres de control, los de formato (entre ellos los que invierten la
+   * dirección del texto, U+202A–U+202E y U+2066–U+2069, con los que un nombre puede aparentar otro)
+   * y los separadores de línea y párrafo.
+   */
+  static String visibleText(String text) {
     StringBuilder builder = new StringBuilder();
     text.codePoints()
-        .map(codePoint -> Character.isISOControl(codePoint) ? ' ' : codePoint)
+        .map(codePoint -> visible(codePoint) ? codePoint : ' ')
         .forEach(builder::appendCodePoint);
-    String cleaned = builder.toString().strip();
-    return cleaned.length() > MAX_TEXT ? cleaned.substring(0, MAX_TEXT) + "…" : cleaned;
+    return builder.toString().strip();
+  }
+
+  private static boolean visible(int codePoint) {
+    int type = Character.getType(codePoint);
+    return !Character.isISOControl(codePoint)
+        && type != Character.FORMAT
+        && type != Character.LINE_SEPARATOR
+        && type != Character.PARAGRAPH_SEPARATOR;
   }
 
   private static PDType0Font loadFont(PDDocument document, String resource) throws IOException {
@@ -305,7 +343,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
   }
 
   /** Composición de páginas A4 con texto ajustado al ancho y saltos de página automáticos. */
-  private static final class Layout {
+  private static final class Layout implements AutoCloseable {
 
     private final PDDocument document;
     private final PDType0Font regular;
@@ -361,7 +399,9 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         List<List<String>> wrapped = new ArrayList<>();
         int lines = 0;
         for (String value : values) {
-          List<String> valueLines = wrap(clean(value), regular, BODY_SIZE, width - LABEL_WIDTH);
+          // Sin recortar: cada dato externo ya se recortó al componer la línea.
+          List<String> valueLines =
+              wrap(visibleText(value), regular, BODY_SIZE, width - LABEL_WIDTH);
           wrapped.add(valueLines);
           lines += valueLines.size();
         }
@@ -377,7 +417,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         stroke(MARGIN, y + LINE - 10, width);
         y -= 3;
       } catch (IOException e) {
-        throw new SigningException("No se pudo generar el informe PDF: " + e.getMessage(), e);
+        throw new SigningException(tr("No se pudo generar el informe PDF."), e);
       }
     }
 
@@ -396,7 +436,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
 
     /** Cierra la última página y escribe el pie con el número de página en todas. */
     void finish(String footer) throws IOException {
-      content.close();
+      closeContent();
       int total = document.getNumberOfPages();
       for (int i = 0; i < total; i++) {
         PDPage page = document.getPage(i);
@@ -407,16 +447,32 @@ public final class PdfValidationReportExporter implements ValidationReportExport
           stroke(MARGIN, 42, width);
           String left = fit(footer, regular, 7.5f, width - 80);
           text(left, regular, 7.5f, MARGIN, MUTED, 30);
-          String right = "Página " + (i + 1) + " de " + total;
+          String right = tr("Página %d de %d", i + 1, total);
           float rightWidth = regular.getStringWidth(right) / 1000 * 7.5f;
           text(right, regular, 7.5f, MARGIN + width - rightWidth, MUTED, 30);
+        } finally {
+          content = null;
         }
+      }
+    }
+
+    /** Cierra la página en curso si quedó abierta, por ejemplo tras un error. */
+    @Override
+    public void close() throws IOException {
+      closeContent();
+    }
+
+    private void closeContent() throws IOException {
+      if (content != null) {
+        PDPageContentStream open = content;
+        content = null;
+        open.close();
       }
     }
 
     private void ensure(float needed) throws IOException {
       if (y - needed < 60) {
-        content.close();
+        closeContent();
         newPage();
       }
     }
@@ -463,32 +519,47 @@ public final class PdfValidationReportExporter implements ValidationReportExport
       };
     }
 
-    /** Parte el texto en líneas que caben en el ancho; corta palabras demasiado largas. */
+    /**
+     * Parte el texto en líneas que caben en el ancho; corta palabras demasiado largas. Mide cada
+     * carácter distinto una sola vez, así que el tiempo crece en proporción al largo del texto.
+     */
     private static List<String> wrap(String text, PDType0Font font, float size, float maxWidth)
         throws IOException {
+      Measure measure = new Measure(font, size);
+      float space = measure.of(' ');
       List<String> lines = new ArrayList<>();
       StringBuilder line = new StringBuilder();
+      float lineWidth = 0;
       for (String word : text.split(" ", -1)) {
-        String candidate = line.isEmpty() ? word : line + " " + word;
-        if (width(candidate, font, size) <= maxWidth) {
-          line.setLength(0);
-          line.append(candidate);
+        float wordWidth = measure.of(word);
+        float candidate = line.isEmpty() ? wordWidth : lineWidth + space + wordWidth;
+        if (candidate <= maxWidth) {
+          if (!line.isEmpty()) {
+            line.append(' ');
+          }
+          line.append(word);
+          lineWidth = candidate;
           continue;
         }
         if (!line.isEmpty()) {
           lines.add(line.toString());
           line.setLength(0);
         }
-        String rest = word;
-        while (width(rest, font, size) > maxWidth && rest.length() > 1) {
-          int cut = rest.length() - 1;
-          while (cut > 1 && width(rest.substring(0, cut), font, size) > maxWidth) {
-            cut--;
+        int start = 0;
+        float partWidth = 0;
+        for (int i = 0; i < word.length(); ) {
+          int codePoint = word.codePointAt(i);
+          float characterWidth = measure.of(codePoint);
+          if (partWidth + characterWidth > maxWidth && i > start) {
+            lines.add(word.substring(start, i));
+            start = i;
+            partWidth = 0;
           }
-          lines.add(rest.substring(0, cut));
-          rest = rest.substring(cut);
+          partWidth += characterWidth;
+          i += Character.charCount(codePoint);
         }
-        line.append(rest);
+        line.append(word, start, word.length());
+        lineWidth = partWidth;
       }
       if (!line.isEmpty() || lines.isEmpty()) {
         lines.add(line.toString());
@@ -496,13 +567,58 @@ public final class PdfValidationReportExporter implements ValidationReportExport
       return lines;
     }
 
+    /** Recorta el texto con «…» para que quepa en el ancho. */
     private static String fit(String text, PDType0Font font, float size, float maxWidth)
         throws IOException {
-      String result = text;
-      while (width(result, font, size) > maxWidth && result.length() > 2) {
-        result = result.substring(0, result.length() - 2) + "…";
+      Measure measure = new Measure(font, size);
+      if (measure.of(text) <= maxWidth) {
+        return text;
       }
-      return result;
+      float ellipsis = measure.of('…');
+      float used = 0;
+      int end = 0;
+      while (end < text.length()) {
+        int codePoint = text.codePointAt(end);
+        float characterWidth = measure.of(codePoint);
+        if (used + characterWidth + ellipsis > maxWidth) {
+          break;
+        }
+        used += characterWidth;
+        end += Character.charCount(codePoint);
+      }
+      return text.substring(0, end) + "…";
+    }
+
+    /** Ancho de los caracteres en una fuente y un tamaño, medido una vez por carácter. */
+    private static final class Measure {
+      private final PDType0Font font;
+      private final float size;
+      private final Map<Integer, Float> widths = new HashMap<>();
+
+      Measure(PDType0Font font, float size) {
+        this.font = font;
+        this.size = size;
+      }
+
+      float of(String text) throws IOException {
+        float total = 0;
+        for (int i = 0; i < text.length(); ) {
+          int codePoint = text.codePointAt(i);
+          total += of(codePoint);
+          i += Character.charCount(codePoint);
+        }
+        return total;
+      }
+
+      float of(int codePoint) throws IOException {
+        Float known = widths.get(codePoint);
+        if (known != null) {
+          return known;
+        }
+        float measured = width(new String(Character.toChars(codePoint)), font, size);
+        widths.put(codePoint, measured);
+        return measured;
+      }
     }
 
     private static float width(String text, PDType0Font font, float size) throws IOException {

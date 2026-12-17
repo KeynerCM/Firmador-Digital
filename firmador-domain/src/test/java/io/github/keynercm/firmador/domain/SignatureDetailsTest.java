@@ -63,16 +63,18 @@ class SignatureDetailsTest {
   }
 
   @Test
-  void onlyUndefinedOrVisualChangesAreSuspicious() {
+  void onlyOtherSignaturesAndFormFillAreNotSuspicious() {
     assertThat(
-            details(List.of(), EnumSet.of(LaterChange.SIGNATURES_OR_FORM_FILL))
+            details(List.of(), EnumSet.of(LaterChange.OTHER_SIGNATURES, LaterChange.FORM_FILL))
                 .hasSuspiciousChanges())
         .isFalse();
     assertThat(details(List.of(), EnumSet.of(LaterChange.ANNOTATIONS)).hasSuspiciousChanges())
-        .isFalse();
+        .isTrue();
     assertThat(details(List.of(), EnumSet.of(LaterChange.UNDEFINED)).hasSuspiciousChanges())
         .isTrue();
     assertThat(details(List.of(), EnumSet.of(LaterChange.VISUAL_DIFFERENCE)).hasSuspiciousChanges())
+        .isTrue();
+    assertThat(details(List.of(), EnumSet.of(LaterChange.TRAILING_DATA)).hasSuspiciousChanges())
         .isTrue();
   }
 
@@ -87,14 +89,14 @@ class SignatureDetailsTest {
             true,
             RevocationInfo.unknown(),
             List.of(),
-            Set.of(LaterChange.VISUAL_DIFFERENCE, LaterChange.SIGNATURES_OR_FORM_FILL),
+            Set.of(LaterChange.VISUAL_DIFFERENCE, LaterChange.OTHER_SIGNATURES),
             errors,
             List.of());
     errors.add("tarde");
 
     assertThat(details.errors()).isEmpty();
     assertThat(details.laterChanges())
-        .containsExactly(LaterChange.SIGNATURES_OR_FORM_FILL, LaterChange.VISUAL_DIFFERENCE);
+        .containsExactly(LaterChange.OTHER_SIGNATURES, LaterChange.VISUAL_DIFFERENCE);
     assertThat(details.signer()).contains(certificate());
   }
 

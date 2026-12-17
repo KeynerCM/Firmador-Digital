@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.app;
 
+import static io.github.keynercm.firmador.app.Texts.tr;
+
 import io.github.keynercm.firmador.application.BatchDocuments;
 import io.github.keynercm.firmador.application.BatchItemResult;
 import io.github.keynercm.firmador.application.BatchSettings;
@@ -143,7 +145,7 @@ final class BatchCommand implements Callable<Integer> {
     PrintWriter out = spec.commandLine().getOut();
     List<Path> files = expand(inputs);
     if (outputDirectory != null && !Files.isDirectory(outputDirectory)) {
-      throw new IllegalArgumentException("La carpeta de salida no existe: " + outputDirectory);
+      throw new IllegalArgumentException(tr("La carpeta de salida no existe: %s", outputDirectory));
     }
     // Se valida el sello antes de abrir la tarjeta, para no pedir el PIN si la plantilla falla.
     Optional<StampTemplate> stampTemplate =
@@ -159,7 +161,7 @@ final class BatchCommand implements Callable<Integer> {
             pkcs11Slot == null ? OptionalInt.empty() : OptionalInt.of(pkcs11Slot))) {
       SigningKey key =
           KeySelection.choose(wiring.listSigningKeys().usableKeys(token), certificateId);
-      out.println("Firmando " + files.size() + " documentos con: " + key.subjectName());
+      out.println(tr("Firmando %d documentos con: %s", files.size(), key.subjectName()));
       BatchSettings settings =
           new BatchSettings(
               key,
@@ -184,12 +186,12 @@ final class BatchCommand implements Callable<Integer> {
                           result.name(),
                           result
                               .output()
-                              .map(path -> "firmado → " + path)
-                              .orElseGet(() -> "NO firmado. " + result.error().orElse(""))),
+                              .map(path -> tr("firmado → %s", path))
+                              .orElseGet(() -> tr("NO firmado. %s", result.error().orElse("")))),
                   () -> false);
     }
     long signed = results.stream().filter(BatchItemResult::isSigned).count();
-    out.printf("%nFirmados: %d de %d.%n", signed, files.size());
+    out.print(tr("%nFirmados: %d de %d.%n", signed, files.size()));
     return signed == files.size() ? 0 : 1;
   }
 
@@ -204,7 +206,8 @@ final class BatchCommand implements Callable<Integer> {
       try {
         pageNumber = Integer.parseInt(normalized);
       } catch (NumberFormatException e) {
-        throw new IllegalArgumentException("--pagina debe ser un número o 'ultima': " + page, e);
+        throw new IllegalArgumentException(
+            tr("--pagina debe ser un número o 'ultima': %s", page), e);
       }
       fromEnd = false;
     }
@@ -228,11 +231,11 @@ final class BatchCommand implements Callable<Integer> {
       }
     }
     if (files.isEmpty()) {
-      throw new IllegalArgumentException("No se encontraron documentos PDF para firmar.");
+      throw new IllegalArgumentException(tr("No se encontraron documentos PDF para firmar."));
     }
     if (files.size() > SignBatchUseCase.MAX_DOCUMENTS) {
       throw new IllegalArgumentException(
-          "El lote admite hasta " + SignBatchUseCase.MAX_DOCUMENTS + " documentos a la vez.");
+          tr("El lote admite hasta %d documentos a la vez.", SignBatchUseCase.MAX_DOCUMENTS));
     }
     return files;
   }
@@ -256,10 +259,7 @@ final class BatchCommand implements Callable<Integer> {
 
     @Override
     public PdfDocument read(Path item) throws IOException {
-      if (Files.size(item) > PdfDocument.MAX_SIZE_BYTES) {
-        throw new IOException("El documento supera el tamaño máximo de 100 MiB");
-      }
-      return PdfDocument.of(name(item), Files.readAllBytes(item));
+      return InputFiles.readPdf(item);
     }
 
     @Override

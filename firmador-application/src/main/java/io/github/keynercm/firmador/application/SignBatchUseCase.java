@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.application;
 
+import static io.github.keynercm.firmador.application.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.domain.SignatureRequest;
@@ -85,11 +87,11 @@ public final class SignBatchUseCase {
     Objects.requireNonNull(progress, "progress");
     Objects.requireNonNull(cancelled, "cancelled");
     if (items.isEmpty()) {
-      throw new IllegalArgumentException("El lote no tiene documentos");
+      throw new IllegalArgumentException(tr("El lote no tiene documentos"));
     }
     if (items.size() > MAX_DOCUMENTS) {
       throw new IllegalArgumentException(
-          "El lote admite hasta " + MAX_DOCUMENTS + " documentos a la vez");
+          tr("El lote admite hasta %d documentos a la vez", MAX_DOCUMENTS));
     }
 
     List<BatchItemResult> results = new ArrayList<>();
@@ -97,19 +99,19 @@ public final class SignBatchUseCase {
     for (I item : items) {
       BatchItemResult result;
       if (stoppedBy.isPresent()) {
-        result = BatchItemResult.failed(documents.name(item), stoppedBy.get());
+        result = BatchItemResult.failedByCard(documents.name(item), stoppedBy.get());
       } else if (cancelled.getAsBoolean()) {
         break;
       } else {
         try {
           result = signOne(item, documents, settings, token);
         } catch (TokenException e) {
-          result = BatchItemResult.failed(documents.name(item), message(e));
+          result = BatchItemResult.failedByCard(documents.name(item), message(e));
           stoppedBy =
               Optional.of(
-                  "No se firmó: el lote se detuvo por un problema con la tarjeta ("
-                      + message(e)
-                      + ")");
+                  tr(
+                      "No se firmó: el lote se detuvo por un problema con la tarjeta (%s)",
+                      message(e)));
         }
       }
       results.add(result);
@@ -150,6 +152,6 @@ public final class SignBatchUseCase {
 
   private static String message(Exception e) {
     String message = e.getMessage();
-    return message == null || message.isBlank() ? "Error inesperado." : message;
+    return message == null || message.isBlank() ? tr("Error inesperado.") : message;
   }
 }

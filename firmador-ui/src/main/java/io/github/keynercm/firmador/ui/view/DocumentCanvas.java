@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PageImage;
 import io.github.keynercm.firmador.domain.PageSize;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -7,6 +9,7 @@ import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.domain.RenderedStamp;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
+import io.github.keynercm.firmador.ui.viewmodel.StampGuides;
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -32,6 +35,7 @@ import javafx.scene.input.ZoomEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Line;
 import javafx.stage.Screen;
 import javafx.util.Duration;
 
@@ -51,6 +55,9 @@ final class DocumentCanvas extends ScrollPane {
   static final double MIN_SCALE = 0.25;
   static final double MAX_SCALE = 3.0;
 
+  /** Distancia en pantalla a la que el sello se atrae a una guía de alineación, en píxeles. */
+  static final double GUIDE_PIXELS = 6;
+
   private final SignViewModel model;
   private final PdfPreview preview;
   private final UiExecutor executor;
@@ -60,7 +67,13 @@ final class DocumentCanvas extends ScrollPane {
   private final List<ImageView> pageImages = new ArrayList<>();
   private final Set<Integer> renderedPages = new HashSet<>();
   private final Set<Integer> pendingPages = new HashSet<>();
+
+  /** Páginas que no se pudieron dibujar: no se reintentan en cada desplazamiento. */
+  private final Set<Integer> failedPages = new HashSet<>();
+
   private final StampOverlay stamp = new StampOverlay();
+  private final Line verticalGuide = guideLine();
+  private final Line horizontalGuide = guideLine();
   private final DoubleProperty scale = new SimpleDoubleProperty(1.0);
   // Mientras se hace zoom se estira la imagen ya dibujada; al detenerse se vuelve a dibujar nítida.
   private final PauseTransition sharpen = new PauseTransition(Duration.millis(220));
@@ -77,7 +90,7 @@ final class DocumentCanvas extends ScrollPane {
     setPannable(false);
     setFitToWidth(false);
     canvas.getStyleClass().add("canvas");
-    canvas.getChildren().add(stamp);
+    canvas.getChildren().addAll(stamp, verticalGuide, horizontalGuide);
 
     model.pages().addListener((Observable observable) -> rebuildPages());
     model.documentProperty().addListener(observable -> rebuildPages());
@@ -286,11 +299,12 @@ final class DocumentCanvas extends ScrollPane {
     pageImages.clear();
     renderedPages.clear();
     pendingPages.clear();
+    failedPages.clear();
     for (int index = 0; index < model.pages().size(); index++) {
       int page = index + 1;
       ImageView image = new ImageView();
       image.setPreserveRatio(true);
-      Label loading = new Label("Página " + page);
+      Label loading = new Label(tr("Página %d", page));
       loading.getStyleClass().add("page-loading");
       StackPane node = new StackPane(loading, image);
       node.getStyleClass().add("page-card");
@@ -373,20 +387,31 @@ final class DocumentCanvas extends ScrollPane {
     if (pageNodes.isEmpty()) {
       return;
     }
-    double top = viewportTop() - getViewportBounds().getHeight();
-    double bottom = viewportTop() + 2 * getViewportBounds().getHeight();
+    double viewport = getViewportBounds().getHeight();
+    double top = viewportTop() - viewport;
+    double bottom = viewportTop() + 2 * viewport;
     PdfDocument document = model.documentProperty().get();
     for (int index = 0; index < pageNodes.size(); index++) {
       StackPane node = pageNodes.get(index);
       boolean visible =
           node.getLayoutY() + node.getPrefHeight() >= top && node.getLayoutY() <= bottom;
       int page = index + 1;
+      boolean far =
+          node.getLayoutY() + node.getPrefHeight() < top - 2 * viewport
+              || node.getLayoutY() > bottom + 2 * viewport;
+      if (far && pageImages.get(index).getImage() != null) {
+        // Las páginas lejos de la vista sueltan su imagen: recorrer un documento de 500 páginas
+        // con zoom no acumula cientos de imágenes en memoria. Se vuelven a dibujar al acercarse.
+        pageImages.get(index).setImage(null);
+        renderedPages.remove(page);
+      }
       boolean sharp = renderedPages.contains(page) || pageImages.get(index).getImage() != null;
       boolean zooming = sharpen.getStatus() == javafx.animation.Animation.Status.RUNNING;
       if (visible
           && document != null
           && !(zooming ? sharp : renderedPages.contains(page))
-          && !pendingPages.contains(page)) {
+          && !pendingPages.contains(page)
+          && !failedPages.contains(page)) {
         renderPage(document, page);
       }
     }
@@ -411,7 +436,12 @@ final class DocumentCanvas extends ScrollPane {
             renderVisiblePages();
           }
         },
-        error -> pendingPages.remove(page));
+        error -> {
+          pendingPages.remove(page);
+          if (requestedIn == generation) {
+            failedPages.add(page);
+          }
+        });
   }
 
   private static double outputScale() {
@@ -428,7 +458,7 @@ final class DocumentCanvas extends ScrollPane {
       return;
     }
     executor.run(
-        model::renderStampPreview,
+        model.stampPreviewTask()::get,
         (RenderedStamp rendered) ->
             stamp.setImage(new Image(new ByteArrayInputStream(rendered.png()))),
         error -> stamp.setImage(null));
@@ -463,9 +493,12 @@ final class DocumentCanvas extends ScrollPane {
     });
     stamp.setOnMouseDragged(event -> {
       Point2D local = canvas.sceneToLocal(event.getSceneX(), event.getSceneY());
-      moveStampTopLeftTo(local.getX() - grab[0], local.getY() - grab[1]);
+      // Con Alt el sello se mueve libre, sin atraerse a las guías.
+      double tolerance = event.isAltDown() ? 0 : GUIDE_PIXELS / scale.get();
+      showGuides(moveStampTopLeftTo(local.getX() - grab[0], local.getY() - grab[1], tolerance));
       event.consume();
     });
+    stamp.setOnMouseReleased(event -> hideGuides());
     stamp
         .resizeHandle()
         .setOnMouseDragged(event -> {
@@ -492,8 +525,11 @@ final class DocumentCanvas extends ScrollPane {
     });
   }
 
-  /** Coloca la esquina del sello en un punto del lienzo, eligiendo la página bajo su centro. */
-  private void moveStampTopLeftTo(double left, double top) {
+  /**
+   * Coloca la esquina del sello en un punto del lienzo, eligiendo la página bajo su centro y
+   * atrayéndolo a las guías de alineación cercanas.
+   */
+  private StampGuides moveStampTopLeftTo(double left, double top, double tolerance) {
     double centerY = top + stamp.getHeight() / 2;
     int target = model.stampPageProperty().get();
     double bestDistance = Double.MAX_VALUE;
@@ -509,8 +545,58 @@ final class DocumentCanvas extends ScrollPane {
       }
     }
     StackPane node = pageNodes.get(target - 1);
-    model.moveStampTo(
-        target, (left - node.getLayoutX()) / scale.get(), (top - node.getLayoutY()) / scale.get());
+    return model.dragStampTo(
+        target,
+        (left - node.getLayoutX()) / scale.get(),
+        (top - node.getLayoutY()) / scale.get(),
+        tolerance);
+  }
+
+  /** Dibuja sobre la página del sello las guías en las que quedó. */
+  private void showGuides(StampGuides guides) {
+    int page = model.stampPageProperty().get();
+    if (page < 1 || page > pageNodes.size()) {
+      hideGuides();
+      return;
+    }
+    StackPane node = pageNodes.get(page - 1);
+    double left = node.getLayoutX();
+    double top = node.getLayoutY();
+    double right = left + node.getWidth();
+    double bottom = top + node.getHeight();
+    guides
+        .vertical()
+        .ifPresentOrElse(
+            x -> place(verticalGuide, left + x * scale.get(), top, left + x * scale.get(), bottom),
+            () -> verticalGuide.setVisible(false));
+    guides
+        .horizontal()
+        .ifPresentOrElse(
+            y -> place(horizontalGuide, left, top + y * scale.get(), right, top + y * scale.get()),
+            () -> horizontalGuide.setVisible(false));
+  }
+
+  private static void place(Line line, double startX, double startY, double endX, double endY) {
+    line.setStartX(startX);
+    line.setStartY(startY);
+    line.setEndX(endX);
+    line.setEndY(endY);
+    line.setVisible(true);
+    line.toFront();
+  }
+
+  private void hideGuides() {
+    verticalGuide.setVisible(false);
+    horizontalGuide.setVisible(false);
+  }
+
+  private static Line guideLine() {
+    Line line = new Line();
+    line.getStyleClass().add("stamp-guide");
+    line.setManaged(false);
+    line.setMouseTransparent(true);
+    line.setVisible(false);
+    return line;
   }
 
   private static double clamp(double value, double min, double max) {
@@ -527,7 +613,7 @@ final class DocumentCanvas extends ScrollPane {
       getStyleClass().add("stamp-overlay");
       setFocusTraversable(true);
       setCursor(Cursor.MOVE);
-      setAccessibleText("Sello de la firma. Arrástrelo o use las flechas para moverlo.");
+      setAccessibleText(tr("Sello de la firma. Arrástrelo o use las flechas para moverlo."));
       // Toda el área del sello responde al ratón, también la parte transparente de la imagen.
       setPickOnBounds(true);
       image.setPreserveRatio(false);

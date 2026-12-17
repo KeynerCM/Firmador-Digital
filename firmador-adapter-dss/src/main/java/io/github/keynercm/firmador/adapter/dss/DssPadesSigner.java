@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.adapter.dss;
 
+import static io.github.keynercm.firmador.adapter.dss.Texts.tr;
+
 import eu.europa.esig.dss.enumerations.EncryptionAlgorithm;
 import eu.europa.esig.dss.enumerations.ImageScaling;
 import eu.europa.esig.dss.enumerations.MimeTypeEnum;
@@ -38,6 +40,9 @@ import java.util.Optional;
  */
 public final class DssPadesSigner implements PdfSigner {
 
+  /** Posición de {@code nonRepudiation} en {@code X509Certificate.getKeyUsage()}. */
+  private static final int NON_REPUDIATION = 1;
+
   /** Espacio reservado para la firma CMS (incluye el sello de tiempo y la cadena). */
   static final int SIGNATURE_CONTENT_SIZE = 32_768;
 
@@ -65,15 +70,16 @@ public final class DssPadesSigner implements PdfSigner {
     Objects.requireNonNull(token, "token");
     Objects.requireNonNull(level, "level");
     if (level.hasTrustedTime() && services.timestampSource().isEmpty()) {
-      throw new SigningException("No hay una autoridad de sellado de tiempo configurada.");
+      throw new SigningException(tr("No hay una autoridad de sellado de tiempo configurada."));
     }
 
-    PAdESService service = createService();
     PAdESSignatureParameters parameters = parameters(request, level);
+    requireSigningCertificate(parameters.getSigningCertificate());
     appearance.ifPresent(stamp -> parameters.setImageParameters(imageParameters(stamp)));
     DSSDocument document = new InMemoryDocument(request.document().content());
 
-    try {
+    try (PdfObjFactories.Session session = PdfObjFactories.open()) {
+      PAdESService service = createService(session);
       ToBeSigned dataToSign = service.getDataToSign(document, parameters);
       byte[] value = token.sign(request.key(), dataToSign.getBytes(), DIGEST);
       SignatureValue signatureValue =
@@ -87,8 +93,9 @@ public final class DssPadesSigner implements PdfSigner {
     }
   }
 
-  private PAdESService createService() {
+  private PAdESService createService(PdfObjFactories.Session session) {
     PAdESService service = new PAdESService(CertificateVerifiers.forSigning(services));
+    service.setPdfObjFactory(session.factory());
     services.timestampSource().ifPresent(service::setTspSource);
     return service;
   }
@@ -130,6 +137,21 @@ public final class DssPadesSigner implements PdfSigner {
     return image;
   }
 
+  /**
+   * El certificado tiene que ser de firma (no repudio): el de autenticación de la tarjeta no sirve
+   * para firmar documentos. El caso de uso ya lo revisa; aquí se repite para quien use el adaptador
+   * directamente (auditoría SEC-M10).
+   */
+  private static void requireSigningCertificate(CertificateToken certificate) {
+    boolean[] keyUsage = certificate.getCertificate().getKeyUsage();
+    if (keyUsage == null || keyUsage.length <= NON_REPUDIATION || !keyUsage[NON_REPUDIATION]) {
+      throw new SigningException(
+          tr(
+              "El certificado seleccionado es de autenticación, no de firma. Elija el"
+                  + " certificado de firma."));
+    }
+  }
+
   private static CertificateToken toToken(EncodedCertificate certificate) {
     return DSSUtils.loadCertificate(certificate.der());
   }
@@ -140,24 +162,30 @@ public final class DssPadesSigner implements PdfSigner {
         encryption, eu.europa.esig.dss.enumerations.DigestAlgorithm.SHA256);
   }
 
+  /**
+   * Explica el error sin el texto técnico de DSS, que puede traer rutas, direcciones o datos de
+   * certificados (amenaza T12); la causa queda adjunta y se ve con {@code --depurar}.
+   */
   private static String describe(RuntimeException e) {
-    String detail = String.valueOf(e.getMessage());
-    String lower = detail.toLowerCase(java.util.Locale.ROOT);
+    String lower = String.valueOf(e.getMessage()).toLowerCase(java.util.Locale.ROOT);
+    // «revoked» va antes que «revocation»: un certificado revocado no es un problema de conexión.
+    if (lower.contains("revoked")) {
+      return tr("El certificado de firma o uno de su cadena está revocado; no se puede firmar.");
+    }
     if (lower.contains("timestamp") || lower.contains("tsp")) {
-      return "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo"
-          + " que la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
-          + " nuevo. Detalle: "
-          + detail;
+      return tr(
+          "No se pudo obtener el sello de tiempo de la TSA configurada (la TSA SINPE, salvo que"
+              + " la haya cambiado en Ajustes). Verifique la conexión a internet e intente de"
+              + " nuevo.");
     }
     if (lower.contains("page")) {
-      return "No se pudo ubicar el sello: revise el número de página y la posición. Detalle: "
-          + detail;
+      return tr("No se pudo ubicar el sello: revise el número de página y la posición.");
     }
     if (lower.contains("revocation") || lower.contains("ocsp") || lower.contains("crl")) {
-      return "No se pudo verificar el estado de revocación del certificado (OCSP/CRL). Verifique"
-          + " la conexión a internet. Detalle: "
-          + detail;
+      return tr(
+          "No se pudo verificar el estado de revocación del certificado (OCSP/CRL). Verifique la"
+              + " conexión a internet.");
     }
-    return "No se pudo firmar el documento. Detalle: " + detail;
+    return tr("No se pudo firmar el documento.");
   }
 }

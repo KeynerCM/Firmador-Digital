@@ -1,12 +1,13 @@
 package io.github.keynercm.firmador.adapter.token;
 
+import static io.github.keynercm.firmador.adapter.token.Texts.tr;
+
 import eu.europa.esig.dss.model.DSSException;
 import eu.europa.esig.dss.model.SignatureValue;
 import eu.europa.esig.dss.model.ToBeSigned;
 import eu.europa.esig.dss.model.x509.CertificateToken;
 import eu.europa.esig.dss.token.DSSPrivateKeyEntry;
 import eu.europa.esig.dss.token.MSCAPISignatureToken;
-import eu.europa.esig.dss.token.Pkcs11SignatureToken;
 import eu.europa.esig.dss.token.SignatureTokenConnection;
 import io.github.keynercm.firmador.domain.DigestAlgorithm;
 import io.github.keynercm.firmador.domain.EncodedCertificate;
@@ -18,11 +19,11 @@ import java.nio.file.Path;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.OptionalInt;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Implementa {@link SignatureToken} sobre las conexiones de token de EU DSS.
@@ -36,7 +37,9 @@ public final class DssSignatureToken implements SignatureToken {
   private static final int NON_REPUDIATION = 1;
 
   private final SignatureTokenConnection connection;
-  private final Map<String, DSSPrivateKeyEntry> entries = new ConcurrentHashMap<>();
+
+  /** Llaves de la última lectura; se reemplaza entera, nunca a medias. */
+  private volatile Map<String, DSSPrivateKeyEntry> entries = Map.of();
 
   DssSignatureToken(SignatureTokenConnection connection) {
     this.connection = Objects.requireNonNull(connection, "connection");
@@ -78,10 +81,11 @@ public final class DssSignatureToken implements SignatureToken {
     Objects.requireNonNull(pinSource, "pinSource");
     Objects.requireNonNull(slotId, "slotId");
     String validated = Pkcs11Library.validate(library).toString();
-    Pkcs11SignatureToken token =
+    // El PIN se borra de la memoria apenas la tarjeta inicia sesión (amenaza T4).
+    WipingPkcs11Token token =
         slotId.isPresent()
-            ? new Pkcs11SignatureToken(validated, pinSource::readPin, slotId.getAsInt())
-            : new Pkcs11SignatureToken(validated, pinSource::readPin);
+            ? WipingPkcs11Token.open(validated, pinSource, slotId.getAsInt())
+            : WipingPkcs11Token.open(validated, pinSource);
     return new DssSignatureToken(token);
   }
 
@@ -92,17 +96,21 @@ public final class DssSignatureToken implements SignatureToken {
       keys = connection.getKeys();
     } catch (DSSException e) {
       throw new TokenException(
-          "No se pudo leer la tarjeta. Verifique que el lector esté conectado y la tarjeta"
-              + " insertada.",
+          Pkcs11Errors.describe(e)
+              .orElseGet(() ->
+                  tr(
+                      "No se pudo leer la tarjeta. Verifique que el lector esté conectado y la"
+                          + " tarjeta insertada.")),
           e);
     }
     List<SigningKey> result = new ArrayList<>(keys.size());
-    entries.clear();
+    Map<String, DSSPrivateKeyEntry> read = new HashMap<>();
     for (DSSPrivateKeyEntry entry : keys) {
       SigningKey key = toSigningKey(entry);
-      entries.put(key.id(), entry);
+      read.put(key.id(), entry);
       result.add(key);
     }
+    entries = Map.copyOf(read);
     return List.copyOf(result);
   }
 
@@ -111,7 +119,7 @@ public final class DssSignatureToken implements SignatureToken {
     DSSPrivateKeyEntry entry = entries.get(key.id());
     if (entry == null) {
       throw new SigningException(
-          "La llave seleccionada ya no está disponible. Vuelva a leer la tarjeta.");
+          tr("La llave seleccionada ya no está disponible. Vuelva a leer la tarjeta."));
     }
     try {
       SignatureValue value =
@@ -119,13 +127,17 @@ public final class DssSignatureToken implements SignatureToken {
       return value.getValue();
     } catch (DSSException e) {
       throw new TokenException(
-          "La tarjeta no pudo firmar. Verifique el PIN y que la tarjeta siga conectada.", e);
+          Pkcs11Errors.describe(e)
+              .orElseGet(() ->
+                  tr(
+                      "La tarjeta no pudo firmar. Verifique el PIN y que la tarjeta siga conectada.")),
+          e);
     }
   }
 
   @Override
   public void close() {
-    entries.clear();
+    entries = Map.of();
     connection.close();
   }
 

@@ -1,0 +1,38 @@
+name: Dependencias (OSV-Scanner)
+
+# Busca vulnerabilidades conocidas en todas las dependencias fijadas en los gradle.lockfile, también
+# las transitivas, con la base de datos OSV. Complementa a Dependency Review, que solo mira lo que
+# cambia en un PR: aquí también se detecta una vulnerabilidad nueva en una dependencia que ya
+# estaba. Las vulnerabilidades revisadas que no afectan al proyecto están en
+# gradle/osv-scanner.toml, cada una con su motivo y su fecha de revisión.
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    paths:
+      - "**/gradle.lockfile"
+      - "gradle/libs.versions.toml"
+      - "gradle/osv-scanner.toml"
+      - ".github/workflows/deps.yml"
+  schedule:
+    - cron: "41 5 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  osv:
+    name: OSV-Scanner
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    with:
+      scan-args: |-
+        --config=./gradle/osv-scanner.toml
+        -r
+        ./
+      # Los PR desde un fork no pueden subir resultados a Code Scanning.
+      upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}

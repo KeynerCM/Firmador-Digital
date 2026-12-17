@@ -1,0 +1,44 @@
+TÉRMINOS Y CONDICIONES DE USO DE FIRMADOR DIGITAL
+
+Versión 1, diciembre de 2026. Al instalar o usar Firmador Digital usted acepta estos términos. Si no los acepta, no lo instale.
+
+1. QUÉ ES
+
+Firmador Digital es un programa de código abierto para firmar y validar documentos PDF con la tarjeta de firma digital de Costa Rica. Es un proyecto independiente: no es un producto oficial ni está avalado por el Banco Central de Costa Rica (BCCR), el MICITT ni ninguna autoridad certificadora.
+
+2. LICENCIA
+
+El programa se distribuye bajo la Licencia Apache, versión 2.0. Puede usarlo, copiarlo, modificarlo y distribuirlo, también con fines comerciales, siempre que conserve los avisos de derechos de autor y de licencia. El texto completo y vinculante es el original en inglés, incluido como LICENSE en la carpeta de instalación y publicado en https://www.apache.org/licenses/LICENSE-2.0. El código fuente está en https://github.com/KeynerCM/Firmador-Digital.
+
+Los componentes de terceros que incluye (por ejemplo DSS de la Comisión Europea, Apache PDFBox, JavaFX y el entorno de Java) conservan sus propias licencias de código abierto; la lista completa de cada versión está en su SBOM, publicado junto al instalador.
+
+3. SIN GARANTÍA
+
+El programa se entrega "TAL CUAL", sin garantías de ningún tipo, expresas ni implícitas, incluidas las de comerciabilidad, idoneidad para un fin determinado y no infracción. En la medida que lo permita la ley, los autores no responden por daños directos o indirectos derivados de su uso o de la imposibilidad de usarlo, por ejemplo documentos que un tercero no acepte, firmas que no se puedan validar o pérdida de datos. Conserve siempre una copia del documento original.
+
+4. SU RESPONSABILIDAD AL FIRMAR
+
+En Costa Rica, un documento firmado con un certificado digital válido tiene el mismo valor que uno firmado a mano (Ley N.° 8454 de Certificados, Firmas Digitales y Documentos Electrónicos). Antes de firmar, lea el documento completo y confirme que es el que quiere firmar. Usted es responsable de lo que firma, de custodiar su tarjeta y de no revelar su PIN. El programa nunca guarda el PIN: lo usa solo para la firma en curso y lo borra de la memoria al terminar.
+
+El programa solo valida firmas con la información disponible al momento de validar; el resultado es orientativo y no sustituye el criterio de quien recibe el documento ni la validación oficial.
+
+5. PRIVACIDAD
+
+Sus documentos nunca salen de su equipo. El programa no tiene cuentas, no recopila datos personales, no envía estadísticas de uso y no muestra publicidad. Solo se conecta a internet para lo que la firma necesita:
+
+- Sello de tiempo: envía a la autoridad de sellado de tiempo (por defecto, la del SINPE del BCCR, o la que usted configure) solo el resumen criptográfico (hash) del documento, nunca su contenido.
+- Revocación y cadena de confianza: consulta a las autoridades certificadoras (OCSP, listas de revocación y certificados intermedios) si un certificado sigue vigente. Estas consultas identifican el certificado, no el documento.
+
+Cada uno de esos servicios tiene su propia política de privacidad. En su equipo, en la carpeta de datos del usuario, el programa guarda sus ajustes, las plantillas de sello que usted cree (con las imágenes que les agregue, como un logo o una firma escaneada) y un historial de las firmas (fecha, nombre y ruta del documento, resumen SHA-256 y nombre de quien firmó). Puede desactivar el historial en Ajustes y borrarlo desde la pantalla Historial; al desinstalar puede borrar esa carpeta.
+
+6. LO QUE NO INCLUYE
+
+El controlador (middleware) de la tarjeta de firma digital no forma parte de este programa. Lo distribuye el BCCR bajo sus propias condiciones, y debe instalarse aparte para firmar.
+
+7. FIRMA DEL INSTALADOR
+
+Los instaladores se compilan solo en el servicio de integración continua del proyecto, a partir del código publicado. Cada archivo publicado tiene su resumen SHA-256 y una atestación de procedencia que permiten comprobar que no fue alterado. La política de firma de código está en https://github.com/KeynerCM/Firmador-Digital/blob/main/docs/politica-firma-de-codigo.md.
+
+8. CAMBIOS Y CONTACTO
+
+Estos términos pueden cambiar en versiones futuras; cada versión incluye los que le aplican. Para dudas o reportes use https://github.com/KeynerCM/Firmador-Digital/issues. Las vulnerabilidades de seguridad se reportan en privado, como indica SECURITY.md.

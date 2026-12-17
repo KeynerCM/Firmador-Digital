@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Idioma del paquete: español (3082), igual que la cultura de MsiInstallerStrings_en.wxl. -->
+<Include xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <?undef JpProductLanguage ?>
+  <?define JpProductLanguage=3082 ?>
+</Include>

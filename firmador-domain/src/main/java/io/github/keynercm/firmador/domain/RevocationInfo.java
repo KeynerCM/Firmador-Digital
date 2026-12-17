@@ -1,5 +1,8 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.translatable;
+import static io.github.keynercm.firmador.domain.Texts.translate;
+
 import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
@@ -21,11 +24,11 @@ public record RevocationInfo(
   /** Estado de revocación de un certificado. */
   public enum Status {
     /** El certificado no está revocado. */
-    GOOD("Vigente, no revocado"),
+    GOOD(translatable("Vigente, no revocado")),
     /** El certificado está revocado. */
-    REVOKED("Revocado"),
+    REVOKED(translatable("Revocado")),
     /** No hay datos de revocación que permitan saberlo. */
-    UNKNOWN("Sin datos de revocación");
+    UNKNOWN(translatable("Sin datos de revocación"));
 
     private final String description;
 
@@ -35,7 +38,7 @@ public record RevocationInfo(
 
     /** {@return descripción para el usuario} */
     public String description() {
-      return description;
+      return translate(description);
     }
   }
 

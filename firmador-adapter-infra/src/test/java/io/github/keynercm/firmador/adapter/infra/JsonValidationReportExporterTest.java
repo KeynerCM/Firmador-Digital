@@ -46,7 +46,7 @@ class JsonValidationReportExporterTest {
                 Optional.of(SIGNED),
                 Optional.empty()),
             List.of(new TimestampInfo(TimestampInfo.Kind.SIGNATURE, SIGNED, "TSA SINPE", true)),
-            Set.of(LaterChange.SIGNATURES_OR_FORM_FILL),
+            Set.of(LaterChange.OTHER_SIGNATURES),
             List.of(),
             List.of("aviso"));
     SignatureCheck check =
@@ -80,8 +80,7 @@ class JsonValidationReportExporterTest {
     assertThat(signature.get("revocacion").get("estado").asString()).isEqualTo("GOOD");
     assertThat(signature.get("sellosDeTiempo").get(0).get("autoridad").asString())
         .isEqualTo("TSA SINPE");
-    assertThat(signature.get("cambiosPosteriores").get(0).asString())
-        .isEqualTo("SIGNATURES_OR_FORM_FILL");
+    assertThat(signature.get("cambiosPosteriores").get(0).asString()).isEqualTo("OTHER_SIGNATURES");
     assertThat(signature.get("advertencias").get(0).asString()).isEqualTo("aviso");
     assertThat(signature.has("subindicacion")).isFalse();
   }

@@ -1,5 +1,8 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.translatable;
+import static io.github.keynercm.firmador.domain.Texts.translate;
+
 /** Puerto que convierte una validación en un informe para guardar o compartir. */
 public interface ValidationReportExporter {
 
@@ -21,9 +24,9 @@ public interface ValidationReportExporter {
   /** Formatos de informe disponibles. */
   enum ReportFormat {
     /** Informe legible en PDF. */
-    PDF("pdf", "Informe PDF"),
+    PDF("pdf", translatable("Informe PDF")),
     /** Datos estructurados en JSON, para otros sistemas. */
-    JSON("json", "Datos JSON");
+    JSON("json", translatable("Datos JSON"));
 
     private final String extension;
     private final String description;
@@ -40,7 +43,7 @@ public interface ValidationReportExporter {
 
     /** {@return descripción para el usuario} */
     public String description() {
-      return description;
+      return translate(description);
     }
   }
 }

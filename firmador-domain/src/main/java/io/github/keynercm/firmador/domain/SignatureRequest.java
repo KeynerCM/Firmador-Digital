@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.util.Objects;
 import java.util.Optional;
 
@@ -29,8 +31,16 @@ public record SignatureRequest(
     Objects.requireNonNull(reason, "reason");
     Objects.requireNonNull(location, "location");
     Objects.requireNonNull(stamp, "stamp");
-    reason.ifPresent(text -> requireValidText("motivo", text));
-    location.ifPresent(text -> requireValidText("lugar", text));
+    reason.ifPresent(text ->
+        requireValidText(
+            tr("El motivo debe tener entre 1 y %d caracteres", MAX_TEXT_LENGTH),
+            tr("El motivo no puede tener caracteres de control"),
+            text));
+    location.ifPresent(text ->
+        requireValidText(
+            tr("El lugar debe tener entre 1 y %d caracteres", MAX_TEXT_LENGTH),
+            tr("El lugar no puede tener caracteres de control"),
+            text));
   }
 
   /**
@@ -57,13 +67,12 @@ public record SignatureRequest(
     return new SignatureRequest(document, key, Optional.empty(), Optional.empty());
   }
 
-  private static void requireValidText(String field, String text) {
+  private static void requireValidText(String lengthProblem, String controlProblem, String text) {
     if (text.isBlank() || text.length() > MAX_TEXT_LENGTH) {
-      throw new IllegalArgumentException(
-          "El " + field + " debe tener entre 1 y " + MAX_TEXT_LENGTH + " caracteres");
+      throw new IllegalArgumentException(lengthProblem);
     }
     if (text.chars().anyMatch(Character::isISOControl)) {
-      throw new IllegalArgumentException("El " + field + " no puede tener caracteres de control");
+      throw new IllegalArgumentException(controlProblem);
     }
   }
 }

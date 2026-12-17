@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.domain;
 
+import static io.github.keynercm.firmador.domain.Texts.tr;
+
 import java.util.Arrays;
 import java.util.Objects;
 
@@ -20,7 +22,7 @@ public final class PageImage {
   public PageImage(byte[] png, int widthPixels, int heightPixels) {
     Objects.requireNonNull(png, "png");
     if (png.length == 0 || widthPixels <= 0 || heightPixels <= 0) {
-      throw new IllegalArgumentException("La imagen de la página está vacía");
+      throw new IllegalArgumentException(tr("La imagen de la página está vacía"));
     }
     this.png = png.clone();
     this.widthPixels = widthPixels;

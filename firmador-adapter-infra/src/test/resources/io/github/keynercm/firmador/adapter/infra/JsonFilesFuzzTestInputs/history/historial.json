@@ -1,0 +1,6 @@
+{"formato": "firmador-historial", "version": 1, "firmas": [
+  {"firmadoEl": "2026-12-12T15:00:01Z", "documento": "Contrato.pdf",
+   "original": "C:\\docs\\Contrato.pdf", "firmado": "C:\\docs\\Contrato-firmado.pdf",
+   "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "firmante": "ANA PÉREZ"},
+  {"firmadoEl": "ayer", "documento": "Malo.pdf"}
+]}

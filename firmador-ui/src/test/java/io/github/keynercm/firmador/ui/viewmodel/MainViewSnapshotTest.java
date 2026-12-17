@@ -1,6 +1,7 @@
 package io.github.keynercm.firmador.ui.viewmodel;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import io.github.keynercm.firmador.domain.CertificateInfo;
 import io.github.keynercm.firmador.domain.Indication;
@@ -12,6 +13,8 @@ import io.github.keynercm.firmador.domain.SignatureLevel;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.TimestampInfo;
 import io.github.keynercm.firmador.domain.ValidationReport;
+import io.github.keynercm.firmador.domain.i18n.Language;
+import io.github.keynercm.firmador.domain.i18n.Translator;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
 import io.github.keynercm.firmador.ui.view.MainView;
@@ -21,6 +24,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -69,33 +73,15 @@ class MainViewSnapshotTest {
   @BeforeAll
   static void startJavaFx() throws InterruptedException, IOException {
     FxTestSupport.start();
-    Files.createDirectories(SNAPSHOTS);
+    Files.createDirectories(SNAPSHOTS.resolve("guia"));
   }
 
   @BeforeEach
   void showWindow() throws InterruptedException, ExecutionException, TimeoutException {
     fake = new FakeUi();
-    UiServices services = fake.services();
-    sign = new SignViewModel(services, UiExecutor.direct());
-    batch = new BatchViewModel(services, UiExecutor.direct(), sign);
-    validation = new ValidationViewModel(services, UiExecutor.direct());
-    editor = new TemplateEditorViewModel(services, UiExecutor.direct());
-    settings = new SettingsViewModel(services, UiExecutor.direct());
     stage =
         FxTestSupport.onFxThread(() -> {
-          MainView main =
-              new MainView(
-                  sign,
-                  batch,
-                  validation,
-                  editor,
-                  settings,
-                  new HistoryViewModel(services, UiExecutor.direct()),
-                  services.preview(),
-                  services.templates(),
-                  UiExecutor.direct(),
-                  uri -> {});
-          Scene scene = new Scene(main, 1180, 760);
+          Scene scene = new Scene(mainView(), 1180, 760);
           scene
               .getStylesheets()
               .add(
@@ -111,8 +97,30 @@ class MainViewSnapshotTest {
     FxTestSupport.settle();
   }
 
+  /** Crea los ViewModels y la ventana, en el idioma actual, como al abrir la aplicación. */
+  private MainView mainView() {
+    UiServices services = fake.services();
+    sign = new SignViewModel(services, UiExecutor.direct());
+    batch = new BatchViewModel(services, UiExecutor.direct(), sign);
+    validation = new ValidationViewModel(services, UiExecutor.direct());
+    editor = new TemplateEditorViewModel(services, UiExecutor.direct());
+    settings = new SettingsViewModel(services, UiExecutor.direct());
+    return new MainView(
+        sign,
+        batch,
+        validation,
+        editor,
+        settings,
+        new HistoryViewModel(services, UiExecutor.direct()),
+        services.preview(),
+        services.templates(),
+        UiExecutor.direct(),
+        uri -> {});
+  }
+
   @AfterEach
   void closeWindow() throws InterruptedException, ExecutionException, TimeoutException {
+    Translator.setLanguage(Language.SPANISH);
     FxTestSupport.onFxThread(() -> {
       stage.close();
       return null;
@@ -145,12 +153,17 @@ class MainViewSnapshotTest {
     assertThat(sign.statusProperty().get().kind()).isEqualTo(Status.Kind.SUCCESS);
     snapshot("04-firmado.png");
 
+    // Desde el resultado, el documento firmado se abre directo en Validar.
+    Path signed = sign.lastSignedProperty().get();
+    run(() -> button("Validar firma").fire());
+    assertThat(toggle("Validar").isSelected()).isTrue();
+    assertThat(validation.documentPathProperty().get()).isEqualTo(signed);
+    assertThat(validation.signatures()).extracting(check -> check.id()).containsExactly("nueva");
+    snapshot("19-validar-desde-resultado.png");
+
     fake.validationReport =
         new ValidationReport(List.of(FakeUi.check("a", true), FakeUi.check("b", false)));
-    run(() -> {
-      toggle("Validar").fire();
-      validation.validate(Path.of("validar.pdf"));
-    });
+    run(() -> validation.validate(Path.of("validar.pdf")));
     snapshot("05-validar.png");
 
     assertThat(validation.signatures()).hasSize(2);
@@ -231,7 +244,7 @@ class MainViewSnapshotTest {
                     new TimestampInfo(
                         TimestampInfo.Kind.DOCUMENT, signed.plusSeconds(60), "TSA SINPE v3", true))
                 : List.of(),
-            longTerm ? Set.of() : Set.of(LaterChange.SIGNATURES_OR_FORM_FILL),
+            longTerm ? Set.of() : Set.of(LaterChange.OTHER_SIGNATURES),
             List.of(),
             longTerm ? List.of() : List.of("The signature does not contain a time-stamp."));
     return new SignatureCheck(
@@ -313,6 +326,144 @@ class MainViewSnapshotTest {
     assertThat(button("Guardar cambios").isDisabled()).isTrue();
   }
 
+  /**
+   * Capturas de la guía de usuario ({@code docs/guia}), en tema claro y con los datos ficticios de
+   * {@link FakeUi}. Para actualizarlas se copian de {@code build/ui-snapshots/guia}.
+   */
+  @Test
+  void userGuideScreenshots() throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> {
+      settings.themeProperty().set(io.github.keynercm.firmador.ui.Settings.Theme.LIGHT);
+      settings.save();
+    });
+    snapshot("guia/01-inicio.png");
+
+    run(() -> {
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+      sign.positionProperty().set("Presidencia");
+    });
+    snapshot("guia/02-firmar.png");
+    run(() -> sign.sign());
+    snapshot("guia/03-firmado.png");
+
+    fake.failingDocuments.put("anexo.pdf", new SigningException("Sin sello de tiempo de la TSA"));
+    run(() -> {
+      toggle("Lote").fire();
+      batch.addFiles(
+          List.of(
+              Path.of("lote", "contrato.pdf"),
+              Path.of("lote", "anexo.pdf"),
+              Path.of("lote", "acta.pdf")));
+      button("Firmar 3 documentos").fire();
+    });
+    snapshot("guia/04-lote.png");
+
+    run(() -> {
+      toggle("Plantillas").fire();
+      editor.nameProperty().set("Presidencia");
+      editor.addRule();
+      editor.addText();
+      editor.selectedProperty().get().textProperty().set("{cargo}");
+      editor.save();
+    });
+    Thread.sleep(400);
+    FxTestSupport.settle();
+    snapshot("guia/05-plantillas.png");
+
+    fake.validationReport =
+        new ValidationReport(
+            List.of(
+                detailed(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B), false)));
+    fake.extendedReport =
+        new ValidationReport(
+            List.of(
+                detailed(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_LTA), true)));
+    run(() -> {
+      toggle("Validar").fire();
+      validation.validate(Path.of("validar.pdf"));
+    });
+    snapshot("guia/06-validar-sin-lta.png");
+    run(() -> {
+      validation.extend();
+      root().lookupAll(".detail-toggle").forEach(node -> ((ToggleButton) node).fire());
+    });
+    snapshot("guia/07-validar-detalle.png");
+
+    // Rutas ficticias: las firmas de la prueba se guardaron en la carpeta real del proyecto.
+    fake.history.clear();
+    guideRecord("Convenio de cooperación", 0, true);
+    guideRecord("Acta de la sesión 12", 1, true);
+    guideRecord("Constancia de notas", 3, false);
+    run(() -> toggle("Historial").fire());
+    snapshot("guia/08-historial.png");
+    run(() -> toggle("Ajustes").fire());
+    snapshot("guia/09-ajustes.png");
+    run(() ->
+        root().lookupAll(".plain-scroll").stream()
+            .filter(node -> node.getParent().getClass().getSimpleName().equals("SettingsView"))
+            .map(ScrollPane.class::cast)
+            .forEach(scroll -> scroll.setVvalue(0.6)));
+    snapshot("guia/10-ajustes-tarjeta.png");
+
+    assertThat(SNAPSHOTS.resolve("guia/09-ajustes.png")).exists();
+  }
+
+  private void guideRecord(String name, int daysAgo, boolean intact) {
+    String signed = "C:\\Users\\ana\\Documentos\\Firmados\\" + name + "-firmado.pdf";
+    String fileName = String.valueOf(Path.of(signed).getFileName());
+    fake.history.add(
+        new io.github.keynercm.firmador.domain.SigningRecord(
+            FakeUi.NOW.minusSeconds(86_400L * daysAgo),
+            name + ".pdf",
+            "C:\\Users\\ana\\Documentos\\" + name + ".pdf",
+            signed,
+            intact ? FakeUi.pdf(fileName).sha256() : "e".repeat(64),
+            "Ana Pérez"));
+  }
+
+  @Test
+  void theWholeWindowCanBeShownInEnglish()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    Translator.setLanguage(Language.ENGLISH);
+    run(() -> stage.getScene().setRoot(mainView()));
+    snapshot("en-01-sign.png");
+
+    run(() -> {
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+    });
+    snapshot("en-02-document.png");
+    assertThat(button("Sign document")).isNotNull();
+    assertThat(sign.statusProperty().get().message()).isEqualTo("Signing certificate ready.");
+
+    run(() -> {
+      toggle("Validate").fire();
+      fake.validationReport =
+          new ValidationReport(
+              List.of(
+                  detailed(FakeUi.check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B), false),
+                  detailed(
+                      FakeUi.check("b", Indication.TOTAL_PASSED, SignatureLevel.B_LTA), true)));
+      validation.validate(Path.of("validar.pdf"));
+      root().lookupAll(".detail-toggle").forEach(node -> ((ToggleButton) node).fire());
+    });
+    snapshot("en-03-validate.png");
+    assertThat(validation.statusProperty().get().message())
+        .isEqualTo("1 of 2 signatures are valid long term.");
+
+    run(() -> toggle("Batch").fire());
+    snapshot("en-04-batch.png");
+    run(() -> toggle("Templates").fire());
+    snapshot("en-05-templates.png");
+    run(() -> toggle("History").fire());
+    snapshot("en-06-history.png");
+    run(() -> toggle("Settings").fire());
+    snapshot("en-07-settings.png");
+    assertThat(toggle("English")).isNotNull();
+    assertThat(toggle("Español")).isNotNull();
+  }
+
   @Test
   void historyListsSignaturesAndOpensOneInValidar()
       throws InterruptedException, ExecutionException, TimeoutException {
@@ -355,6 +506,78 @@ class MainViewSnapshotTest {
           return root().lookup(".app-header").prefWidth(-1);
         });
     assertThat(header).isLessThanOrEqualTo(980);
+  }
+
+  @Test
+  void theTemplateMenuOffersTheSavedTemplatesInFirmarAndLote()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    fake.savedTemplates.put("Acta", FakeUi.template("Acta", 200, 50));
+    fake.savedTemplates.put("Presidencia FEITEC", FakeUi.template("Presidencia FEITEC", 180, 60));
+    run(() -> {
+      editor.refresh();
+      sign.openDocument(FakeUi.INPUT);
+      sign.readCard();
+    });
+    javafx.scene.control.MenuButton menu =
+        (javafx.scene.control.MenuButton) root().lookup(".template-menu");
+    assertThat(menu.getText()).isEqualTo("Plantilla: Predeterminada");
+
+    run(menu::show);
+    snapshot("20-menu-plantillas.png");
+    assertThat(menu.getItems())
+        .extracting(javafx.scene.control.MenuItem::getText)
+        .contains("Predeterminada", "Acta", "Presidencia FEITEC", "Desde un archivo…");
+
+    run(() -> {
+      menu.getItems().stream()
+          .filter(item -> "Presidencia FEITEC".equals(item.getText()))
+          .findFirst()
+          .orElseThrow()
+          .fire();
+      menu.hide();
+    });
+    assertThat(sign.templateProperty().get().name()).isEqualTo("Presidencia FEITEC");
+    assertThat(fake.rememberedTemplate).isEqualTo("Presidencia FEITEC");
+    assertThat(menu.getText()).isEqualTo("Plantilla: Presidencia FEITEC");
+
+    run(() -> {
+      menu.getItems().stream()
+          .filter(item -> "Crear o editar plantillas…".equals(item.getText()))
+          .findFirst()
+          .orElseThrow()
+          .fire();
+    });
+    assertThat(toggle("Plantillas").isSelected()).isTrue();
+  }
+
+  @Test
+  void theStartScreenListsTheRecentlySignedDocuments()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    javafx.scene.Node panel = root().lookup(".recent-documents");
+    assertThat(panel.isVisible()).isFalse();
+
+    for (String name : List.of("Acta 12", "Contrato de alquiler", "Constancia de notas")) {
+      Path signed = Path.of("firmados", name + "-firmado.pdf").toAbsolutePath();
+      fake.history.add(
+          new io.github.keynercm.firmador.domain.SigningRecord(
+              FakeUi.NOW,
+              name + ".pdf",
+              Path.of("originales", name + ".pdf").toAbsolutePath().toString(),
+              signed.toString(),
+              FakeUi.pdf(name + "-firmado.pdf").sha256(),
+              "Ana Pérez"));
+    }
+    fake.missingFiles.add(Path.of("firmados", "Acta 12-firmado.pdf").toAbsolutePath());
+    run(() -> {
+      toggle("Historial").fire();
+      toggle("Firmar").fire();
+    });
+    snapshot("21-recientes.png");
+
+    assertThat(panel.isVisible()).isTrue();
+    assertThat(((javafx.scene.Parent) panel).lookupAll(".recent-row")).hasSize(3);
+    run(() -> button("Ver el historial").fire());
+    assertThat(toggle("Historial").isSelected()).isTrue();
   }
 
   /** Zoom con el panel táctil (llega como Ctrl + rueda) y desplazamiento lateral al acercar. */
@@ -434,6 +657,51 @@ class MainViewSnapshotTest {
 
     assertThat(sign.stampPageProperty().get()).isEqualTo(1);
     assertThat(sign.stampYProperty().get()).isLessThan(792 / 2.0);
+  }
+
+  @Test
+  void draggingTheStampShowsTheAlignmentGuidesUntilItIsReleased()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    run(() -> sign.openDocument(FakeUi.INPUT));
+    run(() -> button("Ir al sello").fire());
+    Bounds[] page = new Bounds[1];
+    double[] scale = new double[1];
+    double[] end = new double[2];
+
+    run(() -> {
+      Node stamp = root().lookup(".stamp-overlay");
+      Bounds from = stamp.localToScene(stamp.getLayoutBounds());
+      Node secondPage = new ArrayList<>(root().lookupAll(".page-card")).get(1);
+      // Sin la sombra de la hoja, que agranda sus límites visuales.
+      page[0] = secondPage.localToScene(secondPage.getLayoutBounds());
+      scale[0] = page[0].getWidth() / FakeUi.LETTER.width();
+      // Se suelta cerca del margen izquierdo y del centro vertical, sin llegar a ellos.
+      double left = page[0].getMinX() + (36 + 3) * scale[0];
+      double top = page[0].getMinY() + (396 - 35 + 2) * scale[0];
+      end[0] = from.getCenterX() + left - from.getMinX();
+      end[1] = from.getCenterY() + top - from.getMinY();
+      Event.fireEvent(stamp, mouse(MouseEvent.MOUSE_PRESSED, from.getCenterX(), from.getCenterY()));
+      Event.fireEvent(stamp, mouse(MouseEvent.MOUSE_DRAGGED, end[0], end[1]));
+    });
+    snapshot("22-guias.png");
+
+    assertThat(sign.stampXProperty().get()).isEqualTo(36);
+    assertThat(sign.stampYProperty().get()).isEqualTo(396 - 35);
+    List<Node> guides = new ArrayList<>(root().lookupAll(".stamp-guide"));
+    assertThat(guides).hasSize(2).allMatch(Node::isVisible);
+    Bounds vertical =
+        guides.stream()
+            .map(guide -> guide.localToScene(guide.getBoundsInLocal()))
+            .filter(bounds -> bounds.getHeight() > bounds.getWidth())
+            .findFirst()
+            .orElseThrow();
+    assertThat(vertical.getCenterX()).isCloseTo(page[0].getMinX() + 36 * scale[0], within(1.5));
+
+    run(() -> {
+      Node stamp = root().lookup(".stamp-overlay");
+      Event.fireEvent(stamp, mouse(MouseEvent.MOUSE_RELEASED, end[0], end[1]));
+    });
+    assertThat(guides).noneMatch(Node::isVisible);
   }
 
   private static MouseEvent mouse(EventType<MouseEvent> type, double sceneX, double sceneY) {

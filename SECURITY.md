@@ -6,9 +6,9 @@ Firmador Digital maneja firmas digitales con validez legal, así que la segurida
 
 | Versión | Soporte de seguridad |
 |---|---|
-| `main` (último release) | ✅ |
-| `dev` | ✅ (aún sin releases publicados) |
-| Releases anteriores | ❌ |
+| Último release publicado en [Releases](https://github.com/KeynerCM/Firmador-Digital/releases) (rama `main`) | ✅ |
+| `dev` (próxima versión, sin publicar) | ✅ |
+| Releases anteriores | ❌: actualice al último |
 
 ## Reportar una vulnerabilidad
 

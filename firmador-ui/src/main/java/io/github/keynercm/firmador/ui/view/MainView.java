@@ -1,5 +1,7 @@
 package io.github.keynercm.firmador.ui.view;
 
+import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
+
 import io.github.keynercm.firmador.domain.PdfPreview;
 import io.github.keynercm.firmador.domain.StampValues;
 import io.github.keynercm.firmador.ui.Settings;
@@ -11,6 +13,7 @@ import io.github.keynercm.firmador.ui.viewmodel.SettingsViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.SignViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.TemplateEditorViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
+import java.nio.file.Path;
 import java.util.function.Consumer;
 import javafx.application.ColorScheme;
 import javafx.application.Platform;
@@ -41,6 +44,7 @@ public final class MainView extends BorderPane {
   static final double COMPACT_HEADER_BELOW = 1100;
 
   private final InvalidationListener themeListener;
+  private final ToggleButton settingsTab;
 
   /**
    * Crea la ventana principal.
@@ -68,9 +72,23 @@ public final class MainView extends BorderPane {
       UiExecutor executor,
       Consumer<String> openUri) {
     getStyleClass().add("main");
-    SignView signView = new SignView(sign, preview, templates, executor, openUri);
+    ToggleButton[] templatesTabHolder = new ToggleButton[1];
+    TemplateOptions templateOptions =
+        new TemplateOptions(
+            templates, templateEditor.saved(), () -> templatesTabHolder[0].setSelected(true));
+    ToggleButton[] historyTabHolder = new ToggleButton[1];
+    RecentDocuments recent =
+        new RecentDocuments(history, openUri, () -> historyTabHolder[0].setSelected(true));
+    ToggleButton[] validateTabHolder = new ToggleButton[1];
+    Consumer<Path> validateDocument =
+        path -> {
+          validateTabHolder[0].setSelected(true);
+          validation.validate(path);
+        };
+    SignView signView =
+        new SignView(sign, preview, templateOptions, recent, executor, openUri, validateDocument);
     BatchView batchView =
-        new BatchView(batch, templates, settings.savedProperty(), executor, openUri);
+        new BatchView(batch, templateOptions, settings.savedProperty(), executor, openUri);
     ValidateView validateView = new ValidateView(validation, openUri);
     ToggleButton[] signTabHolder = new ToggleButton[1];
     TemplateEditorView templateView =
@@ -81,26 +99,30 @@ public final class MainView extends BorderPane {
               signTabHolder[0].setSelected(true);
             });
     SettingsView settingsView = new SettingsView(settings);
-    ToggleButton[] validateTabHolder = new ToggleButton[1];
-    HistoryView historyView =
-        new HistoryView(
-            history,
-            path -> {
-              validateTabHolder[0].setSelected(true);
-              validation.validate(path);
-            },
-            openUri);
+    HistoryView historyView = new HistoryView(history, validateDocument, openUri);
     StackPane content =
         new StackPane(signView, batchView, validateView, templateView, historyView, settingsView);
 
     ToggleGroup sections = new ToggleGroup();
-    ToggleButton signTab = section("Firmar", Icons.PEN, sections);
-    ToggleButton batchTab = section("Lote", Icons.LAYERS, sections);
-    ToggleButton validateTab = section("Validar", Icons.SHIELD, sections);
-    ToggleButton templatesTab = section("Plantillas", Icons.STAMP, sections);
-    ToggleButton historyTab = section("Historial", Icons.CLOCK, sections);
-    ToggleButton settingsTab = section("Ajustes", Icons.SLIDERS, sections);
+    ToggleButton signTab = section(tr("Firmar"), Icons.PEN, sections);
+    ToggleButton batchTab = section(tr("Lote"), Icons.LAYERS, sections);
+    ToggleButton validateTab = section(tr("Validar"), Icons.SHIELD, sections);
+    ToggleButton templatesTab = section(tr("Plantillas"), Icons.STAMP, sections);
+    ToggleButton historyTab = section(tr("Historial"), Icons.CLOCK, sections);
+    settingsTab = section(tr("Ajustes"), Icons.SLIDERS, sections);
     validateTabHolder[0] = validateTab;
+    templatesTabHolder[0] = templatesTab;
+    historyTabHolder[0] = historyTab;
+    // Los recientes de Firmar salen del historial: se leen al abrir y después de cada firma.
+    history.refresh();
+    sign.lastSignedProperty().addListener((observable, previous, next) -> history.refresh());
+    batch
+        .busyProperty()
+        .addListener((observable, wasBusy, busy) -> {
+          if (!busy) {
+            history.refresh();
+          }
+        });
     signTabHolder[0] = signTab;
     signTab.setSelected(true);
     sections
@@ -125,6 +147,16 @@ public final class MainView extends BorderPane {
           }
         });
     HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab, historyTab, settingsTab);
+    // Mientras se firma, se firma un lote, se valida, se guarda una plantilla o se revisa el
+    // historial, no se cambia de sección: así no se pueden cambiar la TSA, la librería de la
+    // tarjeta o el idioma a mitad del trabajo.
+    nav.disableProperty()
+        .bind(
+            sign.busyProperty()
+                .or(batch.busyProperty())
+                .or(validation.busyProperty())
+                .or(templateEditor.busyProperty())
+                .or(history.busyProperty()));
     nav.getStyleClass().add("segmented");
 
     setTop(header(sign, nav, widthProperty().greaterThan(COMPACT_HEADER_BELOW)));
@@ -138,6 +170,11 @@ public final class MainView extends BorderPane {
     system.addListener(new WeakInvalidationListener(themeListener));
     sceneProperty().addListener(themeListener);
     themeListener.invalidated(saved);
+  }
+
+  /** Muestra la sección de ajustes, por ejemplo al volver a armar la ventana en otro idioma. */
+  public void showSettings() {
+    settingsTab.setSelected(true);
   }
 
   /**
@@ -162,9 +199,9 @@ public final class MainView extends BorderPane {
     logo.getStyleClass().add("logo");
     logo.setMinSize(40, 40);
     logo.setMaxSize(40, 40);
-    Label title = new Label("Firmador Digital");
+    Label title = new Label(tr("Firmador Digital"));
     title.getStyleClass().add("app-title");
-    Label subtitle = new Label("Firma digital de Costa Rica");
+    Label subtitle = new Label(tr("Firma digital de Costa Rica"));
     subtitle.getStyleClass().add("app-subtitle");
     VBox brandText = new VBox(0, title, subtitle);
     // En ventanas angostas (o con fuentes más anchas, como en Linux) queda solo el logo, para que
@@ -181,7 +218,7 @@ public final class MainView extends BorderPane {
         .bind(
             sign.selectedKeyProperty()
                 .map(key -> StampValues.displayName(key.subjectName()))
-                .orElse("Tarjeta sin leer"));
+                .orElse(tr("Tarjeta sin leer")));
 
     Region left = new Region();
     Region right = new Region();

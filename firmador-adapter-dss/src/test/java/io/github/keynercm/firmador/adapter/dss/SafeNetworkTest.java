@@ -1,0 +1,98 @@
+package io.github.keynercm.firmador.adapter.dss;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import eu.europa.esig.dss.model.DSSException;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import org.apache.hc.core5.http.ContentType;
+import org.apache.hc.core5.http.io.entity.ByteArrayEntity;
+import org.junit.jupiter.api.Test;
+
+/** Conexiones a direcciones que vienen de documentos ajenos (auditoría SEC-C1, SEC-A1). */
+class SafeNetworkTest {
+
+  @Test
+  void onlyPublicAddressesAreUsed() throws UnknownHostException {
+    for (String internal :
+        new String[] {
+          "127.0.0.1",
+          "10.1.2.3",
+          "172.16.0.1",
+          "192.168.1.1",
+          "169.254.169.254",
+          "0.0.0.0",
+          "100.64.0.1",
+          "224.0.0.1",
+          "::1",
+          "fe80::1",
+          "fd00::1",
+          "198.18.0.1",
+          "198.19.255.254",
+          "240.0.0.1",
+          "255.255.255.255",
+          "192.0.0.8",
+          "192.0.2.1",
+          "64:ff9b::a9fe:a9fe",
+          "64:ff9b:1::7f00:1",
+          "::a9fe:a9fe",
+          "2002:c0a8:0101::1",
+          "2002:7f00:0001::1",
+          "2001:0:4136:e378:8000:63bf:3fff:fdd2",
+          "2001:db8::1"
+        }) {
+      assertThat(SafeNetwork.PublicOnlyDnsResolver.isPublic(InetAddress.getByName(internal)))
+          .as(internal)
+          .isFalse();
+    }
+    assertThat(SafeNetwork.PublicOnlyDnsResolver.isPublic(InetAddress.getByName("201.195.1.1")))
+        .isTrue();
+    for (String external :
+        new String[] {"2606:4700:4700::1111", "64:ff9b::c9c3:0101", "2002:c9c3:0101::1"}) {
+      assertThat(SafeNetwork.PublicOnlyDnsResolver.isPublic(InetAddress.getByName(external)))
+          .as(external)
+          .isTrue();
+    }
+    assertThatThrownBy(() -> SafeNetwork.PublicOnlyDnsResolver.INSTANCE.resolve("127.0.0.1"))
+        .isInstanceOf(UnknownHostException.class);
+  }
+
+  @Test
+  void localFilesLdapAndFtpAreNeverQueried() {
+    var loader = SafeNetwork.documentLoader(1_000);
+
+    assertThatThrownBy(() -> loader.get("file:///C:/Windows/win.ini"))
+        .isInstanceOf(DSSException.class);
+    assertThatThrownBy(() -> loader.get("file://servidor/recurso/ca.crt"))
+        .isInstanceOf(DSSException.class);
+    assertThatThrownBy(() -> loader.get("ldap://servidor/cn=ca?cACertificate"))
+        .isInstanceOf(DSSException.class);
+    assertThatThrownBy(() -> loader.get("ftp://servidor/ca.crt")).isInstanceOf(DSSException.class);
+    assertThatThrownBy(() -> SafeNetwork.ocspLoader(1_000).get("file:///etc/passwd"))
+        .isInstanceOf(DSSException.class);
+  }
+
+  @Test
+  void neverConnectsToTheLocalMachineOrTheCloudMetadataService() {
+    var loader = SafeNetwork.documentLoader(1_000);
+
+    assertThatThrownBy(() -> loader.get("http://127.0.0.1:9/ca.crt"))
+        .hasStackTraceContaining("no es una dirección pública");
+    assertThatThrownBy(() -> loader.get("http://169.254.169.254/latest/meta-data/"))
+        .hasStackTraceContaining("no es una dirección pública");
+    assertThat(loader.isRedirectsEnabled()).isFalse();
+  }
+
+  @Test
+  void responsesHaveAMaximumSize() throws IOException {
+    var handler = new SafeNetwork.BoundedResponseHandler(4);
+
+    assertThat(handler.getContent(new ByteArrayEntity(new byte[4], ContentType.DEFAULT_BINARY)))
+        .hasSize(4);
+    assertThatThrownBy(
+            () -> handler.getContent(new ByteArrayEntity(new byte[5], ContentType.DEFAULT_BINARY)))
+        .isInstanceOf(IOException.class);
+  }
+}
