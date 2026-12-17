@@ -4,6 +4,7 @@ import io.github.keynercm.firmador.ui.UiExecutor;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import javafx.application.Platform;
 
@@ -44,12 +45,19 @@ final class FxExecutor implements UiExecutor, AutoCloseable {
       Consumer<T> onSuccess,
       Consumer<Throwable> onError) {
     service.execute(() -> {
+      T result;
       try {
-        T result = work.call();
-        Platform.runLater(() -> onSuccess.accept(result));
-      } catch (Exception | Error e) {
+        result = work.call();
+      } catch (Exception e) {
         Platform.runLater(() -> onError.accept(e));
+        return;
+      } catch (Error e) {
+        // La ventana se entera (si no, quedaría «ocupada» para siempre), pero un error grave como
+        // falta de memoria no se esconde: sigue hasta el hilo, que lo registra.
+        Platform.runLater(() -> onError.accept(e));
+        throw e;
       }
+      Platform.runLater(() -> onSuccess.accept(result));
     });
   }
 
@@ -58,9 +66,24 @@ final class FxExecutor implements UiExecutor, AutoCloseable {
     Platform.runLater(action);
   }
 
+  /**
+   * Deja terminar unos segundos lo que el usuario pidió (por ejemplo, escribir el documento
+   * firmado) antes de cortarlo; las revisiones de fondo se cortan enseguida.
+   */
   @Override
   public void close() {
-    interactive.shutdownNow();
     background.shutdownNow();
+    interactive.shutdown();
+    try {
+      if (!interactive.awaitTermination(CLOSE_WAIT_SECONDS, TimeUnit.SECONDS)) {
+        interactive.shutdownNow();
+      }
+    } catch (InterruptedException e) {
+      interactive.shutdownNow();
+      Thread.currentThread().interrupt();
+    }
   }
+
+  /** Segundos que se espera al trabajo en curso al cerrar. */
+  private static final long CLOSE_WAIT_SECONDS = 5;
 }

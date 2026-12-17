@@ -146,6 +146,10 @@ public final class HistoryViewModel {
           check(List.copyOf(rows), current);
         },
         error -> {
+          // Un error de una lectura vieja no pisa el resultado de la más reciente.
+          if (current != generation.get()) {
+            return;
+          }
           busy.set(false);
           status.set(Status.error(tr("No se pudo leer el historial: %s", Status.messageOf(error))));
         });
