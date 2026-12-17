@@ -108,6 +108,7 @@ final class StampCommand {
               Optional.of(tr("Motivo de ejemplo")),
               Optional.of(tr("Lugar de ejemplo")));
       byte[] png = new Java2dStampRenderer().render(stamp, values).png();
+      OutputFiles.requireWritable(output, overwrite);
       OutputFiles.writeAtomically(output, png, overwrite);
       out.println(tr("Vista previa guardada en: %s", output.toAbsolutePath()));
       return 0;

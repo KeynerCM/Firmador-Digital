@@ -47,6 +47,15 @@ public enum LaterChange {
           "Se agregó un sello de tiempo de documento visible, que no debería verse: puede estar"
               + " tapando contenido firmado."),
       true),
+  /**
+   * El documento tiene demasiados campos o anotaciones para revisar si alguno agregado después de
+   * firmar tapa contenido firmado.
+   */
+  NOT_FULLY_INSPECTED(
+      translatable(
+          "El documento tiene demasiados campos o anotaciones para revisarlos todos: revise que se"
+              + " vea lo que se firmó."),
+      true),
   /** Alguna página se ve distinta de como estaba al firmar. */
   VISUAL_DIFFERENCE(translatable("Alguna página se ve distinta de como estaba al firmar."), true),
   /**

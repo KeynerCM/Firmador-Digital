@@ -416,9 +416,10 @@ public final class TemplateEditorViewModel {
     String previous = editingSavedName.get();
     run(
         () -> {
-          services.templates().save(template);
-          if (previous != null && !previous.equals(template.name())) {
-            services.templates().delete(previous);
+          if (previous == null) {
+            services.templates().save(template);
+          } else {
+            services.templates().replace(previous, template);
           }
           return services.templates().saved();
         },

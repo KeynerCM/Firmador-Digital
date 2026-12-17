@@ -50,6 +50,21 @@ public interface TemplateCatalog {
   void delete(String name) throws IOException;
 
   /**
+   * Guarda la plantilla en lugar de una guardada con otro nombre (renombrar): no cuenta como una
+   * plantilla más para el máximo.
+   *
+   * @param previousName nombre con el que estaba guardada
+   * @param template plantilla con su nombre nuevo
+   * @throws IOException si no se puede guardar
+   */
+  default void replace(String previousName, StampTemplate template) throws IOException {
+    save(template);
+    if (!previousName.equals(template.name())) {
+      delete(previousName);
+    }
+  }
+
+  /**
    * Exporta una plantilla a un archivo elegido por el usuario, para compartirla.
    *
    * @param template plantilla

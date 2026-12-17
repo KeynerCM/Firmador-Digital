@@ -97,9 +97,10 @@ final class SettingsFile implements SettingsStore {
   static Settings read(Path file) {
     Properties properties = new Properties();
     try {
-      if (Files.isRegularFile(file) && Files.size(file) <= MAX_BYTES) {
+      if (Files.isRegularFile(file)) {
         properties.load(
-            new StringReader(new String(Files.readAllBytes(file), StandardCharsets.UTF_8)));
+            new StringReader(
+                new String(InputFiles.read(file, MAX_BYTES, ""), StandardCharsets.UTF_8)));
       }
     } catch (IOException | IllegalArgumentException e) {
       // Archivo ilegible o dañado: se usan los valores de fábrica.

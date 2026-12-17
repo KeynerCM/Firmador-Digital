@@ -123,6 +123,29 @@ class StampTemplateJsonTest {
   }
 
   @Test
+  void rejectsDuplicateKeysAndVersionsThatAreNotWholeNumbers() {
+    // Auditoría SEC-M11: cada lector de JSON podría quedarse con un valor distinto.
+    assertThatThrownBy(() -> StampTemplateJson.read(json(minimal("\"nombre\":\"Y\",", RULE))))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            StampTemplateJson.read(
+                json(minimal("", RULE).replace("\"version\":1", "\"version\":\"1\""))))
+        .hasMessageContaining("Versión de plantilla no admitida");
+    assertThatThrownBy(() ->
+            StampTemplateJson.read(
+                json(minimal("", RULE).replace("\"version\":1", "\"version\":1.5"))))
+        .hasMessageContaining("Versión de plantilla no admitida");
+  }
+
+  @Test
+  void rejectsTooManyElementsBeforeDecodingThem() {
+    String many = String.join(",", java.util.Collections.nCopies(21, RULE));
+
+    assertThatThrownBy(() -> StampTemplateJson.read(json(minimal("", many))))
+        .hasMessageContaining("más de 20 elementos");
+  }
+
+  @Test
   void rejectsFilesLargerThanTheLimit() {
     assertThatThrownBy(() -> StampTemplateJson.read(new byte[StampTemplateJson.MAX_BYTES + 1]))
         .hasMessageContaining("tamaño máximo");
