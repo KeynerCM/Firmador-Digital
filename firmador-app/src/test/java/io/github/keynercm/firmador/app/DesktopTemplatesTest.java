@@ -131,14 +131,45 @@ class DesktopTemplatesTest {
   void refusesASavedTemplateBeyondTheLimitInsteadOfHidingIt() throws IOException {
     Path folder = Files.createDirectories(dir.resolve("plantillas"));
     DesktopAdapters.Templates templates = new DesktopAdapters.Templates(folder);
-    byte[] content = StampTemplateJson.write(named("X"));
     for (int i = 0; i < DesktopAdapters.Templates.MAX_SAVED; i++) {
-      Files.write(folder.resolve("otra-" + i + ".json"), content);
+      Files.write(folder.resolve("otra-" + i + ".json"), StampTemplateJson.write(named("X" + i)));
     }
 
     assertThatThrownBy(() -> templates.save(named("Una más")))
         .isInstanceOf(IOException.class)
         .hasMessageContaining("borre alguna");
+  }
+
+  @Test
+  void renamingATemplateWorksWithTheMaximumSaved() throws IOException {
+    // Auditoría v2 (V2-M4): renombrar guardaba la nueva antes de borrar la vieja y chocaba con el
+    // máximo.
+    Path folder = Files.createDirectories(dir.resolve("plantillas"));
+    DesktopAdapters.Templates templates = new DesktopAdapters.Templates(folder);
+    for (int i = 0; i < DesktopAdapters.Templates.MAX_SAVED; i++) {
+      Files.write(folder.resolve("otra-" + i + ".json"), StampTemplateJson.write(named("X" + i)));
+    }
+
+    templates.replace("X7", named("Renombrada"));
+
+    assertThat(templates.saved())
+        .extracting(StampTemplate::name)
+        .contains("Renombrada")
+        .doesNotContain("X7")
+        .hasSize(DesktopAdapters.Templates.MAX_SAVED);
+  }
+
+  @Test
+  void damagedFilesDoNotCountTowardsTheMaximum() throws IOException {
+    Path folder = Files.createDirectories(dir.resolve("plantillas"));
+    DesktopAdapters.Templates templates = new DesktopAdapters.Templates(folder);
+    for (int i = 0; i < DesktopAdapters.Templates.MAX_SAVED; i++) {
+      Files.writeString(folder.resolve("danada-" + i + ".json"), "{");
+    }
+
+    templates.save(named("Nueva"));
+
+    assertThat(templates.saved()).extracting(StampTemplate::name).containsExactly("Nueva");
   }
 
   @Test

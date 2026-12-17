@@ -3,11 +3,13 @@ package io.github.keynercm.firmador.adapter.dss;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.keynercm.firmador.adapter.dss.testing.TestPki;
 import io.github.keynercm.firmador.domain.Indication;
 import io.github.keynercm.firmador.domain.PdfDocument;
 import io.github.keynercm.firmador.domain.SignatureCheck;
 import io.github.keynercm.firmador.domain.SignatureLevel;
 import io.github.keynercm.firmador.domain.SignatureRequest;
+import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.ValidationReport;
 import java.io.ByteArrayOutputStream;
@@ -90,6 +92,23 @@ class DssPadesSignerTest {
     ValidationReport second = validator.validate(twice);
     assertThat(second.signatures()).hasSize(2);
     assertThat(second.signaturesNotIn(first)).hasSize(1);
+  }
+
+  @Test
+  void refusesAnAuthenticationCertificate() {
+    // Auditoría SEC-M10: el adaptador también lo revisa, no solo el caso de uso.
+    TestPki pki = TestPki.withAuthenticationSigner();
+    SignatureToken authentication = pki.token();
+    DssPadesSigner signer = new DssPadesSigner(OFFLINE);
+
+    assertThatThrownBy(() ->
+            signer.sign(
+                SignatureRequest.of(unsigned, pki.signingKey()),
+                Optional.empty(),
+                authentication,
+                SignatureLevel.B_B))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("autenticación");
   }
 
   @Test

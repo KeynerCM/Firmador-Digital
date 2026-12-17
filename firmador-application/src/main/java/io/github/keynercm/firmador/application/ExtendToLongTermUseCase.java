@@ -39,8 +39,8 @@ public final class ExtendToLongTermUseCase {
   }
 
   /**
-   * Indica si conviene ampliar el documento: tiene firmas, ninguna es inválida y alguna no es
-   * válida a largo plazo.
+   * Indica si conviene ampliar el documento: tiene firmas, ninguna es inválida ni tiene cambios
+   * sospechosos después, y alguna no es válida a largo plazo.
    *
    * @param report validación del documento
    * @return {@code true} si la ampliación tiene sentido
@@ -49,6 +49,7 @@ public final class ExtendToLongTermUseCase {
     List<SignatureCheck> signatures = report.signatures();
     return !signatures.isEmpty()
         && signatures.stream().noneMatch(check -> check.indication() == Indication.TOTAL_FAILED)
+        && signatures.stream().noneMatch(ExtendToLongTermUseCase::hasSuspiciousChanges)
         && !signatures.stream().allMatch(SignatureCheck::isValidLongTerm);
   }
 
@@ -75,7 +76,7 @@ public final class ExtendToLongTermUseCase {
       }
     }
     for (SignatureCheck check : before.signatures()) {
-      if (check.details().map(SignatureDetails::hasSuspiciousChanges).orElse(false)) {
+      if (hasSuspiciousChanges(check)) {
         throw new SigningException(
             tr(
                 "El documento tuvo cambios sospechosos después de la firma de %s; no se amplía para"
@@ -94,6 +95,10 @@ public final class ExtendToLongTermUseCase {
     return extended;
   }
 
+  private static boolean hasSuspiciousChanges(SignatureCheck check) {
+    return check.details().map(SignatureDetails::hasSuspiciousChanges).orElse(false);
+  }
+
   private static void requireAllLongTerm(ValidationReport before, ValidationReport after) {
     // Exactamente las mismas: ampliar agrega sellos de tiempo, nunca firmas.
     if (!after.signatureIds().equals(before.signatureIds())) {
@@ -103,6 +108,13 @@ public final class ExtendToLongTermUseCase {
                   + " no se guardó."));
     }
     for (SignatureCheck check : after.signatures()) {
+      if (hasSuspiciousChanges(check)) {
+        throw new SigningException(
+            tr(
+                "La ampliación dejó cambios sospechosos después de la firma de %s. El documento no"
+                    + " se guardó.",
+                check.signerName()));
+      }
       if (!check.isValidLongTerm()) {
         throw new SigningException(
             tr(

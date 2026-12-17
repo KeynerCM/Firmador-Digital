@@ -42,6 +42,9 @@ public final class PdfBoxContentInspector implements PdfContentInspector {
   private static final COSName XFA = COSName.getPDFName("XFA");
   private static final COSName ON_INSTANTIATE = COSName.getPDFName("OnInstantiate");
   private static final COSName OC_PROPERTIES = COSName.getPDFName("OCProperties");
+  private static final COSName OCGS = COSName.getPDFName("OCGs");
+  private static final COSName REFERENCE = COSName.getPDFName("Ref");
+  private static final COSName COLLECTION = COSName.getPDFName("Collection");
 
   private static final Set<String> EXTERNAL_ACTIONS =
       Set.of("GoToR", "GoToE", "ImportData", "SubmitForm");
@@ -115,9 +118,12 @@ public final class PdfBoxContentInspector implements PdfContentInspector {
     return true;
   }
 
-  /** Las listas de PDFBox pueden tener posiciones vacías; la cola no admite nulos. */
+  /**
+   * Encola solo lo que puede contener diccionarios: los números, nombres y textos no se recorren ni
+   * cuentan para el tope. Las listas de PDFBox pueden tener posiciones vacías.
+   */
   private static void push(Deque<COSBase> pending, COSBase value) {
-    if (value != null) {
+    if (value instanceof COSDictionary || value instanceof COSArray || value instanceof COSObject) {
       pending.push(value);
     }
   }
@@ -133,22 +139,36 @@ public final class PdfBoxContentInspector implements PdfContentInspector {
     if ("Launch".equals(action)) {
       found.add(ActiveContent.LAUNCH_ACTIONS);
     }
+    String type = Objects.requireNonNullElse(dictionary.getNameAsString(COSName.TYPE), "");
     if (EXTERNAL_ACTIONS.contains(action)
-        || (dictionary instanceof COSStream && dictionary.containsKey(COSName.F))) {
-      // Un flujo con /F toma sus datos de un archivo externo.
+        || (dictionary instanceof COSStream && dictionary.containsKey(COSName.F))
+        || dictionary.containsKey(REFERENCE)
+        || ("Filespec".equals(type) && !dictionary.containsKey(COSName.EF))) {
+      // Un flujo con /F toma sus datos de un archivo externo; un XObject con /Ref muestra una
+      // página de otro documento; una especificación de archivo sin /EF apunta a un archivo
+      // externo (por ejemplo, un archivo asociado /AF).
       found.add(ActiveContent.EXTERNAL_ACTIONS);
     }
     String subtype = Objects.requireNonNullElse(dictionary.getNameAsString(COSName.SUBTYPE), "");
     if (MULTIMEDIA_ACTIONS.contains(action) || MULTIMEDIA_ANNOTATIONS.contains(subtype)) {
       found.add(ActiveContent.MULTIMEDIA);
     }
-    if ("FileAttachment".equals(subtype) || dictionary.containsKey(COSName.EF)) {
+    if ("FileAttachment".equals(subtype)
+        || dictionary.containsKey(COSName.EF)
+        || dictionary.containsKey(COLLECTION)) {
+      // /Collection convierte el PDF en un portafolio, que muestra sus archivos en lugar del
+      // documento.
       found.add(ActiveContent.EMBEDDED_FILES);
     }
     if (dictionary.containsKey(XFA)) {
       found.add(ActiveContent.XFA_FORMS);
     }
-    if (dictionary.containsKey(OC_PROPERTIES)) {
+    boolean layers =
+        dictionary.getDictionaryObject(OC_PROPERTIES) instanceof COSDictionary properties
+            && properties.getDictionaryObject(OCGS) instanceof COSArray groups
+            && groups.size() > 0;
+    if (layers || "Hide".equals(action) || "SetOCGState".equals(action)) {
+      // /Hide y /SetOCGState muestran u ocultan partes del documento, igual que las capas.
       found.add(ActiveContent.OPTIONAL_CONTENT);
     }
   }

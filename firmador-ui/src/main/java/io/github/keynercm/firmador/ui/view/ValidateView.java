@@ -12,7 +12,6 @@ import io.github.keynercm.firmador.domain.TimestampInfo;
 import io.github.keynercm.firmador.domain.ValidationReportExporter.ReportFormat;
 import io.github.keynercm.firmador.ui.viewmodel.Status;
 import io.github.keynercm.firmador.ui.viewmodel.ValidationViewModel;
-import java.io.File;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -38,7 +37,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.FileChooser;
 
 /**
  * Pantalla de validación: documento validado, veredicto global, una tarjeta por firma con su
@@ -192,21 +190,20 @@ final class ValidateView extends StackPane {
   }
 
   private void chooseReportFile(ReportFormat format) {
-    FileChooser chooser = new FileChooser();
-    chooser.setTitle(tr("Guardar informe de validación"));
-    chooser.setInitialFileName(model.suggestedReportName(format));
-    Optional.ofNullable(model.documentPathProperty().get())
-        .map(document -> document.toAbsolutePath().getParent())
-        .map(Path::toFile)
-        .filter(File::isDirectory)
-        .ifPresent(chooser::setInitialDirectory);
-    chooser
-        .getExtensionFilters()
-        .add(new FileChooser.ExtensionFilter(format.description(), "*." + format.extension()));
-    File file = chooser.showSaveDialog(getScene().getWindow());
-    if (file != null) {
-      model.exportReport(format, file.toPath());
-    }
+    // Junto al documento validado, con el nombre sugerido; si no hay carpeta, solo el nombre.
+    Path name = Path.of(model.suggestedReportName(format));
+    Path suggested =
+        Optional.ofNullable(model.documentPathProperty().get())
+            .map(document -> document.toAbsolutePath().getParent())
+            .map(folder -> folder.resolve(name))
+            .orElse(name);
+    SaveDialogs.chooseFile(
+            getScene().getWindow(),
+            tr("Guardar informe de validación"),
+            suggested,
+            format.description(),
+            format.extension())
+        .ifPresent(path -> model.exportReport(format, path));
   }
 
   private void refresh() {

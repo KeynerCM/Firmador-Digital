@@ -135,8 +135,26 @@ final class OutputFiles {
     }
   }
 
+  /**
+   * Para la línea de comandos: falla antes de pedir el PIN o de consultar la red si la salida ya
+   * existe y no se pidió reemplazarla.
+   *
+   * @param target ruta de salida
+   * @param overwrite si se pidió {@code --sobrescribir}
+   * @throws IOException si el archivo existe y no se puede reemplazar
+   */
+  static void requireWritable(Path target, boolean overwrite) throws IOException {
+    Path absolute = target.toAbsolutePath();
+    if (!overwrite && Files.exists(absolute, LinkOption.NOFOLLOW_LINKS)) {
+      throw new IOException(
+          tr(
+              "El archivo de salida ya existe: %s. Use --sobrescribir para reemplazarlo.",
+              absolute));
+    }
+  }
+
+  /** Sin la opción de la línea de comandos: este mensaje también lo ve la ventana. */
   private static IOException alreadyExists(Path target) {
-    return new IOException(
-        tr("El archivo de salida ya existe: %s. Use --sobrescribir para reemplazarlo.", target));
+    return new IOException(tr("El archivo de salida ya existe: %s.", target));
   }
 }

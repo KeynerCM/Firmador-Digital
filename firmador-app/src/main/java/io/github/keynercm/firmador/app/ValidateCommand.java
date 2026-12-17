@@ -59,6 +59,9 @@ final class ValidateCommand implements Callable<Integer> {
   public Integer call() throws IOException {
     PrintWriter out = spec.commandLine().getOut();
     ReportFormat format = reportFile == null ? null : formatOf(reportFile);
+    if (reportFile != null) {
+      OutputFiles.requireWritable(reportFile, overwrite);
+    }
     DocumentValidation validation =
         wiring.validateDocument().validateInDetail(InputFiles.readPdf(file));
     print(out, validation, wiring.clock().getZone());

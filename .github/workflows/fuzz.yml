@@ -2,10 +2,11 @@ name: Fuzzing
 
 # Fuzzing con Jazzer (docs/fuzzing.md). Cada objetivo genera entradas durante 5 minutos, en
 # paralelo. Las semillas y los hallazgos guardados ya corren en cada PR como pruebas normales
-# (modo regresión), así que aquí solo se busca lo nuevo: cada semana y a pedido.
+# (modo regresión), así que aquí solo se busca lo nuevo: dos veces por semana y a pedido. Dos
+# rondas por semana mantienen vivo el corpus guardado: GitHub borra la caché que no se usa en 7 días.
 on:
   schedule:
-    - cron: "17 4 * * 1"
+    - cron: "17 4 * * 1,4"
   workflow_dispatch:
 
 permissions:
@@ -28,13 +29,13 @@ jobs:
       fail-fast: false
       matrix:
         target:
-          - { name: PDF páginas, module: firmador-adapter-pdfbox, test: "*PdfParsingFuzzTest.pageSizes" }
-          - { name: PDF contenido activo, module: firmador-adapter-pdfbox, test: "*PdfParsingFuzzTest.activeContent" }
-          - { name: PDF dibujo, module: firmador-adapter-pdfbox, test: "*PdfParsingFuzzTest.renderFirstPage" }
-          - { name: validación de firmas, module: firmador-adapter-dss, test: "*SignatureValidationFuzzTest.validate" }
-          - { name: plantilla JSON, module: firmador-adapter-infra, test: "*JsonFilesFuzzTest.template" }
-          - { name: historial JSON, module: firmador-adapter-infra, test: "*JsonFilesFuzzTest.history" }
-          - { name: ajustes, module: firmador-app, test: "*SettingsFileFuzzTest.read" }
+          - { name: PDF páginas, id: pdf-paginas, module: firmador-adapter-pdfbox, test: "*PdfParsingFuzzTest.pageSizes" }
+          - { name: PDF contenido activo, id: pdf-contenido-activo, module: firmador-adapter-pdfbox, test: "*PdfParsingFuzzTest.activeContent" }
+          - { name: PDF dibujo, id: pdf-dibujo, module: firmador-adapter-pdfbox, test: "*PdfParsingFuzzTest.renderFirstPage" }
+          - { name: validación de firmas, id: validacion-firmas, module: firmador-adapter-dss, test: "*SignatureValidationFuzzTest.validate" }
+          - { name: plantilla JSON, id: plantilla-json, module: firmador-adapter-infra, test: "*JsonFilesFuzzTest.template" }
+          - { name: historial JSON, id: historial-json, module: firmador-adapter-infra, test: "*JsonFilesFuzzTest.history" }
+          - { name: ajustes, id: ajustes, module: firmador-app, test: "*SettingsFileFuzzTest.read" }
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,14 +55,15 @@ jobs:
         uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       # El corpus que encuentra cada ronda se guarda y se recupera en la siguiente: así las rondas
-      # semanales van sumando cobertura en lugar de empezar de cero (docs/fuzzing.md).
+      # van sumando cobertura en lugar de empezar de cero (docs/fuzzing.md). La clave usa el
+      # identificador del objetivo, que no cambia si se agrega o reordena otro.
       - name: Restore corpus
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ matrix.target.module }}/.cifuzz-corpus
-          key: fuzz-corpus-${{ matrix.target.module }}-${{ strategy.job-index }}-${{ github.run_id }}
+          key: fuzz-corpus-${{ matrix.target.id }}-${{ github.run_id }}
           restore-keys: |
-            fuzz-corpus-${{ matrix.target.module }}-${{ strategy.job-index }}-
+            fuzz-corpus-${{ matrix.target.id }}-
 
       - name: Fuzz
         env:
@@ -70,13 +72,21 @@ jobs:
           TEST: ${{ matrix.target.test }}
         run: ./gradlew ":${MODULE}:test" --tests "$TEST" --rerun --console=plain
 
+      # También si hubo un hallazgo: el corpus de esa ronda sirve igual para la siguiente.
+      - name: Save corpus
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ matrix.target.module }}/.cifuzz-corpus
+          key: fuzz-corpus-${{ matrix.target.id }}-${{ github.run_id }}
+
       # Jazzer guarda cada entrada que falla junto a las semillas: se sube para reproducirla con
       # ./gradlew test (modo regresión) y agregarla como prueba al corregir el error.
       - name: Upload findings
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: hallazgo-${{ strategy.job-index }}
+          name: hallazgo-${{ matrix.target.id }}
           path: |
             ${{ matrix.target.module }}/src/test/resources/**/*FuzzTestInputs/**
             ${{ matrix.target.module }}/build/test-results/test/

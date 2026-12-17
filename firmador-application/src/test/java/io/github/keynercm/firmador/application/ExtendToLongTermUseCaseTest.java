@@ -140,26 +140,8 @@ class ExtendToLongTermUseCaseTest {
 
   @Test
   void refusesToExtendADocumentWithSuspiciousChanges() {
-    SignatureCheck base = check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B);
     SignatureCheck tampered =
-        new SignatureCheck(
-            base.id(),
-            base.signerName(),
-            base.indication(),
-            base.subIndication(),
-            base.level(),
-            base.signingTime(),
-            Optional.of(
-                new SignatureDetails(
-                    List.of(),
-                    true,
-                    true,
-                    true,
-                    RevocationInfo.unknown(),
-                    List.of(),
-                    Set.of(LaterChange.ANNOTATIONS),
-                    List.of(),
-                    List.of())));
+        withAnnotationsAdded(check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B));
     RecordingExtender extender = new RecordingExtender();
     ExtendToLongTermUseCase useCase =
         new ExtendToLongTermUseCase(extender, validator(report(tampered), report()));
@@ -168,6 +150,44 @@ class ExtendToLongTermUseCaseTest {
         .isInstanceOf(SigningException.class)
         .hasMessageContaining("cambios sospechosos");
     assertThat(extender.calls).isZero();
+  }
+
+  @Test
+  void discardsAResultWithSuspiciousChanges() {
+    ExtendToLongTermUseCase useCase =
+        new ExtendToLongTermUseCase(
+            new RecordingExtender(),
+            validator(
+                report(check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B)),
+                report(
+                    withAnnotationsAdded(
+                        check("a", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)))));
+
+    assertThatThrownBy(() -> useCase.extend(UNSIGNED))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("cambios sospechosos")
+        .hasMessageContaining("no se guardó");
+  }
+
+  private static SignatureCheck withAnnotationsAdded(SignatureCheck base) {
+    return new SignatureCheck(
+        base.id(),
+        base.signerName(),
+        base.indication(),
+        base.subIndication(),
+        base.level(),
+        base.signingTime(),
+        Optional.of(
+            new SignatureDetails(
+                List.of(),
+                true,
+                true,
+                true,
+                RevocationInfo.unknown(),
+                List.of(),
+                Set.of(LaterChange.ANNOTATIONS),
+                List.of(),
+                List.of())));
   }
 
   @Test
@@ -206,6 +226,11 @@ class ExtendToLongTermUseCaseTest {
                 report(
                     check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B),
                     check("b", Indication.TOTAL_FAILED, SignatureLevel.B_B))))
+        .isFalse();
+    assertThat(
+            ExtendToLongTermUseCase.canExtend(
+                report(
+                    withAnnotationsAdded(check("a", Indication.TOTAL_PASSED, SignatureLevel.B_B)))))
         .isFalse();
   }
 }

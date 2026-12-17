@@ -55,13 +55,23 @@ final class SafeNetwork {
   private SafeNetwork() {}
 
   /**
-   * Conexión para AIA y CRL.
+   * Conexión para listas de revocación (CRL).
    *
    * @param timeoutMillis tiempo de espera
    * @return el cargador
    */
   static CommonsDataLoader documentLoader(int timeoutMillis) {
     return harden(new DocumentLoader(), timeoutMillis, MAX_CRL_RESPONSE);
+  }
+
+  /**
+   * Conexión para certificados de emisores (AIA): un certificado no pasa de unos pocos KiB.
+   *
+   * @param timeoutMillis tiempo de espera
+   * @return el cargador
+   */
+  static CommonsDataLoader certificateLoader(int timeoutMillis) {
+    return harden(new DocumentLoader(), timeoutMillis, MAX_SMALL_RESPONSE);
   }
 
   /**
@@ -210,7 +220,9 @@ final class SafeNetwork {
 
     /**
      * Si la dirección es de internet: no es del equipo, de una red privada, de enlace local, de
-     * multidifusión, compartida por el proveedor (100.64.0.0/10) ni local única de IPv6.
+     * multidifusión, compartida por el proveedor (100.64.0.0/10), de pruebas, reservada ni local
+     * única de IPv6. Las direcciones IPv6 que llevan una IPv4 dentro (NAT64, 6to4, compatibles) se
+     * juzgan por esa IPv4, y Teredo se rechaza porque la suya va ofuscada.
      */
     static boolean isPublic(InetAddress address) {
       if (address.isAnyLocalAddress()
@@ -222,11 +234,66 @@ final class SafeNetwork {
       }
       byte[] bytes = address.getAddress();
       if (address instanceof Inet6Address) {
-        return (bytes[0] & 0xfe) != 0xfc;
+        return isPublicIpv6(bytes);
       }
-      boolean sharedAddressSpace = (bytes[0] & 0xff) == 100 && (bytes[1] & 0xc0) == 64;
-      boolean thisNetwork = bytes[0] == 0;
-      return !sharedAddressSpace && !thisNetwork;
+      return isPublicIpv4(bytes);
+    }
+
+    private static boolean isPublicIpv4(byte[] bytes) {
+      int first = bytes[0] & 0xff;
+      int second = bytes[1] & 0xff;
+      int third = bytes[2] & 0xff;
+      boolean thisNetwork = first == 0;
+      boolean privateOrLocal =
+          first == 10
+              || first == 127
+              || (first == 172 && (second & 0xf0) == 16)
+              || (first == 192 && second == 168)
+              || (first == 169 && second == 254);
+      boolean sharedAddressSpace = first == 100 && (second & 0xc0) == 64;
+      boolean protocolAssignments = first == 192 && second == 0 && third == 0;
+      boolean documentation =
+          (first == 192 && second == 0 && third == 2)
+              || (first == 198 && second == 51 && third == 100)
+              || (first == 203 && second == 0 && third == 113);
+      boolean benchmarking = first == 198 && (second & 0xfe) == 18;
+      boolean reservedOrBroadcast = first >= 224;
+      return !thisNetwork
+          && !privateOrLocal
+          && !sharedAddressSpace
+          && !protocolAssignments
+          && !documentation
+          && !benchmarking
+          && !reservedOrBroadcast;
+    }
+
+    private static boolean isPublicIpv6(byte[] bytes) {
+      if ((bytes[0] & 0xfe) == 0xfc) {
+        return false; // fc00::/7, local única
+      }
+      if (startsWith(bytes, 0x20, 0x01, 0x00, 0x00) || startsWith(bytes, 0x20, 0x01, 0x0d, 0xb8)) {
+        return false; // Teredo y documentación
+      }
+      if (startsWith(bytes, 0x20, 0x02)) {
+        return isPublicIpv4(Arrays.copyOfRange(bytes, 2, 6)); // 6to4
+      }
+      boolean nat64 =
+          startsWith(bytes, 0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0)
+              || startsWith(bytes, 0x00, 0x64, 0xff, 0x9b, 0x00, 0x01);
+      boolean compatible = startsWith(bytes, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+      if (nat64 || compatible) {
+        return isPublicIpv4(Arrays.copyOfRange(bytes, 12, 16));
+      }
+      return true;
+    }
+
+    private static boolean startsWith(byte[] bytes, int... prefix) {
+      for (int i = 0; i < prefix.length; i++) {
+        if ((bytes[i] & 0xff) != prefix[i]) {
+          return false;
+        }
+      }
+      return true;
     }
   }
 
