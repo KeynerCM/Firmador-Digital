@@ -168,6 +168,25 @@ class Java2dStampRendererTest {
   }
 
   @Test
+  void shorteningTextNeverSplitsACharacterOutsideTheBasicPlane() {
+    // Auditoría v2 (SEC-M6): el recorte por char podía dejar media pareja sustituta.
+    java.awt.Graphics2D graphics =
+        new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB).createGraphics();
+    try {
+      java.awt.FontMetrics metrics = graphics.getFontMetrics(new java.awt.Font("Dialog", 0, 40));
+      String text = "Firma 𝐀𝐁𝐂𝐃𝐄𝐅𝐆𝐇𝐈𝐉 de prueba";
+      for (double width = 10; width < metrics.stringWidth(text); width += 7) {
+        String fitted = Java2dStampRenderer.truncate(metrics, text, width);
+        assertThat(fitted.codePoints().noneMatch(point -> point >= 0xD800 && point <= 0xDFFF))
+            .as("ancho %s: %s", width, fitted)
+            .isTrue();
+      }
+    } finally {
+      graphics.dispose();
+    }
+  }
+
+  @Test
   void rejectsBytesThatAreNotAnImage() {
     byte[] fake = {(byte) 0x89, 'P', 'N', 'G', 0, 0, 0, 0};
 
