@@ -123,9 +123,10 @@ final class OutputFiles {
   private static void create(Path temporary, Path target) throws IOException {
     try {
       Files.createLink(target, temporary);
-    } catch (FileAlreadyExistsException e) {
-      throw alreadyExists(target);
     } catch (UnsupportedOperationException | IOException e) {
+      if (e instanceof FileAlreadyExistsException) {
+        throw alreadyExists(target);
+      }
       // Sin enlaces duros: se mueve sin reemplazar, que falla si el archivo ya existe.
       try {
         Files.move(temporary, target);
