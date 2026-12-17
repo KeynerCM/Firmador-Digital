@@ -14,6 +14,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Set;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
@@ -37,7 +38,9 @@ public final class StampTemplateJson {
   /** Tamaño máximo de un archivo de plantilla (8 MiB). */
   public static final int MAX_BYTES = 8 * 1024 * 1024;
 
-  private static final JsonMapper MAPPER = JsonMapper.builder().build();
+  /** Una clave repetida es un error: si no, cada lector podría quedarse con un valor distinto. */
+  private static final JsonMapper MAPPER =
+      JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
 
   private static final Set<String> ROOT_FIELDS =
       Set.of("formato", "version", "nombre", "ancho", "alto", "elementos");
@@ -72,14 +75,19 @@ public final class StampTemplateJson {
       throw new IllegalArgumentException(
           tr("El archivo no es una plantilla de sello (formato distinto de \"%s\")", FORMAT));
     }
-    int version = root.path("version").asInt(-1);
-    if (version != VERSION) {
+    JsonNode version = root.path("version");
+    if (!version.isIntegralNumber() || version.asInt() != VERSION) {
       throw new IllegalArgumentException(
           tr("Versión de plantilla no admitida: %s (se admite %d)", root.path("version"), VERSION));
     }
     JsonNode elements = root.path("elementos");
     if (!elements.isArray()) {
       throw new IllegalArgumentException(tr("Falta la lista \"elementos\""));
+    }
+    // Antes de decodificar imágenes: una lista enorme no debe costar nada.
+    if (elements.size() > StampTemplate.MAX_ELEMENTS) {
+      throw new IllegalArgumentException(
+          tr("La plantilla tiene más de %d elementos", StampTemplate.MAX_ELEMENTS));
     }
     List<StampElement> parsed = new ArrayList<>();
     for (JsonNode element : elements) {
@@ -123,7 +131,12 @@ public final class StampTemplateJson {
         }
       }
     }
-    return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(root);
+    byte[] json = MAPPER.writerWithDefaultPrettyPrinter().writeValueAsBytes(root);
+    if (json.length > MAX_BYTES) {
+      // No se guarda lo que después no se podría volver a abrir.
+      throw new IllegalArgumentException(tr("La plantilla supera el tamaño máximo de 8 MiB"));
+    }
+    return json;
   }
 
   /**
