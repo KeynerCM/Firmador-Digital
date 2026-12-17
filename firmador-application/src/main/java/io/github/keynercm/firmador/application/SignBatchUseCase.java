@@ -99,14 +99,14 @@ public final class SignBatchUseCase {
     for (I item : items) {
       BatchItemResult result;
       if (stoppedBy.isPresent()) {
-        result = BatchItemResult.failed(documents.name(item), stoppedBy.get());
+        result = BatchItemResult.failedByCard(documents.name(item), stoppedBy.get());
       } else if (cancelled.getAsBoolean()) {
         break;
       } else {
         try {
           result = signOne(item, documents, settings, token);
         } catch (TokenException e) {
-          result = BatchItemResult.failed(documents.name(item), message(e));
+          result = BatchItemResult.failedByCard(documents.name(item), message(e));
           stoppedBy =
               Optional.of(
                   tr(

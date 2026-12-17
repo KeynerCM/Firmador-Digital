@@ -125,6 +125,39 @@ class SignDocumentUseCaseTest {
   }
 
   @Test
+  void refusesASignatureAfterWhichAPreviousOneCanNoLongerBeChecked() {
+    SignatureValidator validator =
+        validatorWith(
+            report(check("old", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)),
+            report(
+                check("old", Indication.INDETERMINATE, SignatureLevel.B_LTA),
+                check("new", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)));
+    SignDocumentUseCase useCase =
+        new SignDocumentUseCase(new RecordingSigner(), validator, NO_STAMPS, CLOCK);
+
+    assertThatThrownBy(() -> useCase.sign(SignatureRequest.of(UNSIGNED, signingKey()), token))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("ya no se pudo comprobar")
+        .hasMessageContaining("no se guardó");
+  }
+
+  @Test
+  void refusesASignatureThatTurnsAnUncheckedPreviousOneInvalid() {
+    SignatureValidator validator =
+        validatorWith(
+            report(check("old", Indication.INDETERMINATE, SignatureLevel.B_LTA)),
+            report(
+                check("old", Indication.TOTAL_FAILED, SignatureLevel.B_LTA),
+                check("new", Indication.TOTAL_PASSED, SignatureLevel.B_LTA)));
+    SignDocumentUseCase useCase =
+        new SignDocumentUseCase(new RecordingSigner(), validator, NO_STAMPS, CLOCK);
+
+    assertThatThrownBy(() -> useCase.sign(SignatureRequest.of(UNSIGNED, signingKey()), token))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("alteraría la firma");
+  }
+
+  @Test
   void refusesASignatureThatMakesAPreviousOneDisappear() {
     SignatureValidator validator =
         validatorWith(

@@ -29,6 +29,12 @@ class DiskDocumentsTest {
   }
 
   @Test
+  void onlyRegularFilesAreRead() {
+    // Auditoría v2 (V2-M8): una tubería o un dispositivo bloquearían la lectura.
+    assertThatThrownBy(() -> files.sha256(dir)).isInstanceOf(NoSuchFileException.class);
+  }
+
+  @Test
   void aMissingFileIsReportedAsMissing() {
     assertThatThrownBy(() -> files.sha256(dir.resolve("no-existe.pdf")))
         .isInstanceOf(NoSuchFileException.class);

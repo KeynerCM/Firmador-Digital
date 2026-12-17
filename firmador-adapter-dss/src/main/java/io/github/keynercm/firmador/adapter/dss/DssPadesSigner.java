@@ -40,6 +40,9 @@ import java.util.Optional;
  */
 public final class DssPadesSigner implements PdfSigner {
 
+  /** Posición de {@code nonRepudiation} en {@code X509Certificate.getKeyUsage()}. */
+  private static final int NON_REPUDIATION = 1;
+
   /** Espacio reservado para la firma CMS (incluye el sello de tiempo y la cadena). */
   static final int SIGNATURE_CONTENT_SIZE = 32_768;
 
@@ -71,6 +74,7 @@ public final class DssPadesSigner implements PdfSigner {
     }
 
     PAdESSignatureParameters parameters = parameters(request, level);
+    requireSigningCertificate(parameters.getSigningCertificate());
     appearance.ifPresent(stamp -> parameters.setImageParameters(imageParameters(stamp)));
     DSSDocument document = new InMemoryDocument(request.document().content());
 
@@ -131,6 +135,21 @@ public final class DssPadesSigner implements PdfSigner {
     image.setImageScaling(ImageScaling.STRETCH);
     image.setFieldParameters(field);
     return image;
+  }
+
+  /**
+   * El certificado tiene que ser de firma (no repudio): el de autenticación de la tarjeta no sirve
+   * para firmar documentos. El caso de uso ya lo revisa; aquí se repite para quien use el adaptador
+   * directamente (auditoría SEC-M10).
+   */
+  private static void requireSigningCertificate(CertificateToken certificate) {
+    boolean[] keyUsage = certificate.getCertificate().getKeyUsage();
+    if (keyUsage == null || keyUsage.length <= NON_REPUDIATION || !keyUsage[NON_REPUDIATION]) {
+      throw new SigningException(
+          tr(
+              "El certificado seleccionado es de autenticación, no de firma. Elija el"
+                  + " certificado de firma."));
+    }
   }
 
   private static CertificateToken toToken(EncodedCertificate certificate) {

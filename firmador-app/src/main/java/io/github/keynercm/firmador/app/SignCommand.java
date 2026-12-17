@@ -86,6 +86,7 @@ final class SignCommand implements Callable<Integer> {
     PrintWriter out = spec.commandLine().getOut();
     PdfDocument document = InputFiles.readPdf(input);
     Path target = output != null ? output : OutputFiles.defaultOutput(input);
+    OutputFiles.requireWritable(target, overwrite);
     // Se valida el sello antes de abrir la tarjeta, para no pedir el PIN si la plantilla falla.
     Optional<VisibleStamp> visibleStamp = stamp.toVisibleStamp();
     warnAboutActiveContent(out, wiring.contentInspector().inspect(document));

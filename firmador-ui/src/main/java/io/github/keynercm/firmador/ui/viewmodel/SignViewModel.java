@@ -528,10 +528,18 @@ public final class SignViewModel {
     // Si falló la tarjeta (PIN, lector, tarjeta retirada), las llaves leídas ya no sirven: se
     // quitan para que «Firmar» no siga habilitado como si nada y haya que volver a leerla.
     if (error instanceof TokenException) {
-      keys.clear();
-      selectedKey.set(null);
+      forgetKeys();
     }
     finish(Status.error(Status.messageOf(error)));
+  }
+
+  /**
+   * Quita las llaves leídas de la tarjeta: tras un problema con ella (PIN, lector, tarjeta
+   * retirada) ya no sirven y hay que volver a leerla.
+   */
+  public void forgetKeys() {
+    keys.clear();
+    selectedKey.set(null);
   }
 
   private static Optional<String> optional(String text) {

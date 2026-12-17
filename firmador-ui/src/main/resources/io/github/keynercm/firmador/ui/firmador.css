@@ -12,6 +12,7 @@
   -fd-blue-700: #1d4ed8;
   -fd-blue-50: #eff6ff;
   -fd-focus: #1d4ed8;
+  -fd-focus-on-dark: #93c5fd;
   -fd-green-700: #047857;
   -fd-green-600: #059669;
   -fd-green-50: #ecfdf5;
@@ -488,6 +489,16 @@
   -fx-background-color: -fd-choice-selected;
   -fx-text-fill: -fd-link-strong;
   -fx-effect: dropshadow(gaussian, rgba(15, 23, 42, 0.12), 4, 0, 0, 1);
+}
+/* La sombra de la opción elegida no puede tapar el anillo de foco. */
+.choice:selected:focused { -fx-effect: dropshadow(gaussian, -fd-focus, 5, 0.85, 0, 0); }
+/*
+ * Sobre el encabezado y la barra flotante, azul marino en los dos temas, el anillo es claro: el azul
+ * del tema claro no llega a 3:1 contra ese fondo (WCAG 2.2, 1.4.11).
+ */
+.app-header .segment:focused,
+.floating-bar .button:focused {
+  -fx-effect: dropshadow(gaussian, -fd-focus-on-dark, 5, 0.85, 0, 0);
 }
 .progress-bar > .bar { -fx-background-color: -fd-blue-600; -fx-background-radius: 999; -fx-background-insets: 0; }
 .progress-bar > .track { -fx-background-color: -fd-blue-100; -fx-background-radius: 999; }

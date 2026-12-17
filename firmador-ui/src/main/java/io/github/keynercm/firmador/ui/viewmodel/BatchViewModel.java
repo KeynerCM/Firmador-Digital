@@ -15,6 +15,7 @@ import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.StampTemplate;
+import io.github.keynercm.firmador.domain.TokenException;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.io.IOException;
@@ -239,6 +240,9 @@ public final class BatchViewModel {
           items.stream()
               .filter(entry -> entry.stateProperty().get() == EntryState.SIGNING)
               .forEach(entry -> entry.update(EntryState.PENDING, ""));
+          if (error instanceof TokenException) {
+            sign.forgetKeys();
+          }
           busy.set(false);
           status.set(Status.error(Status.messageOf(error)));
         });
@@ -268,6 +272,10 @@ public final class BatchViewModel {
 
   private void finish(List<Entry> items, List<BatchItemResult> results) {
     busy.set(false);
+    if (results.stream().anyMatch(BatchItemResult::cardProblem)) {
+      // El lote se detuvo por la tarjeta: las llaves leídas ya no sirven.
+      sign.forgetKeys();
+    }
     long signed = results.stream().filter(BatchItemResult::isSigned).count();
     items.stream()
         .skip(results.size())

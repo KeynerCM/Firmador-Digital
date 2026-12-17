@@ -83,7 +83,7 @@ public final class TestPki {
             rootKeys.getPrivate(),
             options.signerExpired ? now.minus(Duration.ofDays(400)) : now.minus(Duration.ofDays(1)),
             options.signerExpired ? now.minus(Duration.ofDays(1)) : now.plus(Duration.ofDays(365)),
-            Profile.SIGNER);
+            options.authentication ? Profile.AUTHENTICATION : Profile.SIGNER);
     this.tsaKeys = newKeyPair();
     this.tsa =
         certificate(
@@ -103,7 +103,7 @@ public final class TestPki {
    * @return la PKI
    */
   public static TestPki create() {
-    return build(new Options(false, false));
+    return build(new Options(false, false, false));
   }
 
   /**
@@ -112,7 +112,7 @@ public final class TestPki {
    * @return la PKI
    */
   public static TestPki withRevokedSigner() {
-    return build(new Options(true, false));
+    return build(new Options(true, false, false));
   }
 
   /**
@@ -121,7 +121,17 @@ public final class TestPki {
    * @return la PKI
    */
   public static TestPki withExpiredSigner() {
-    return build(new Options(false, true));
+    return build(new Options(false, true, false));
+  }
+
+  /**
+   * PKI cuyo firmante tiene un certificado de autenticación (sin no repudio), como el segundo
+   * certificado de la tarjeta.
+   *
+   * @return la PKI
+   */
+  public static TestPki withAuthenticationSigner() {
+    return build(new Options(false, false, true));
   }
 
   private static TestPki build(Options options) {
@@ -230,10 +240,11 @@ public final class TestPki {
   private enum Profile {
     ROOT,
     SIGNER,
+    AUTHENTICATION,
     TSA
   }
 
-  private record Options(boolean signerRevoked, boolean signerExpired) {}
+  private record Options(boolean signerRevoked, boolean signerExpired, boolean authentication) {}
 
   private static X500Name name(String commonName) {
     return new X500Name("CN=" + commonName + ", O=FIRMADOR DIGITAL PRUEBAS, C=CR");
@@ -278,6 +289,10 @@ public final class TestPki {
               Extension.keyUsage,
               true,
               new KeyUsage(KeyUsage.digitalSignature | KeyUsage.nonRepudiation));
+        }
+        case AUTHENTICATION -> {
+          builder.addExtension(Extension.basicConstraints, true, new BasicConstraints(false));
+          builder.addExtension(Extension.keyUsage, true, new KeyUsage(KeyUsage.digitalSignature));
         }
         case TSA -> {
           builder.addExtension(Extension.basicConstraints, true, new BasicConstraints(false));
