@@ -146,7 +146,9 @@ public final class PdfBoxPreview implements PdfPreview {
 
   private static byte[] toPng(BufferedImage image) throws IOException {
     try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-      ImageIO.write(image, "png", out);
+      if (!ImageIO.write(image, "png", out)) {
+        throw new IOException("No PNG writer for the page image");
+      }
       return out.toByteArray();
     }
   }

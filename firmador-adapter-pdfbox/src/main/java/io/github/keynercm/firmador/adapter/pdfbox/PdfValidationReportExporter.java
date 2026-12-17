@@ -19,8 +19,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -92,14 +94,15 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       PDType0Font regular = loadFont(document, "fonts/NotoSans-Regular.ttf");
       PDType0Font bold = loadFont(document, "fonts/NotoSans-Bold.ttf");
-      Layout layout = new Layout(document, regular, bold);
-      write(layout, validation);
-      layout.finish(footer(validation));
+      try (Layout layout = new Layout(document, regular, bold)) {
+        write(layout, validation);
+        layout.finish(footer(validation));
+      }
       describe(document, validation);
       document.save(out);
       return out.toByteArray();
     } catch (IOException e) {
-      throw new SigningException(tr("No se pudo generar el informe PDF: %s", e.getMessage()), e);
+      throw new SigningException(tr("No se pudo generar el informe PDF."), e);
     }
   }
 
@@ -110,7 +113,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
     layout.space(10);
 
     layout.heading(tr("Documento"), PRIMARY);
-    layout.field(tr("Nombre"), validation.documentName());
+    layout.field(tr("Nombre"), clean(validation.documentName()));
     layout.field("SHA-256", validation.sha256());
     layout.field(
         tr("Tamaño"), String.format(Locale.ROOT, "%,d bytes", validation.size()).replace(',', ' '));
@@ -170,7 +173,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
     layout.field(tr("Firmante"), clean(check.signerName()));
     signer
         .flatMap(CertificateInfo::holderId)
-        .ifPresent(id -> layout.field(tr("Identificación"), id));
+        .ifPresent(id -> layout.field(tr("Identificación"), clean(id)));
     layout.field(
         tr("Nivel"),
         check
@@ -340,7 +343,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
   }
 
   /** Composición de páginas A4 con texto ajustado al ancho y saltos de página automáticos. */
-  private static final class Layout {
+  private static final class Layout implements AutoCloseable {
 
     private final PDDocument document;
     private final PDType0Font regular;
@@ -414,7 +417,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
         stroke(MARGIN, y + LINE - 10, width);
         y -= 3;
       } catch (IOException e) {
-        throw new SigningException(tr("No se pudo generar el informe PDF: %s", e.getMessage()), e);
+        throw new SigningException(tr("No se pudo generar el informe PDF."), e);
       }
     }
 
@@ -433,7 +436,7 @@ public final class PdfValidationReportExporter implements ValidationReportExport
 
     /** Cierra la última página y escribe el pie con el número de página en todas. */
     void finish(String footer) throws IOException {
-      content.close();
+      closeContent();
       int total = document.getNumberOfPages();
       for (int i = 0; i < total; i++) {
         PDPage page = document.getPage(i);
@@ -447,13 +450,29 @@ public final class PdfValidationReportExporter implements ValidationReportExport
           String right = tr("Página %d de %d", i + 1, total);
           float rightWidth = regular.getStringWidth(right) / 1000 * 7.5f;
           text(right, regular, 7.5f, MARGIN + width - rightWidth, MUTED, 30);
+        } finally {
+          content = null;
         }
+      }
+    }
+
+    /** Cierra la página en curso si quedó abierta, por ejemplo tras un error. */
+    @Override
+    public void close() throws IOException {
+      closeContent();
+    }
+
+    private void closeContent() throws IOException {
+      if (content != null) {
+        PDPageContentStream open = content;
+        content = null;
+        open.close();
       }
     }
 
     private void ensure(float needed) throws IOException {
       if (y - needed < 60) {
-        content.close();
+        closeContent();
         newPage();
       }
     }
@@ -500,32 +519,47 @@ public final class PdfValidationReportExporter implements ValidationReportExport
       };
     }
 
-    /** Parte el texto en líneas que caben en el ancho; corta palabras demasiado largas. */
+    /**
+     * Parte el texto en líneas que caben en el ancho; corta palabras demasiado largas. Mide cada
+     * carácter distinto una sola vez, así que el tiempo crece en proporción al largo del texto.
+     */
     private static List<String> wrap(String text, PDType0Font font, float size, float maxWidth)
         throws IOException {
+      Measure measure = new Measure(font, size);
+      float space = measure.of(' ');
       List<String> lines = new ArrayList<>();
       StringBuilder line = new StringBuilder();
+      float lineWidth = 0;
       for (String word : text.split(" ", -1)) {
-        String candidate = line.isEmpty() ? word : line + " " + word;
-        if (width(candidate, font, size) <= maxWidth) {
-          line.setLength(0);
-          line.append(candidate);
+        float wordWidth = measure.of(word);
+        float candidate = line.isEmpty() ? wordWidth : lineWidth + space + wordWidth;
+        if (candidate <= maxWidth) {
+          if (!line.isEmpty()) {
+            line.append(' ');
+          }
+          line.append(word);
+          lineWidth = candidate;
           continue;
         }
         if (!line.isEmpty()) {
           lines.add(line.toString());
           line.setLength(0);
         }
-        String rest = word;
-        while (width(rest, font, size) > maxWidth && rest.length() > 1) {
-          int cut = rest.length() - 1;
-          while (cut > 1 && width(rest.substring(0, cut), font, size) > maxWidth) {
-            cut--;
+        int start = 0;
+        float partWidth = 0;
+        for (int i = 0; i < word.length(); ) {
+          int codePoint = word.codePointAt(i);
+          float characterWidth = measure.of(codePoint);
+          if (partWidth + characterWidth > maxWidth && i > start) {
+            lines.add(word.substring(start, i));
+            start = i;
+            partWidth = 0;
           }
-          lines.add(rest.substring(0, cut));
-          rest = rest.substring(cut);
+          partWidth += characterWidth;
+          i += Character.charCount(codePoint);
         }
-        line.append(rest);
+        line.append(word, start, word.length());
+        lineWidth = partWidth;
       }
       if (!line.isEmpty() || lines.isEmpty()) {
         lines.add(line.toString());
@@ -533,13 +567,58 @@ public final class PdfValidationReportExporter implements ValidationReportExport
       return lines;
     }
 
+    /** Recorta el texto con «…» para que quepa en el ancho. */
     private static String fit(String text, PDType0Font font, float size, float maxWidth)
         throws IOException {
-      String result = text;
-      while (width(result, font, size) > maxWidth && result.length() > 2) {
-        result = result.substring(0, result.length() - 2) + "…";
+      Measure measure = new Measure(font, size);
+      if (measure.of(text) <= maxWidth) {
+        return text;
       }
-      return result;
+      float ellipsis = measure.of('…');
+      float used = 0;
+      int end = 0;
+      while (end < text.length()) {
+        int codePoint = text.codePointAt(end);
+        float characterWidth = measure.of(codePoint);
+        if (used + characterWidth + ellipsis > maxWidth) {
+          break;
+        }
+        used += characterWidth;
+        end += Character.charCount(codePoint);
+      }
+      return text.substring(0, end) + "…";
+    }
+
+    /** Ancho de los caracteres en una fuente y un tamaño, medido una vez por carácter. */
+    private static final class Measure {
+      private final PDType0Font font;
+      private final float size;
+      private final Map<Integer, Float> widths = new HashMap<>();
+
+      Measure(PDType0Font font, float size) {
+        this.font = font;
+        this.size = size;
+      }
+
+      float of(String text) throws IOException {
+        float total = 0;
+        for (int i = 0; i < text.length(); ) {
+          int codePoint = text.codePointAt(i);
+          total += of(codePoint);
+          i += Character.charCount(codePoint);
+        }
+        return total;
+      }
+
+      float of(int codePoint) throws IOException {
+        Float known = widths.get(codePoint);
+        if (known != null) {
+          return known;
+        }
+        float measured = width(new String(Character.toChars(codePoint)), font, size);
+        widths.put(codePoint, measured);
+        return measured;
+      }
     }
 
     private static float width(String text, PDType0Font font, float size) throws IOException {
