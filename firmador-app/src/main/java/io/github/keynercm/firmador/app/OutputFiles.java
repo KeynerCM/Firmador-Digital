@@ -3,8 +3,11 @@ package io.github.keynercm.firmador.app;
 import static io.github.keynercm.firmador.app.Texts.tr;
 
 import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -111,12 +114,45 @@ final class OutputFiles {
     }
   }
 
+  /**
+   * Veces que se intenta reemplazar el archivo cuando Windows lo niega porque otro programa, por
+   * ejemplo el antivirus, lo tiene abierto un momento después de escribirlo.
+   */
+  static final int REPLACE_ATTEMPTS = 10;
+
+  /**
+   * Mueve reemplazando, de forma atómica si se puede; si Windows niega el acceso, espera un poco
+   * más cada vez y reintenta.
+   */
   private static void replace(Path temporary, Path target) throws IOException {
-    try {
-      Files.move(
-          temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-    } catch (AtomicMoveNotSupportedException e) {
-      Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+    for (int attempt = 1; ; attempt++) {
+      try {
+        try {
+          Files.move(
+              temporary,
+              target,
+              StandardCopyOption.ATOMIC_MOVE,
+              StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+          Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        return;
+      } catch (FileSystemException e) {
+        // Acceso denegado o, sin subclase, archivo en uso por otro proceso: reintentable.
+        boolean busy =
+            e instanceof AccessDeniedException || e.getClass() == FileSystemException.class;
+        if (!busy || attempt >= REPLACE_ATTEMPTS) {
+          throw e;
+        }
+        try {
+          Thread.sleep(50L * attempt);
+        } catch (InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+          InterruptedIOException stop = new InterruptedIOException(e.getMessage());
+          stop.initCause(e);
+          throw stop;
+        }
+      }
     }
   }
 

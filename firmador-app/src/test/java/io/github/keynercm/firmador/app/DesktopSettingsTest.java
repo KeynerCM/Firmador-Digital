@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
 import io.github.keynercm.firmador.ui.Settings;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -12,7 +13,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 /** Ajustes en disco y su efecto sobre dónde se guardan los firmados. */
@@ -188,5 +192,38 @@ class DesktopSettingsTest {
 
     settings.save(Settings.defaults());
     assertThat(services.proxy()).isEmpty();
+  }
+
+  /** Como el historial: un antivirus que retiene el archivo un momento no impide guardar. */
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void savingWaitsForAProgramThatHoldsTheSettingsForAMoment()
+      throws IOException, InterruptedException {
+    SettingsFile settings = settingsFile();
+    settings.save(Settings.defaults());
+    Path file = dir.resolve("datos").resolve("ajustes.properties");
+    CountDownLatch opened = new CountDownLatch(1);
+    Thread release = Thread.ofVirtual().start(() -> holdFor300Millis(file.toFile(), opened));
+    opened.await();
+
+    Settings dark =
+        new Settings(
+            Optional.empty(), Settings.DEFAULT_SUFFIX, Settings.SINPE_TSA, Settings.Theme.DARK);
+    settings.save(dark);
+    release.join();
+
+    assertThat(settingsFile().current()).isEqualTo(dark);
+  }
+
+  /** Abre el archivo como lo haría un antivirus, avisa y lo suelta a los 300 ms. */
+  private static void holdFor300Millis(java.io.File file, CountDownLatch opened) {
+    try (FileInputStream held = new FileInputStream(file)) {
+      opened.countDown();
+      Thread.sleep(300);
+      held.getChannel().force(false);
+    } catch (IOException | InterruptedException e) {
+      opened.countDown();
+      Thread.currentThread().interrupt();
+    }
   }
 }
