@@ -18,6 +18,9 @@ public record StampTemplate(String name, double width, double height, List<Stamp
   /** Medida máxima del sello en puntos (unos 21 cm). */
   public static final double MAX_SIZE = 600;
 
+  /** Lado mínimo del sello, en puntos. */
+  public static final double MIN_SIZE = 1;
+
   /** Cantidad máxima de elementos. */
   public static final int MAX_ELEMENTS = 20;
 
@@ -29,8 +32,9 @@ public record StampTemplate(String name, double width, double height, List<Stamp
       throw new IllegalArgumentException(
           tr("El nombre de la plantilla debe tener entre 1 y 80 caracteres"));
     }
-    if (!(width > 0 && width <= MAX_SIZE && height > 0 && height <= MAX_SIZE)) {
-      throw new IllegalArgumentException(tr("El sello debe medir entre 0 y 600 puntos por lado"));
+    // Al menos un punto por lado: un sello de medidas casi nulas no se puede dibujar ni ver.
+    if (!(width >= MIN_SIZE && width <= MAX_SIZE && height >= MIN_SIZE && height <= MAX_SIZE)) {
+      throw new IllegalArgumentException(tr("El sello debe medir entre 1 y 600 puntos por lado"));
     }
     elements = List.copyOf(elements);
     if (elements.isEmpty() || elements.size() > MAX_ELEMENTS) {

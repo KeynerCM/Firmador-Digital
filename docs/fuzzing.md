@@ -15,6 +15,8 @@ La herramienta es [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer), c
 | `JsonFilesFuzzTest.template` | Una plantilla de sello importada | Se lee o lanza `IllegalArgumentException`; lo leído se escribe y se vuelve a leer igual |
 | `JsonFilesFuzzTest.history` | El historial de firmas | Nunca falla; devuelve las entradas sanas, hasta el máximo |
 | `SettingsFileFuzzTest.read` | `ajustes.properties` | Nunca falla; cada valor que queda es válido |
+| `StampAndReportFuzzTest.stampImage` | La imagen de un sello (PNG o JPEG elegida por el usuario o traída en una plantilla) | Se dibuja o lanza `SigningException` |
+| `StampAndReportFuzzTest.reportText` | Los nombres de documento, firmante, emisor y TSA y los mensajes de un informe de validación en PDF | Se genera o lanza `SigningException`; nunca se cuelga con textos largos |
 
 `SigningException` es el error que la interfaz sabe explicar. Cualquier otra excepción, un cuelgue o un consumo desmedido de memoria cuenta como hallazgo. A los objetivos de PDF solo llegan entradas que el dominio acepta como PDF (que empiezan con `%PDF-`); lo demás ya se rechaza antes.
 
@@ -44,7 +46,7 @@ El corpus que se genera queda en `.cifuzz-corpus/` de cada módulo, sin versiona
 
 **Memoria.** Las pruebas corren con 1 GiB de heap, por debajo de lo que la aplicación recibe en un equipo normal (un cuarto de la RAM), así que un agotamiento de memoria que encuentre el fuzzing es un hallazgo real.
 
-**En la CI**, `.github/workflows/fuzz.yml` corre los siete objetivos en paralelo cada lunes y jueves, y a pedido; dos rondas por semana mantienen vivo el corpus guardado, porque GitHub borra la caché que no se usa en 7 días. Si alguno falla, sube la entrada como artefacto (`hallazgo-<objetivo>`) durante 30 días.
+**En la CI**, `.github/workflows/fuzz.yml` corre los nueve objetivos en paralelo cada lunes y jueves, y a pedido; dos rondas por semana mantienen vivo el corpus guardado, porque GitHub borra la caché que no se usa en 7 días. Si alguno falla, sube la entrada como artefacto (`hallazgo-<objetivo>`) durante 30 días.
 
 ## Hallazgos
 

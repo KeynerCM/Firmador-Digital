@@ -19,10 +19,13 @@ import javafx.animation.PauseTransition;
 import javafx.beans.Observable;
 import javafx.beans.property.DoubleProperty;
 import javafx.beans.property.SimpleDoubleProperty;
+import javafx.beans.value.ChangeListener;
+import javafx.event.EventHandler;
 import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
+import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
@@ -37,6 +40,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.Line;
 import javafx.stage.Screen;
+import javafx.stage.Window;
 import javafx.util.Duration;
 
 /**
@@ -144,10 +148,11 @@ final class DocumentCanvas extends ScrollPane {
           zoomAt(event.getZoomFactor(), event.getSceneX(), event.getSceneY());
           event.consume();
         });
-    addEventHandler(
-        KeyEvent.KEY_PRESSED,
+    // Ctrl +, Ctrl − y Ctrl 0 en toda la ventana mientras el documento se ve, no solo con el foco
+    // dentro de él (por ejemplo, después de pulsar un botón de la barra).
+    EventHandler<KeyEvent> zoomKeys =
         event -> {
-          if (!event.isShortcutDown()) {
+          if (!event.isShortcutDown() || !Overlays.shown(this)) {
             return;
           }
           switch (event.getCode()) {
@@ -159,6 +164,31 @@ final class DocumentCanvas extends ScrollPane {
             }
           }
           event.consume();
+        };
+    sceneProperty()
+        .addListener((observable, previous, scene) -> {
+          if (previous != null) {
+            previous.removeEventHandler(KeyEvent.KEY_PRESSED, zoomKeys);
+          }
+          if (scene != null) {
+            scene.addEventHandler(KeyEvent.KEY_PRESSED, zoomKeys);
+          }
+        });
+    // Si la ventana pasa a un monitor con otra escala, las páginas se vuelven a dibujar nítidas.
+    ChangeListener<Number> rescale =
+        (observable, previous, next) -> {
+          renderedPages.clear();
+          renderVisiblePages();
+        };
+    sceneProperty()
+        .flatMap(Scene::windowProperty)
+        .addListener((observable, previous, window) -> {
+          if (previous != null) {
+            previous.outputScaleXProperty().removeListener(rescale);
+          }
+          if (window != null) {
+            window.outputScaleXProperty().addListener(rescale);
+          }
         });
     installPanning();
     installStampInteractions();
@@ -444,9 +474,16 @@ final class DocumentCanvas extends ScrollPane {
         });
   }
 
-  private static double outputScale() {
+  /**
+   * Escala de la pantalla donde está la ventana (no la principal): en un monitor secundario con
+   * otra escala, las páginas se dibujan nítidas.
+   */
+  private double outputScale() {
     try {
-      return Math.max(1.0, Screen.getPrimary().getOutputScaleX());
+      Window window = getScene() == null ? null : getScene().getWindow();
+      double scale =
+          window != null ? window.getOutputScaleX() : Screen.getPrimary().getOutputScaleX();
+      return Math.max(1.0, scale);
     } catch (RuntimeException e) {
       return 1.0;
     }

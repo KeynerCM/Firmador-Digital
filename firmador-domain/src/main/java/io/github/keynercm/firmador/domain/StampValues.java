@@ -39,6 +39,7 @@ public record StampValues(
       java.util.Set.of("nombre", "cedula", "fecha", "cargo", "motivo", "lugar");
 
   private static final Pattern VARIABLE = Pattern.compile("\\{([a-z]+)}");
+  private static final Pattern ANY_BRACES = Pattern.compile("\\{([^{}]*)}");
   private static final DateTimeFormatter DATE_FORMAT =
       DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.ROOT);
 
@@ -81,7 +82,9 @@ public record StampValues(
    * @throws IllegalArgumentException si usa una variable desconocida
    */
   public static void requireKnownVariables(String template) {
-    Matcher matcher = VARIABLE.matcher(template);
+    // Cualquier texto entre llaves cuenta como variable: así «{Nombre}», «{fecha_hora}» o «{}» se
+    // avisan en vez de quedar escritos tal cual en el sello.
+    Matcher matcher = ANY_BRACES.matcher(template);
     while (matcher.find()) {
       if (!VARIABLES.contains(matcher.group(1))) {
         throw new IllegalArgumentException(

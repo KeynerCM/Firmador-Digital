@@ -96,6 +96,29 @@ class DssPadesSignerLtaTest {
   }
 
   @Test
+  void aTimestampFromARevokedAuthorityIsNotShownAsCertifiedTime() {
+    // Auditoría SEC-A6 (v1) y v2: el sello de una TSA revocada se mostraba como válido.
+    TestPki pki = TestPki.create();
+    PdfDocument signed =
+        new DssPadesSigner(pki.trustServices())
+            .sign(
+                SignatureRequest.of(unsigned, pki.signingKey()),
+                Optional.empty(),
+                pki.token(),
+                SignatureLevel.B_T);
+
+    ValidationReport report =
+        new DssSignatureValidator(pki.trustServicesWithRevokedTimestampAuthority())
+            .validate(signed);
+
+    SignatureCheck check = report.signatures().getFirst();
+    assertThat(check.details().orElseThrow().timestamps())
+        .isNotEmpty()
+        .allSatisfy(timestamp -> assertThat(timestamp.valid()).isFalse());
+    assertThat(check.isValidLongTerm()).isFalse();
+  }
+
+  @Test
   void detectsADocumentModifiedAfterSigning() {
     TestPki pki = TestPki.create();
     byte[] content = signLta(pki, pki.trustServices()).content();
