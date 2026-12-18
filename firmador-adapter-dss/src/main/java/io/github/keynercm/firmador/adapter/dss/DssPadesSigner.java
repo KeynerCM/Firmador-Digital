@@ -27,6 +27,7 @@ import io.github.keynercm.firmador.domain.SignatureToken;
 import io.github.keynercm.firmador.domain.SigningException;
 import io.github.keynercm.firmador.domain.SigningKey;
 import io.github.keynercm.firmador.domain.StampPlacement;
+import java.security.PublicKey;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -46,7 +47,12 @@ public final class DssPadesSigner implements PdfSigner {
   /** Espacio reservado para la firma CMS (incluye el sello de tiempo y la cadena). */
   static final int SIGNATURE_CONTENT_SIZE = 32_768;
 
+  /** Resumen de la firma: el que firma la tarjeta y el que declara la firma CMS. */
   private static final DigestAlgorithm DIGEST = DigestAlgorithm.DEFAULT;
+
+  /** {@link #DIGEST} con el nombre de DSS, derivado de él para que no se separen. */
+  private static final eu.europa.esig.dss.enumerations.DigestAlgorithm DSS_DIGEST =
+      eu.europa.esig.dss.enumerations.DigestAlgorithm.forJavaName(DIGEST.javaName());
 
   private final DssTrustServices services;
 
@@ -75,6 +81,9 @@ public final class DssPadesSigner implements PdfSigner {
 
     PAdESSignatureParameters parameters = parameters(request, level);
     requireSigningCertificate(parameters.getSigningCertificate());
+    // Antes de usar la tarjeta: con una llave que no se sabe firmar, el PIN no llega a pedirse.
+    SignatureAlgorithm algorithm =
+        signatureAlgorithm(parameters.getSigningCertificate().getPublicKey());
     appearance.ifPresent(stamp -> parameters.setImageParameters(imageParameters(stamp)));
     DSSDocument document = new InMemoryDocument(request.document().content());
 
@@ -82,8 +91,7 @@ public final class DssPadesSigner implements PdfSigner {
       PAdESService service = createService(session);
       ToBeSigned dataToSign = service.getDataToSign(document, parameters);
       byte[] value = token.sign(request.key(), dataToSign.getBytes(), DIGEST);
-      SignatureValue signatureValue =
-          new SignatureValue(signatureAlgorithm(parameters.getSigningCertificate()), value);
+      SignatureValue signatureValue = new SignatureValue(algorithm, value);
       DSSDocument signed = service.signDocument(document, parameters, signatureValue);
       return PdfDocument.of(request.document().name(), DSSUtils.toByteArray(signed));
     } catch (SigningException e) {
@@ -108,7 +116,7 @@ public final class DssPadesSigner implements PdfSigner {
 
     PAdESSignatureParameters parameters = new PAdESSignatureParameters();
     parameters.setSignatureLevel(LevelMapping.toDss(level));
-    parameters.setDigestAlgorithm(eu.europa.esig.dss.enumerations.DigestAlgorithm.SHA256);
+    parameters.setDigestAlgorithm(DSS_DIGEST);
     parameters.setSigningCertificate(chain.getFirst());
     parameters.setCertificateChain(chain);
     parameters.setContentSize(SIGNATURE_CONTENT_SIZE);
@@ -156,10 +164,26 @@ public final class DssPadesSigner implements PdfSigner {
     return DSSUtils.loadCertificate(certificate.der());
   }
 
-  private static SignatureAlgorithm signatureAlgorithm(CertificateToken certificate) {
-    EncryptionAlgorithm encryption = EncryptionAlgorithm.forKey(certificate.getPublicKey());
-    return SignatureAlgorithm.getAlgorithm(
-        encryption, eu.europa.esig.dss.enumerations.DigestAlgorithm.SHA256);
+  /**
+   * Algoritmo de la firma para la llave del certificado y {@link #DIGEST}.
+   *
+   * @throws SigningException si la llave es de un tipo que no firma con ese resumen (por ejemplo,
+   *     EdDSA, que lleva su propio resumen, o una llave de intercambio como X25519)
+   */
+  static SignatureAlgorithm signatureAlgorithm(PublicKey key) {
+    SignatureAlgorithm algorithm;
+    try {
+      algorithm = SignatureAlgorithm.getAlgorithm(EncryptionAlgorithm.forKey(key), DSS_DIGEST);
+    } catch (IllegalArgumentException e) {
+      algorithm = null;
+    }
+    if (algorithm == null) {
+      throw new SigningException(
+          tr(
+              "La llave del certificado es de un tipo que Firmador no sabe usar para firmar (%s).",
+              key.getAlgorithm()));
+    }
+    return algorithm;
   }
 
   /**
