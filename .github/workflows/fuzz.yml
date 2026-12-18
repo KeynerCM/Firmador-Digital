@@ -36,6 +36,8 @@ jobs:
           - { name: plantilla JSON, id: plantilla-json, module: firmador-adapter-infra, test: "*JsonFilesFuzzTest.template" }
           - { name: historial JSON, id: historial-json, module: firmador-adapter-infra, test: "*JsonFilesFuzzTest.history" }
           - { name: ajustes, id: ajustes, module: firmador-app, test: "*SettingsFileFuzzTest.read" }
+          - { name: imagen del sello, id: imagen-sello, module: firmador-adapter-pdfbox, test: "*StampAndReportFuzzTest.stampImage" }
+          - { name: textos del informe, id: textos-informe, module: firmador-adapter-pdfbox, test: "*StampAndReportFuzzTest.reportText" }
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
