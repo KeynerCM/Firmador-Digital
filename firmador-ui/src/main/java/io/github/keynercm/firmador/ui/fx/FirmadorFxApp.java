@@ -5,6 +5,7 @@ import static io.github.keynercm.firmador.ui.i18n.Texts.tr;
 import io.github.keynercm.firmador.domain.i18n.Language;
 import io.github.keynercm.firmador.domain.i18n.Translator;
 import io.github.keynercm.firmador.ui.UiServices;
+import io.github.keynercm.firmador.ui.view.CloseConfirmation;
 import io.github.keynercm.firmador.ui.view.MainView;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel;
@@ -74,6 +75,15 @@ public final class FirmadorFxApp extends Application {
     stage.setMinWidth(MIN_WIDTH);
     stage.setMinHeight(MIN_HEIGHT);
     stage.setScene(scene);
+    // Con una firma, un lote o una plantilla en curso, cerrar pregunta antes; la raíz cambia si
+    // cambia el idioma.
+    stage.setOnCloseRequest(event -> {
+      if (scene.getRoot() instanceof MainView main
+          && main.isWorking()
+          && !CloseConfirmation.confirm(stage)) {
+        event.consume();
+      }
+    });
     // El tamaño inicial no puede pasar del área útil de la pantalla (sin la barra de tareas).
     Rectangle2D usable = Screen.getPrimary().getVisualBounds();
     stage.setWidth(Math.max(MIN_WIDTH, Math.min(scene.getWidth(), usable.getWidth())));

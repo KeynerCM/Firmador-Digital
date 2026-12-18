@@ -17,6 +17,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.Callable;
+import java.util.function.Supplier;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
@@ -32,7 +33,8 @@ import picocli.CommandLine.Spec;
     })
 final class ValidateCommand implements Callable<Integer> {
 
-  private final Wiring wiring;
+  /** Servicios de producción; se arman al ejecutar el comando, no al mostrar la ayuda. */
+  private final Supplier<Wiring> wiring;
 
   @Spec picocli.CommandLine.Model.CommandSpec spec;
 
@@ -51,7 +53,7 @@ final class ValidateCommand implements Callable<Integer> {
   @Option(names = "--depurar", description = "Muestra la traza completa si hay un error.")
   boolean debug;
 
-  ValidateCommand(Wiring wiring) {
+  ValidateCommand(Supplier<Wiring> wiring) {
     this.wiring = wiring;
   }
 
@@ -63,10 +65,10 @@ final class ValidateCommand implements Callable<Integer> {
       OutputFiles.requireWritable(reportFile, overwrite);
     }
     DocumentValidation validation =
-        wiring.validateDocument().validateInDetail(InputFiles.readPdf(file));
-    print(out, validation, wiring.clock().getZone());
+        wiring.get().validateDocument().validateInDetail(InputFiles.readPdf(file));
+    print(out, validation, wiring.get().clock().getZone());
     if (reportFile != null) {
-      byte[] report = wiring.exporter(format).export(validation);
+      byte[] report = wiring.get().exporter(format).export(validation);
       OutputFiles.writeAtomically(reportFile, report, overwrite);
       out.println(tr("Informe guardado: %s", reportFile.toAbsolutePath()));
     }
