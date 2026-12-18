@@ -90,7 +90,7 @@ final class DistinguishedNames {
     for (int index = 0; index < raw.length(); index++) {
       char current = raw.charAt(index);
       if (current == '\\' && isHexPair(raw, index + 1)) {
-        utf8.write(Integer.parseInt(raw, index + 1, index + 3, 16));
+        utf8.write(hexByte(raw, index + 1));
         index += 2;
         continue;
       }
@@ -108,6 +108,12 @@ final class DistinguishedNames {
       }
     }
     return flush(utf8, result) ? Optional.of(result.toString()) : Optional.empty();
+  }
+
+  /** Byte de dos dígitos hexadecimales ya comprobados con {@link #isHexPair(String, int)}. */
+  private static int hexByte(String text, int index) {
+    return Character.digit(text.charAt(index), 16) << 4
+        | Character.digit(text.charAt(index + 1), 16);
   }
 
   private static boolean isHexPair(String text, int index) {
@@ -145,7 +151,7 @@ final class DistinguishedNames {
       if (!isHexPair(hex, index * 2)) {
         return Optional.empty();
       }
-      bytes[index] = (byte) Integer.parseInt(hex, index * 2, index * 2 + 2, 16);
+      bytes[index] = (byte) hexByte(hex, index * 2);
     }
     if (bytes.length < 2) {
       return Optional.empty();
