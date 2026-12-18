@@ -113,6 +113,7 @@ Desde cada fila puede validar el documento, abrir su carpeta o quitarlo del hist
 
 - **Documentos firmados:** junto al original o en una carpeta fija, y el sufijo del nombre (por defecto, `-firmado`). Si el nombre ya existe, se agrega « (2)», « (3)»…; nunca se reemplaza un archivo.
 - **Sello de tiempo:** la TSA del SINPE (recomendada) u otra. Cualquier otra tiene que estar reconocida por la raíz nacional de Costa Rica; si no, la firma no se guarda.
+- **Red:** si su institución no deja salir a internet sin proxy, active **Conectarse por un servidor proxy** y escriba el servidor y el puerto que le indique su departamento de informática (por ejemplo, `proxy.empresa.cr` y `8080`). Viene apagado. No se admiten proxies que pidan usuario y contraseña.
 - **Historial de firmas:** si se anota cada firma.
 - **Tarjeta:** en Windows no hace falta tocarla. En Linux y macOS, **Elegir librería…** y busque la librería PKCS#11 del controlador del BCCR (en Windows también se puede usar, por ejemplo `idoPKCS.dll`). Con una librería elegida, el PIN se pide en una ventana de Firmador, que avisa que la tarjeta se bloquea tras varios intentos fallidos.
 
@@ -130,7 +131,7 @@ Los cambios se aplican desde la próxima firma; **Valores de fábrica** vuelve a
 | «El PIN es incorrecto» o «La tarjeta está bloqueada» | Revise el PIN antes de volver a intentar: tras varios intentos fallidos la tarjeta se bloquea y hay que desbloquearla en la oficina donde la obtuvo. |
 | «No se encontraron certificados de firma vigentes» | Revise que el lector esté conectado y la tarjeta insertada, que el controlador del BCCR esté instalado y que su certificado esté vigente. Luego pulse **Volver a leer la tarjeta**. |
 | No aparece la ventana del PIN | Puede haber quedado detrás de Firmador: búsquela en la barra de tareas. |
-| «No se pudo obtener el sello de tiempo…» | Revise la conexión a internet e intente de nuevo. Si cambió la TSA en Ajustes, vuelva a la TSA del SINPE. |
+| «No se pudo obtener el sello de tiempo…» | Revise la conexión a internet e intente de nuevo. Si cambió la TSA en Ajustes, vuelva a la TSA del SINPE. Si su red obliga a usar proxy, actívelo en **Ajustes > Red**. |
 | «El documento está protegido con contraseña» | Quite la protección del PDF antes de firmarlo. |
 | El PDF supera 100 MiB | Firmador acepta documentos de hasta 100 MiB. Reduzca el tamaño (por ejemplo, escaneando con menos resolución). |
 | Windows advierte al instalar | Vea el [paso 2 de Instalar](#2-instalar). |
