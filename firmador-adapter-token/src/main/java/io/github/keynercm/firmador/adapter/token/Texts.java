@@ -24,25 +24,4 @@ final class Texts {
   static String tr(String spanish, Object... args) {
     return TRANSLATOR.translate(spanish, args);
   }
-
-  /**
-   * Marca un texto para traducir más tarde con {@link #translate(String, Object...)}.
-   *
-   * @param spanish texto en español; debe ser un literal
-   * @return el mismo texto
-   */
-  static String translatable(String spanish) {
-    return spanish;
-  }
-
-  /**
-   * Traduce un texto marcado con {@link #translatable(String)}.
-   *
-   * @param spanish texto marcado
-   * @param args datos del texto
-   * @return el texto traducido
-   */
-  static String translate(String spanish, Object... args) {
-    return TRANSLATOR.translate(spanish, args);
-  }
 }
