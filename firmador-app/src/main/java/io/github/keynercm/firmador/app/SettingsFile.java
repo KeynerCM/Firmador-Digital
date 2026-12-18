@@ -34,6 +34,8 @@ final class SettingsFile implements SettingsStore {
   static final String HISTORY = "historial";
   static final String LANGUAGE = "idioma";
   static final String PKCS11_LIBRARY = "libreria-pkcs11";
+  static final String PROXY_HOST = "proxy-servidor";
+  static final String PROXY_PORT = "proxy-puerto";
 
   private static final Map<Settings.Theme, String> THEME_NAMES =
       Map.of(
@@ -82,6 +84,9 @@ final class SettingsFile implements SettingsStore {
     properties.setProperty(LANGUAGE, LANGUAGE_NAMES.get(settings.language()));
     properties.setProperty(
         PKCS11_LIBRARY, settings.pkcs11Library().map(String::valueOf).orElse(""));
+    properties.setProperty(PROXY_HOST, settings.proxy().map(Settings.Proxy::host).orElse(""));
+    properties.setProperty(
+        PROXY_PORT, settings.proxy().map(proxy -> Integer.toString(proxy.port())).orElse(""));
     StringWriter text = new StringWriter();
     properties.store(text, "Ajustes de Firmador Digital");
     Path folder = file.toAbsolutePath().getParent();
@@ -126,7 +131,13 @@ final class SettingsFile implements SettingsStore {
             .map(Map.Entry::getKey)
             .findFirst()
             .orElse(defaults.language()),
-        absolutePath(properties.getProperty(PKCS11_LIBRARY, "")));
+        absolutePath(properties.getProperty(PKCS11_LIBRARY, "")),
+        proxy(properties.getProperty(PROXY_HOST, ""), properties.getProperty(PROXY_PORT, "")));
+  }
+
+  /** Proxy guardado; uno incompleto o inválido se descarta y las conexiones quedan directas. */
+  private static Optional<Settings.Proxy> proxy(String host, String port) {
+    return host.isBlank() ? Optional.empty() : Settings.proxyOf(host, port);
   }
 
   private static Optional<Path> absolutePath(String value) {

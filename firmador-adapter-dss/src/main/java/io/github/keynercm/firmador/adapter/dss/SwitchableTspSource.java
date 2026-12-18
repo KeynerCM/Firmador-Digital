@@ -26,13 +26,19 @@ final class SwitchableTspSource implements TSPSource {
   static final int MAX_URI_LENGTH = 2048;
 
   private final int timeoutMillis;
+  private final NetworkProxy proxy;
   private volatile Current current;
 
   /** Dirección vigente y la fuente que la usa, siempre juntas. */
   private record Current(URI address, OnlineTSPSource source) implements java.io.Serializable {}
 
   SwitchableTspSource(URI address, int timeoutMillis) {
+    this(address, timeoutMillis, new NetworkProxy());
+  }
+
+  SwitchableTspSource(URI address, int timeoutMillis, NetworkProxy proxy) {
     this.timeoutMillis = timeoutMillis;
+    this.proxy = Objects.requireNonNull(proxy, "proxy");
     this.current = sourceFor(address);
   }
 
@@ -60,7 +66,7 @@ final class SwitchableTspSource implements TSPSource {
     URI checked = checkAddress(address);
     return new Current(
         checked,
-        new OnlineTSPSource(checked.toString(), SafeNetwork.timestampLoader(timeoutMillis)));
+        new OnlineTSPSource(checked.toString(), SafeNetwork.timestampLoader(timeoutMillis, proxy)));
   }
 
   /**

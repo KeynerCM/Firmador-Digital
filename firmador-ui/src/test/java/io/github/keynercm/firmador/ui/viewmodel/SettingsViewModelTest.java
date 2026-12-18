@@ -138,4 +138,43 @@ class SettingsViewModelTest {
 
     assertThat(sign.suggestedSignedPath()).isEqualTo(FOLDER.resolve("constancia-firmado.pdf"));
   }
+
+  @Test
+  void theProxyIsOffUntilTheUserTurnsItOnWithAValidServer() {
+    SettingsViewModel model = model();
+    assertThat(model.useProxyProperty().get()).isFalse();
+    assertThat(model.proxyProblemBinding().get()).isEmpty();
+
+    model.useProxyProperty().set(true);
+    assertThat(model.proxyProblemBinding().get()).isNotEmpty();
+    assertThat(model.canSaveBinding().get()).isFalse();
+    assertThat(model.draft()).isEmpty();
+
+    model.proxyHostProperty().set(" proxy.empresa.cr ");
+    model.proxyPortProperty().set("99999");
+    assertThat(model.canSaveBinding().get()).isFalse();
+
+    model.proxyPortProperty().set("8080");
+    assertThat(model.proxyProblemBinding().get()).isEmpty();
+    assertThat(model.canSaveBinding().get()).isTrue();
+    model.save();
+
+    assertThat(fake.savedSettings)
+        .last()
+        .extracting(Settings::proxy)
+        .isEqualTo(Optional.of(new Settings.Proxy("proxy.empresa.cr", 8080)));
+    assertThat(model.proxyHostProperty().get()).isEqualTo("proxy.empresa.cr");
+  }
+
+  @Test
+  void turningTheProxyOffIgnoresWhatWasTypedInIt() {
+    SettingsViewModel model = model();
+    model.useProxyProperty().set(true);
+    model.proxyHostProperty().set("no es un servidor");
+
+    model.useProxyProperty().set(false);
+
+    assertThat(model.proxyProblemBinding().get()).isEmpty();
+    assertThat(model.draft()).map(Settings::proxy).contains(Optional.empty());
+  }
 }

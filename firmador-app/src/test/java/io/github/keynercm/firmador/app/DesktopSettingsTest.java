@@ -134,4 +134,59 @@ class DesktopSettingsTest {
 
     assertThat(target).isEqualTo(dir.resolve("Contrato-firmado (2).pdf"));
   }
+
+  @Test
+  void savesAndReadsBackTheProxy() throws IOException {
+    Settings chosen =
+        new Settings(
+            Optional.empty(),
+            Settings.DEFAULT_SUFFIX,
+            Settings.SINPE_TSA,
+            Settings.Theme.SYSTEM,
+            true,
+            Settings.LanguageChoice.SYSTEM,
+            Optional.empty(),
+            Optional.of(new Settings.Proxy("proxy.empresa.cr", 3128)));
+
+    settingsFile().save(chosen);
+
+    assertThat(settingsFile().current().proxy())
+        .contains(new Settings.Proxy("proxy.empresa.cr", 3128));
+  }
+
+  @Test
+  void aDamagedProxyMeansDirectConnections() throws IOException {
+    Path file = Files.createDirectories(dir.resolve("datos")).resolve("ajustes.properties");
+    Files.writeString(
+        file, "proxy-servidor=http://proxy\nproxy-puerto=8080\n", StandardCharsets.UTF_8);
+    assertThat(settingsFile().current().proxy()).isEmpty();
+
+    Files.writeString(
+        file, "proxy-servidor=proxy.empresa.cr\nproxy-puerto=0\n", StandardCharsets.UTF_8);
+    assertThat(settingsFile().current().proxy()).isEmpty();
+  }
+
+  @Test
+  void theSavedProxyIsAppliedToTheNetworkServices() throws IOException {
+    DssTrustServices services = DssTrustServices.costaRica();
+    SettingsFile settings =
+        new SettingsFile(
+            dir.resolve("datos").resolve("ajustes.properties"),
+            applied -> Wiring.applyProxy(services, applied));
+
+    settings.save(
+        new Settings(
+            Optional.empty(),
+            Settings.DEFAULT_SUFFIX,
+            Settings.SINPE_TSA,
+            Settings.Theme.SYSTEM,
+            true,
+            Settings.LanguageChoice.SYSTEM,
+            Optional.empty(),
+            Optional.of(new Settings.Proxy("10.0.0.5", 8080))));
+    assertThat(services.proxy()).contains("10.0.0.5:8080");
+
+    settings.save(Settings.defaults());
+    assertThat(services.proxy()).isEmpty();
+  }
 }
