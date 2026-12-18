@@ -47,3 +47,15 @@ tasks.test {
     listOf("io.github.keynercm.**", "eu.europa.esig.dss.**", "org.apache.pdfbox.**", "org.bouncycastle.**").joinToString(File.pathSeparator),
   )
 }
+
+// Carpeta temporal propia de estas pruebas: Gradle corre a la vez las pruebas de otros módulos que también firman
+// con DSS, y TemporaryFilesTest vería sus carpetas «firmador-dss-*» en la carpeta temporal compartida del sistema.
+// La propiedad se fija al ejecutar para que la ruta absoluta no entre en la clave de la caché de compilación.
+tasks.test {
+  val testTemporaryFolder = layout.buildDirectory.dir("tmp/pruebas")
+  doFirst {
+    val folder = testTemporaryFolder.get().asFile
+    folder.mkdirs()
+    systemProperty("java.io.tmpdir", folder.absolutePath)
+  }
+}
