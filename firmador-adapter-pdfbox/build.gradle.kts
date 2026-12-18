@@ -1,5 +1,7 @@
 plugins { id("firmador.java-conventions") }
 
+coverage.minimum(lines = 0.9, branches = 0.8)
+
 description = "Adaptador de lectura, render y sello visual de PDF basado en Apache PDFBox."
 
 dependencies {

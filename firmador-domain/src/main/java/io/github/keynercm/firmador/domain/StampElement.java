@@ -46,6 +46,15 @@ public sealed interface StampElement
       if (!(fontSize > 0 && fontSize <= MAX_FONT_SIZE)) {
         throw new IllegalArgumentException(tr("El tamaño de letra debe estar entre 0 y 72 puntos"));
       }
+      // Un control o un carácter de dirección (BiDi) haría que el sello muestre otra cosa que lo
+      // que se ve al escribirlo.
+      if (template
+          .codePoints()
+          .anyMatch(point ->
+              Character.isISOControl(point) || Character.getType(point) == Character.FORMAT)) {
+        throw new IllegalArgumentException(
+            tr("El texto del sello tiene caracteres de control o de dirección"));
+      }
       StampColors.requireHex(color);
     }
   }
@@ -56,7 +65,9 @@ public sealed interface StampElement
     /** Tamaño máximo de cada imagen (2 MiB). */
     public static final int MAX_BYTES = 2 * 1024 * 1024;
 
-    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G'};
+    /** Firma completa de un PNG (8 bytes). */
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+
     private static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
 
     private final StampBox box;

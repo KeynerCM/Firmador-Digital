@@ -96,7 +96,8 @@ class JsonValidationReportExporterTest {
             Optional.empty(),
             Optional.empty());
     DocumentValidation validation =
-        new DocumentValidation("a.pdf", "00", 1, SIGNED, new ValidationReport(List.of(check)));
+        new DocumentValidation(
+            "a.pdf", "00".repeat(32), 1, SIGNED, new ValidationReport(List.of(check)));
 
     JsonNode signature =
         JsonMapper.builder()

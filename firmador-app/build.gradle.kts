@@ -4,6 +4,8 @@ plugins {
   id("firmador.packaging-conventions")
 }
 
+coverage.minimum(lines = 0.6, branches = 0.5)
+
 description = "Punto de entrada y raíz de composición: conecta adaptadores con casos de uso."
 
 dependencies {

@@ -39,6 +39,9 @@ public final class PdfDocument {
   public static PdfDocument of(String name, byte[] content) {
     Objects.requireNonNull(name, "name");
     Objects.requireNonNull(content, "content");
+    if (name.isBlank()) {
+      throw new IllegalArgumentException(tr("El nombre del documento no puede estar vacío"));
+    }
     if (content.length > MAX_SIZE_BYTES) {
       throw new IllegalArgumentException(tr("El documento supera el tamaño máximo de 100 MiB"));
     }

@@ -9,6 +9,8 @@ import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel.Row;
 import java.util.Optional;
 import java.util.function.Consumer;
 import javafx.beans.binding.Bindings;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.WeakChangeListener;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -99,10 +101,15 @@ final class RecentDocuments extends VBox {
           open.setDisable(missing);
           folder.setDisable(missing);
         };
-    row.stateProperty().addListener((observable, previous, next) -> update.run());
+    // Débil y retenido por la fila que se muestra: al reconstruir la lista, los escuchas de las
+    // filas
+    // anteriores se van con ellas en lugar de acumularse en el historial.
+    ChangeListener<FileState> listener = (observable, previous, next) -> update.run();
+    row.stateProperty().addListener(new WeakChangeListener<>(listener));
     update.run();
 
     HBox line = new HBox(10, badge, text, open, folder);
+    line.getProperties().put(ChangeListener.class, listener);
     line.setAlignment(Pos.CENTER_LEFT);
     line.getStyleClass().add("recent-row");
     return line;

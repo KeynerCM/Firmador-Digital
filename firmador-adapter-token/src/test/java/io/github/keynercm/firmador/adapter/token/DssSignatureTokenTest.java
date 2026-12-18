@@ -78,6 +78,29 @@ class DssSignatureTokenTest {
   }
 
   @Test
+  void closingTwiceClosesTheLibraryOnce() throws IOException {
+    java.util.concurrent.atomic.AtomicInteger closes =
+        new java.util.concurrent.atomic.AtomicInteger();
+    DssSignatureToken token;
+    try (InputStream in = DssSignatureTokenTest.class.getResourceAsStream("firma-prueba.p12")) {
+      token =
+          new DssSignatureToken(
+              new Pkcs12SignatureToken(in, new KeyStore.PasswordProtection("test".toCharArray())) {
+                @Override
+                public void close() {
+                  closes.incrementAndGet();
+                  super.close();
+                }
+              });
+    }
+
+    token.close();
+    token.close();
+
+    assertThat(closes).hasValue(1);
+  }
+
+  @Test
   void refusesKeysThatDoNotComeFromTheToken() throws IOException {
     try (DssSignatureToken token = tokenFrom("firma-prueba.p12")) {
       SigningKey real = token.signingKeys().getFirst();
