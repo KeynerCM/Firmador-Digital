@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -64,7 +65,8 @@ final class BatchCommand implements Callable<Integer> {
     }
   }
 
-  private final Wiring wiring;
+  /** Servicios de producción; se arman al ejecutar el comando, no al mostrar la ayuda. */
+  private final Supplier<Wiring> wiring;
 
   @Spec picocli.CommandLine.Model.CommandSpec spec;
 
@@ -136,7 +138,7 @@ final class BatchCommand implements Callable<Integer> {
   @Option(names = "--depurar", description = "Muestra la traza completa si hay un error.")
   boolean debug;
 
-  BatchCommand(Wiring wiring) {
+  BatchCommand(Supplier<Wiring> wiring) {
     this.wiring = wiring;
   }
 
@@ -160,7 +162,7 @@ final class BatchCommand implements Callable<Integer> {
             Optional.ofNullable(pkcs11Library),
             pkcs11Slot == null ? OptionalInt.empty() : OptionalInt.of(pkcs11Slot))) {
       SigningKey key =
-          KeySelection.choose(wiring.listSigningKeys().usableKeys(token), certificateId);
+          KeySelection.choose(wiring.get().listSigningKeys().usableKeys(token), certificateId);
       out.println(tr("Firmando %d documentos con: %s", files.size(), key.subjectName()));
       BatchSettings settings =
           new BatchSettings(
@@ -172,6 +174,7 @@ final class BatchCommand implements Callable<Integer> {
               Optional.ofNullable(jobTitle));
       results =
           wiring
+              .get()
               .signBatch()
               .signAll(
                   files,

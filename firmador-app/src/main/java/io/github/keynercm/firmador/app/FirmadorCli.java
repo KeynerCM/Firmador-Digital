@@ -11,6 +11,7 @@ import java.io.PrintWriter;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.ResourceBundle;
+import java.util.function.Supplier;
 import picocli.CommandLine;
 
 /** Punto de entrada: la interfaz gráfica sin argumentos, o la línea de comandos con ellos. */
@@ -51,7 +52,15 @@ public final class FirmadorCli {
 
   /** Arma la línea de comandos con la ayuda en el idioma actual. */
   static CommandLine commandLine(PrintWriter out, PrintWriter err) {
-    CommandLine commandLine = new CommandLine(new RootCommand(), new Factory());
+    return commandLine(out, err, Wiring::production);
+  }
+
+  /**
+   * Arma la línea de comandos con unos servicios que se crean recién cuando un comando los usa:
+   * {@code --help}, {@code --version} y {@code sello} no cargan DSS, PDFBox ni la red.
+   */
+  static CommandLine commandLine(PrintWriter out, PrintWriter err, Supplier<Wiring> wiring) {
+    CommandLine commandLine = new CommandLine(new RootCommand(), new Factory(once(wiring)));
     commandLine.setOut(out);
     commandLine.setErr(err);
     commandLine.setExecutionExceptionHandler(new ErrorHandler());
@@ -63,10 +72,31 @@ public final class FirmadorCli {
     return commandLine;
   }
 
+  /** Devuelve siempre los mismos servicios, creados la primera vez que se piden. */
+  static Supplier<Wiring> once(Supplier<Wiring> create) {
+    return new Supplier<>() {
+      private boolean done;
+      private Wiring created;
+
+      @Override
+      public synchronized Wiring get() {
+        if (!done) {
+          created = create.get();
+          done = true;
+        }
+        return created;
+      }
+    };
+  }
+
   /** Crea los comandos con las dependencias de producción. */
   private static final class Factory implements CommandLine.IFactory {
     private final CommandLine.IFactory fallback = CommandLine.defaultFactory();
-    private final Wiring wiring = Wiring.production();
+    private final Supplier<Wiring> wiring;
+
+    Factory(Supplier<Wiring> wiring) {
+      this.wiring = wiring;
+    }
 
     @Override
     public <K> K create(Class<K> type) throws Exception {
