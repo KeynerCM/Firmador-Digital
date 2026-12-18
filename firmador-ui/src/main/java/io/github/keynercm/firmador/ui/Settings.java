@@ -324,15 +324,38 @@ public record Settings(
               "Escriba solo el nombre o la dirección IP del proxy, sin http:// ni el puerto (por"
                   + " ejemplo, proxy.empresa.cr)."));
     }
-    String number = port == null ? "" : port.strip();
-    if (number.isEmpty() || number.length() > 5 || !number.chars().allMatch(Settings::isDigit)) {
-      return Optional.of(tr("El puerto del proxy debe ser un número entre 1 y 65535."));
-    }
-    int value = Integer.parseInt(number);
+    int value = portNumber(port);
     if (value < 1 || value > 65_535) {
       return Optional.of(tr("El puerto del proxy debe ser un número entre 1 y 65535."));
     }
     return Optional.empty();
+  }
+
+  /**
+   * Proxy con un servidor y un puerto escritos por el usuario.
+   *
+   * @param host nombre o dirección IP propuestos
+   * @param port puerto propuesto, como texto
+   * @return el proxy, o vacío si alguno de los dos no sirve
+   */
+  public static Optional<Proxy> proxyOf(String host, String port) {
+    if (proxyProblem(host, port).isPresent()) {
+      return Optional.empty();
+    }
+    return Optional.of(new Proxy(host.strip(), portNumber(port)));
+  }
+
+  /** Puerto escrito como hasta cinco dígitos, o -1 si el texto no lo es. */
+  private static int portNumber(String port) {
+    String number = port == null ? "" : port.strip();
+    if (number.isEmpty() || number.length() > 5 || !number.chars().allMatch(Settings::isDigit)) {
+      return -1;
+    }
+    try {
+      return Integer.parseInt(number);
+    } catch (NumberFormatException e) {
+      return -1;
+    }
   }
 
   /** Letras, dígitos, puntos y guiones, o una dirección IPv6 sin corchetes. */

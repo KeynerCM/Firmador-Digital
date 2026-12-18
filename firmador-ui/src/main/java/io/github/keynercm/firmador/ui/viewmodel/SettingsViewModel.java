@@ -197,13 +197,10 @@ public final class SettingsViewModel {
     }
     Optional<Settings.Proxy> proxy = Optional.empty();
     if (useProxy.get()) {
-      if (Settings.proxyProblem(proxyHost.get(), proxyPort.get()).isPresent()) {
+      proxy = Settings.proxyOf(proxyHost.get(), proxyPort.get());
+      if (proxy.isEmpty()) {
         return Optional.empty();
       }
-      proxy =
-          Optional.of(
-              new Settings.Proxy(
-                  proxyHost.get().strip(), Integer.parseInt(proxyPort.get().strip())));
     }
     return Optional.of(
         new Settings(

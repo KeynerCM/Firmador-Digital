@@ -137,10 +137,7 @@ final class SettingsFile implements SettingsStore {
 
   /** Proxy guardado; uno incompleto o inválido se descarta y las conexiones quedan directas. */
   private static Optional<Settings.Proxy> proxy(String host, String port) {
-    if (host.isBlank() || Settings.proxyProblem(host, port).isPresent()) {
-      return Optional.empty();
-    }
-    return Optional.of(new Settings.Proxy(host.strip(), Integer.parseInt(port.strip())));
+    return host.isBlank() ? Optional.empty() : Settings.proxyOf(host, port);
   }
 
   private static Optional<Path> absolutePath(String value) {
