@@ -3,6 +3,7 @@ package io.github.keynercm.firmador.adapter.dss;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import eu.europa.esig.dss.enumerations.SignatureAlgorithm;
 import io.github.keynercm.firmador.adapter.dss.testing.TestPki;
 import io.github.keynercm.firmador.domain.Indication;
 import io.github.keynercm.firmador.domain.PdfDocument;
@@ -15,6 +16,7 @@ import io.github.keynercm.firmador.domain.ValidationReport;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.GeneralSecurityException;
+import java.security.KeyPairGenerator;
 import java.util.Optional;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -128,5 +130,31 @@ class DssPadesSignerTest {
   @Test
   void validatorReportsNoSignaturesForAnUnsignedDocument() {
     assertThat(new DssSignatureValidator(OFFLINE).validate(unsigned).signatures()).isEmpty();
+  }
+
+  @Test
+  void signsWithTheDigestThatTheCardIsAskedFor() throws GeneralSecurityException {
+    var rsa = KeyPairGenerator.getInstance("RSA");
+    rsa.initialize(2048);
+    var ec = KeyPairGenerator.getInstance("EC");
+
+    assertThat(DssPadesSigner.signatureAlgorithm(rsa.generateKeyPair().getPublic()))
+        .isEqualTo(SignatureAlgorithm.RSA_SHA256);
+    assertThat(DssPadesSigner.signatureAlgorithm(ec.generateKeyPair().getPublic()))
+        .isEqualTo(SignatureAlgorithm.ECDSA_SHA256);
+  }
+
+  @Test
+  void keysThatCannotSignWithThatDigestAreRefusedBeforeUsingTheCard()
+      throws GeneralSecurityException {
+    var eddsa = KeyPairGenerator.getInstance("Ed25519").generateKeyPair().getPublic();
+    var exchange = KeyPairGenerator.getInstance("X25519").generateKeyPair().getPublic();
+
+    assertThatThrownBy(() -> DssPadesSigner.signatureAlgorithm(eddsa))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("EdDSA");
+    assertThatThrownBy(() -> DssPadesSigner.signatureAlgorithm(exchange))
+        .isInstanceOf(SigningException.class)
+        .hasMessageContaining("XDH");
   }
 }
