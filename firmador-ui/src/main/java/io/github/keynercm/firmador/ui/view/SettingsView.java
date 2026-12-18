@@ -26,7 +26,9 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.FileChooser;
 
-/** Sección «Ajustes»: dónde y con qué nombre se guardan los firmados, la TSA y el tema. */
+/**
+ * Sección «Ajustes»: dónde y con qué nombre se guardan los firmados, la TSA, el proxy y el tema.
+ */
 final class SettingsView extends BorderPane {
 
   /** Ancho máximo del contenido, para que las líneas no se estiren en pantallas anchas. */
@@ -52,6 +54,7 @@ final class SettingsView extends BorderPane {
             new VBox(4, title, subtitle),
             outputCard(),
             timestampCard(),
+            networkCard(),
             cardCard(),
             historyCard(),
             appearanceCard());
@@ -175,6 +178,45 @@ final class SettingsView extends BorderPane {
         sinpeAddress,
         otherBox,
         tip);
+  }
+
+  /** Red: un proxy HTTP opcional, para redes que no dejan salir a internet sin él. */
+  private Node networkCard() {
+    CheckBox use = new CheckBox(tr("Conectarse por un servidor proxy"));
+    use.selectedProperty().bindBidirectional(model.useProxyProperty());
+
+    Label hostLabel = new Label(tr("Servidor"));
+    hostLabel.getStyleClass().add("strong");
+    TextField host = new TextField();
+    host.setPromptText("proxy.empresa.cr");
+    host.setAccessibleText(tr("Servidor proxy"));
+    host.setPrefColumnCount(22);
+    host.textProperty().bindBidirectional(model.proxyHostProperty());
+    hostLabel.setLabelFor(host);
+    Label portLabel = new Label(tr("Puerto"));
+    portLabel.getStyleClass().add("strong");
+    TextField port = new TextField();
+    port.setPromptText("8080");
+    port.setAccessibleText(tr("Puerto del proxy"));
+    port.setPrefColumnCount(6);
+    port.setMaxWidth(110);
+    port.textProperty().bindBidirectional(model.proxyPortProperty());
+    portLabel.setLabelFor(port);
+    HBox fields = new HBox(12, new VBox(6, hostLabel, host), new VBox(6, portLabel, port));
+    VBox proxyBox = new VBox(6, fields, problem(model.proxyProblemBinding()));
+    proxyBox.visibleProperty().bind(model.useProxyProperty());
+    proxyBox.managedProperty().bind(proxyBox.visibleProperty());
+
+    Label note =
+        new Label(
+            tr(
+                "Actívelo solo si su red no deja salir a internet sin proxy. Por él pasan los"
+                    + " sellos de tiempo y las consultas de revocación. Las direcciones que vienen"
+                    + " de los documentos se siguen revisando en este equipo: si no son públicas,"
+                    + " no se consultan. No se admiten proxies con usuario y contraseña."));
+    note.getStyleClass().add("muted-small");
+    note.setWrapText(true);
+    return card(Icons.GLOBE, tr("Red"), use, proxyBox, note);
   }
 
   /** Tarjeta: la librería PKCS#11 del controlador, necesaria fuera de Windows. */

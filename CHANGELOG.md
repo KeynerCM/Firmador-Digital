@@ -6,6 +6,10 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Added
+
+- Proxy HTTP opcional en Ajustes > Red, apagado por defecto, para redes que no dejan salir a internet sin él. Las direcciones que traen los documentos se siguen rechazando si no son públicas: se resuelven en el equipo antes de pedirlas al proxy.
+
 ## [0.7.0] - 2026-12-16
 
 Fase 6, tercera entrega: endurecimiento de seguridad (fuzzing, corpus de ataques a firmas PDF, documentos grandes, borrado del PIN y firma de la librería PKCS#11), firmar desde la ventana en Linux y macOS, español e inglés, términos y condiciones en el instalador, la firma de los instaladores lista para SignPath, la guía de usuario y las correcciones de dos revisiones de auditoría de seguridad y QA. El autor probó con el instalador de Windows las funciones nuevas hasta el idioma (casos 25 a 28); la firma con PKCS#11 desde la ventana (caso 29) y las correcciones de las auditorías quedan para la QA manual con la tarjeta.

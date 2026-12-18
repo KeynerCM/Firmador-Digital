@@ -20,4 +20,12 @@
     <Class name="io.github.keynercm.firmador.adapter.token.Pkcs11LibraryTest"/>
     <Bug pattern="OVERLY_PERMISSIVE_FILE_PERMISSION"/>
   </Match>
+  <!--
+    NetworkProxyTest levanta un proxy HTTP falso solo en 127.0.0.1 para ver por dónde sale cada
+    consulta: un proxy HTTP no cifra, como los reales.
+  -->
+  <Match>
+    <Class name="io.github.keynercm.firmador.adapter.dss.NetworkProxyTest$FakeProxy"/>
+    <Bug pattern="UNENCRYPTED_SERVER_SOCKET"/>
+  </Match>
 </FindBugsFilter>
