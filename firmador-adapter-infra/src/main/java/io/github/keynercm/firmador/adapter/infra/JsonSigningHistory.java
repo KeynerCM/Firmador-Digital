@@ -267,20 +267,38 @@ public final class JsonSigningHistory implements SigningHistory {
 
   /** Mueve reemplazando; si Windows niega el acceso, espera un poco más cada vez y reintenta. */
   private static void replaceRetrying(Path temporary, Path target) throws IOException {
+    retryingWhileBusy(() -> {
+      try {
+        Files.move(
+            temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+      } catch (AtomicMoveNotSupportedException e) {
+        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+      }
+    });
+  }
+
+  /** Una operación de archivos que puede fallar porque otro programa tiene el archivo abierto. */
+  @FunctionalInterface
+  interface FileOperation {
+    /**
+     * La ejecuta.
+     *
+     * @throws IOException si falla
+     */
+    void run() throws IOException;
+  }
+
+  /**
+   * Ejecuta la operación y la repite, esperando un poco más cada vez, mientras falle por acceso
+   * denegado o por archivo en uso (un {@link FileSystemException} sin subclase), hasta {@link
+   * #REPLACE_ATTEMPTS} veces. Cualquier otro error sale de inmediato.
+   */
+  static void retryingWhileBusy(FileOperation operation) throws IOException {
     for (int attempt = 1; ; attempt++) {
       try {
-        try {
-          Files.move(
-              temporary,
-              target,
-              StandardCopyOption.ATOMIC_MOVE,
-              StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException e) {
-          Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-        }
+        operation.run();
         return;
       } catch (FileSystemException e) {
-        // Acceso denegado o, sin subclase, archivo en uso por otro proceso: reintentable.
         boolean busy =
             e instanceof AccessDeniedException || e.getClass() == FileSystemException.class;
         if (!busy || attempt >= REPLACE_ATTEMPTS) {

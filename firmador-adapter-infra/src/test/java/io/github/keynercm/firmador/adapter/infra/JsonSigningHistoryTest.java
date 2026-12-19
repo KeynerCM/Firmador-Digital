@@ -7,9 +7,12 @@ import io.github.keynercm.firmador.domain.SigningHistory;
 import io.github.keynercm.firmador.domain.SigningRecord;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,6 +22,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -290,6 +294,61 @@ class JsonSigningHistoryTest {
   }
 
   /** Abre el archivo como lo haría un antivirus, avisa y lo suelta a los 300 ms. */
+  @Test
+  void aBusyFileIsTriedAgainUntilItIsFree() throws IOException {
+    AtomicInteger calls = new AtomicInteger();
+    JsonSigningHistory.retryingWhileBusy(() -> {
+      int call = calls.incrementAndGet();
+      if (call == 1) {
+        throw new AccessDeniedException("historial.json");
+      }
+      if (call == 2) {
+        throw new FileSystemException("historial.json", null, "en uso por otro proceso");
+      }
+    });
+    assertThat(calls).hasValue(3);
+  }
+
+  @Test
+  void otherFileErrorsAreNotTriedAgain() {
+    AtomicInteger calls = new AtomicInteger();
+    assertThatThrownBy(() ->
+            JsonSigningHistory.retryingWhileBusy(() -> {
+              calls.incrementAndGet();
+              throw new NoSuchFileException("historial.json");
+            }))
+        .isInstanceOf(NoSuchFileException.class);
+    assertThat(calls).hasValue(1);
+  }
+
+  @Test
+  void aFileBusyForTooLongFailsWithItsErrorAfterTheLastAttempt() {
+    AtomicInteger calls = new AtomicInteger();
+    assertThatThrownBy(() ->
+            JsonSigningHistory.retryingWhileBusy(() -> {
+              calls.incrementAndGet();
+              throw new AccessDeniedException("historial.json");
+            }))
+        .isInstanceOf(AccessDeniedException.class);
+    assertThat(calls).hasValue(JsonSigningHistory.REPLACE_ATTEMPTS);
+  }
+
+  @Test
+  void anInterruptionStopsTheWaitAndKeepsTheThreadInterrupted() {
+    Thread.currentThread().interrupt();
+    try {
+      assertThatThrownBy(() ->
+              JsonSigningHistory.retryingWhileBusy(() -> {
+                throw new AccessDeniedException("historial.json");
+              }))
+          .isInstanceOf(InterruptedIOException.class)
+          .hasCauseInstanceOf(AccessDeniedException.class);
+      assertThat(Thread.currentThread().isInterrupted()).isTrue();
+    } finally {
+      assertThat(Thread.interrupted()).isTrue();
+    }
+  }
+
   private static void holdFor300Millis(java.io.File file, CountDownLatch opened) {
     try (FileInputStream held = new FileInputStream(file)) {
       opened.countDown();
