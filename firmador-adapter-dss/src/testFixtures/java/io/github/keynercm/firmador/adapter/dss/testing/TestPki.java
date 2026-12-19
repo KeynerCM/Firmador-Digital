@@ -1,8 +1,13 @@
 package io.github.keynercm.firmador.adapter.dss.testing;
 
 import eu.europa.esig.dss.model.InMemoryDocument;
+import eu.europa.esig.dss.model.x509.CertificateToken;
+import eu.europa.esig.dss.model.x509.revocation.ocsp.OCSP;
 import eu.europa.esig.dss.spi.DSSUtils;
+import eu.europa.esig.dss.spi.x509.revocation.RevocationSource;
+import eu.europa.esig.dss.spi.x509.revocation.RevocationToken;
 import eu.europa.esig.dss.spi.x509.revocation.crl.ExternalResourcesCRLSource;
+import eu.europa.esig.dss.spi.x509.revocation.ocsp.OCSPToken;
 import eu.europa.esig.dss.spi.x509.tsp.KeyEntityTSPSource;
 import io.github.keynercm.firmador.adapter.dss.DssTrustServices;
 import io.github.keynercm.firmador.domain.DigestAlgorithm;
@@ -17,6 +22,7 @@ import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
+import java.security.cert.CertificateEncodingException;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
 import java.time.Duration;
@@ -33,14 +39,24 @@ import org.bouncycastle.asn1.x509.KeyPurposeId;
 import org.bouncycastle.asn1.x509.KeyUsage;
 import org.bouncycastle.cert.CertIOException;
 import org.bouncycastle.cert.X509CRLHolder;
+import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.X509v2CRLBuilder;
 import org.bouncycastle.cert.X509v3CertificateBuilder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateHolder;
 import org.bouncycastle.cert.jcajce.JcaX509ExtensionUtils;
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.cert.ocsp.BasicOCSPResp;
+import org.bouncycastle.cert.ocsp.BasicOCSPRespBuilder;
+import org.bouncycastle.cert.ocsp.CertificateID;
+import org.bouncycastle.cert.ocsp.CertificateStatus;
+import org.bouncycastle.cert.ocsp.OCSPException;
+import org.bouncycastle.cert.ocsp.jcajce.JcaBasicOCSPRespBuilder;
 import org.bouncycastle.operator.ContentSigner;
+import org.bouncycastle.operator.DigestCalculatorProvider;
 import org.bouncycastle.operator.OperatorCreationException;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
 
 /**
  * PKI de prueba en memoria que imita la jerarquía de la firma digital de Costa Rica: una raíz, un
@@ -181,6 +197,16 @@ public final class TestPki {
   }
 
   /**
+   * Servicios completos con OCSP como única fuente de revocación, sin CRL.
+   *
+   * @param ocsp fuente OCSP, por ejemplo {@link #ocspSource(Instant, Instant)}
+   * @return los servicios
+   */
+  public DssTrustServices trustServicesWithOcsp(RevocationSource<OCSP> ocsp) {
+    return baseServices().ocspSource(ocsp).build();
+  }
+
+  /**
    * Servicios sin ninguna fuente de revocación, para probar la falla segura.
    *
    * @return los servicios
@@ -230,6 +256,64 @@ public final class TestPki {
         new KeyEntityTSPSource(tsaKeys.getPrivate(), tsa, List.of(tsa, root));
     timestampSource.setTsaPolicy("1.2.3.4");
     return timestampSource;
+  }
+
+  /**
+   * Fuente OCSP de la raíz que responde «vigente» para cualquier certificado, con las fechas
+   * indicadas: sirve para probar respuestas viejas, futuras o sin {@code nextUpdate}.
+   *
+   * @param thisUpdate desde cuándo vale la respuesta
+   * @param nextUpdate hasta cuándo vale, o {@code null} para no indicarlo
+   * @return la fuente
+   */
+  public RevocationSource<OCSP> ocspSource(Instant thisUpdate, Instant nextUpdate) {
+    return new FixedOcspSource(rootKeys.getPrivate(), root, thisUpdate, nextUpdate);
+  }
+
+  /** Respuestas OCSP firmadas por la raíz, con fechas fijas. */
+  private static final class FixedOcspSource implements RevocationSource<OCSP> {
+    private static final long serialVersionUID = 1L;
+
+    private final PrivateKey rootKey;
+    private final X509Certificate root;
+    private final Instant thisUpdate;
+    private final Instant nextUpdate;
+
+    FixedOcspSource(
+        PrivateKey rootKey, X509Certificate root, Instant thisUpdate, Instant nextUpdate) {
+      this.rootKey = rootKey;
+      this.root = root;
+      this.thisUpdate = thisUpdate;
+      this.nextUpdate = nextUpdate;
+    }
+
+    @Override
+    public RevocationToken<OCSP> getRevocationToken(
+        CertificateToken certificate, CertificateToken issuer) {
+      try {
+        DigestCalculatorProvider digests = new JcaDigestCalculatorProviderBuilder().build();
+        CertificateID id =
+            new CertificateID(
+                digests.get(CertificateID.HASH_SHA1),
+                new JcaX509CertificateHolder(root),
+                certificate.getSerialNumber());
+        BasicOCSPRespBuilder builder =
+            new JcaBasicOCSPRespBuilder(root.getPublicKey(), digests.get(CertificateID.HASH_SHA1));
+        builder.addResponse(
+            id,
+            CertificateStatus.GOOD,
+            Date.from(thisUpdate),
+            nextUpdate == null ? null : Date.from(nextUpdate));
+        BasicOCSPResp response =
+            builder.build(
+                contentSigner(rootKey),
+                new X509CertificateHolder[] {new JcaX509CertificateHolder(root)},
+                Date.from(thisUpdate));
+        return new OCSPToken(response, response.getResponses()[0], certificate, issuer);
+      } catch (OperatorCreationException | OCSPException | CertificateEncodingException e) {
+        throw new IllegalStateException("No se pudo emitir la respuesta OCSP de prueba", e);
+      }
+    }
   }
 
   private byte[] crl() {

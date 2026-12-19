@@ -104,7 +104,9 @@ public final class DssTrustServices {
         builder()
             .trustAnchor(TrustAnchors.nationalRoot())
             .timestampSource(new SwitchableTspSource(timestampAuthority, millis, proxy))
-            .ocspSource(new OnlineOCSPSource(SafeNetwork.ocspLoader(millis, proxy)))
+            // Solo respuestas OCSP vigentes: una vieja reenviada por la red se descarta.
+            .ocspSource(
+                new CurrentOcspSource(new OnlineOCSPSource(SafeNetwork.ocspLoader(millis, proxy))))
             .crlSource(new OnlineCRLSource(crlLoader))
             .aiaSource(aia);
     builder.proxy = proxy;
