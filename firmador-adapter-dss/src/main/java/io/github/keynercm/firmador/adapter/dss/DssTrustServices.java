@@ -6,7 +6,6 @@ import eu.europa.esig.dss.model.x509.revocation.ocsp.OCSP;
 import eu.europa.esig.dss.service.crl.OnlineCRLSource;
 import eu.europa.esig.dss.service.http.commons.CommonsDataLoader;
 import eu.europa.esig.dss.service.ocsp.OnlineOCSPSource;
-import eu.europa.esig.dss.spi.client.http.Protocol;
 import eu.europa.esig.dss.spi.x509.aia.AIASource;
 import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
 import eu.europa.esig.dss.spi.x509.revocation.RevocationSource;
@@ -99,7 +98,6 @@ public final class DssTrustServices {
     NetworkProxy proxy = new NetworkProxy();
     CommonsDataLoader crlLoader = SafeNetwork.documentLoader(millis, proxy);
     DefaultAIASource aia = new DefaultAIASource(SafeNetwork.certificateLoader(millis, proxy));
-    aia.setAcceptedProtocols(List.of(Protocol.HTTP, Protocol.HTTPS));
     Builder builder =
         builder()
             .trustAnchor(TrustAnchors.nationalRoot())
