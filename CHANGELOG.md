@@ -33,7 +33,7 @@ Fase 6, cuarta entrega: el bloque B de endurecimiento de las auditorías de segu
   - sin deprecaciones de Gradle 10, con *lockfiles* también en `build-logic`;
   - fuzzing del sello y del informe, con nueve objetivos;
   - prueba con una TSA revocada;
-  - Jackson 3.3.1, BouncyCastle 1.87 en todos los módulos y acciones de GitHub actualizadas (CodeQL, OSV-Scanner y la acción de SignPath).
+  - Jackson 3.3.1, BouncyCastle 1.87 en todos los módulos y acciones de GitHub actualizadas (`gradle/actions` 6.5.0, CodeQL, OSV-Scanner y la acción de SignPath).
 
 ### Fixed
 
