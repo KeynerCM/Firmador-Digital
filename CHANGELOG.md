@@ -6,13 +6,53 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-22
+
+Fase 6, cuarta entrega: el bloque B de endurecimiento de las auditorías de seguridad y QA. Trae un proxy opcional, solo respuestas OCSP vigentes, un aviso al cerrar con trabajo en curso, accesibilidad por teclado y pantallas HiDPI, y nombres de certificados leídos según RFC 2253, además de más pruebas, cobertura y fuzzing. El autor probó el proxy y el aviso al cerrar con el instalador de Windows, y la firma con OCSP vigente con la tarjeta. La QA manual pendiente sigue anotada en `docs/qa`.
+
 ### Added
 
 - Proxy HTTP opcional en Ajustes > Red, apagado por defecto, para redes que no dejan salir a internet sin él. Las direcciones que traen los documentos se siguen rechazando si no son públicas: se resuelven en el equipo antes de pedirlas al proxy.
+- Aviso al cerrar: si se cierra la ventana mientras hay una firma, un lote o una plantilla en curso, Firmador pregunta antes. El botón predeterminado es «Seguir esperando», así que Enter o Escape no cierran.
+- Teclado y lectores de pantalla:
+  - mientras se ve una capa (trabajando o «¡Documento firmado!»), el foco no se va a lo que quedó detrás;
+  - Escape cierra la tarjeta de documento firmado;
+  - Ctrl +, Ctrl − y Ctrl 0 funcionan en toda la ventana mientras se ve el documento;
+  - los campos del editor de plantillas tienen su etiqueta para lectores de pantalla;
+  - la lista del historial vuelve a recibir el foco con Tab.
+
+### Changed
+
+- Pantallas HiDPI:
+  - las páginas se dibujan con la escala del monitor donde está la ventana y se vuelven a dibujar al cambiar de monitor;
+  - la ventana se puede achicar hasta 760×500 puntos, y su tamaño inicial no pasa del área útil de la pantalla.
+- `--help`, `--version` y `sello` ya no cargan la biblioteca de firma, PDFBox ni la red, que se preparan solo cuando un comando los necesita.
+- Desarrollo:
+  - cobertura mínima de líneas y de ramas en los ocho módulos;
+  - el javadoc se revisa en cada compilación;
+  - sin deprecaciones de Gradle 10, con *lockfiles* también en `build-logic`;
+  - fuzzing del sello y del informe, con nueve objetivos;
+  - prueba con una TSA revocada;
+  - Jackson 3.3.1, BouncyCastle 1.87 en todos los módulos y acciones de GitHub actualizadas (`gradle/actions` 6.5.0, CodeQL, OSV-Scanner y la acción de SignPath).
+
+### Fixed
+
+- En Windows, guardar el historial o los ajustes ya no falla cuando el antivirus retiene el archivo un momento: se reintenta durante unos 2 segundos.
+- Los nombres de certificados se leen según RFC 2253: un valor que Java escribe en hexadecimal (`#…`) ya no aparece tal cual como nombre del titular, los escapes `\XX` se leen como UTF-8 y un valor mal formado no se muestra a medias.
+- Una llave de un tipo que Firmador no sabe usar para firmar (EdDSA, X25519) se rechaza con un mensaje claro antes de pedir el PIN, en vez de fallar después con un error técnico.
+- Mensajes propios para un lector inexistente con `--slot` y para una tarjeta sin PIN inicializado.
+- El texto del sello que no cabe ya no corta un emoji ni otros caracteres especiales por la mitad, y una imagen que no se puede leer da el mensaje de imagen inválida.
+- Plantillas:
+  - una variable mal escrita entre llaves (`{Nombre}`, `{}`) se avisa en vez de quedar escrita en el sello;
+  - el texto del sello rechaza caracteres de control y de dirección;
+  - las imágenes PNG deben tener su firma completa;
+  - el sello mide al menos 1 punto por lado.
+- Las celdas del lote y los firmados recientes ya no acumulan nodos ni escuchas al desplazarse o actualizarse.
 
 ### Security
 
 - Solo se aceptan respuestas OCSP vigentes: una respuesta vieja reenviada por la red, que podría ocultar una revocación, se descarta y se usa la CRL. El *nonce* de OCSP y de la TSA queda como riesgo aceptado (`docs/seguridad.md`).
+- La biblioteca de firma DSS pasa a 6.5.2, una versión de correcciones de seguridad. Entre otras cosas, una CRL manipulada ya no puede agotar la memoria al leerla, y una respuesta HTTP rechazada ya no deja trabada la descarga. Sus hilos nuevos, que cortan las descargas lentas, no impiden que el programa termine al cerrar la ventana.
 
 ## [0.7.0] - 2026-12-16
 
@@ -230,7 +270,8 @@ Fase 0: fundaciones del proyecto. Esta versión todavía no firma documentos.
 - Documentación: README, guía de contribución, política de seguridad, código de conducta y ADR 0001–0004.
 - CI en GitHub Actions: build multiplataforma, CodeQL, revisión de dependencias, OpenSSF Scorecard y Dependabot.
 
-[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.7.0...dev
+[Unreleased]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.8.0...dev
+[0.8.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/KeynerCM/Firmador-Digital/compare/v0.4.0...v0.5.0
