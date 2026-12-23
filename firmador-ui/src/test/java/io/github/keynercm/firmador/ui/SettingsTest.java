@@ -106,4 +106,41 @@ class SettingsTest {
         .isInstanceOf(IllegalArgumentException.class);
     org.assertj.core.api.Assertions.assertThat(defaults.pkcs11Library()).isEmpty();
   }
+
+  @Test
+  void factorySettingsConnectWithoutAProxy() {
+    assertThat(Settings.defaults().proxy()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "",
+        "  ",
+        "http://proxy.empresa.cr",
+        "proxy.empresa.cr:8080",
+        "proxy empresa",
+        "usuario@proxy",
+        "[::1]",
+        "proxý.cr"
+      })
+  void rejectsProxyServersThatAreNotANameOrAnAddress(String host) {
+    assertThat(Settings.proxyProblem(host, "8080")).isPresent();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "0", "65536", "-1", "80a", "123456", "+80"})
+  void rejectsProxyPortsThatAreNotBetween1And65535(String port) {
+    assertThat(Settings.proxyProblem("proxy.empresa.cr", port)).isPresent();
+  }
+
+  @Test
+  void acceptsProxyNamesAndAddresses() {
+    assertThat(Settings.proxyProblem(" proxy.empresa.cr ", " 8080 ")).isEmpty();
+    assertThat(Settings.proxyProblem("10.0.0.5", "3128")).isEmpty();
+    assertThat(Settings.proxyProblem("fe80::1", "65535")).isEmpty();
+    assertThat(new Settings.Proxy("proxy.empresa.cr", 8080)).hasToString("proxy.empresa.cr:8080");
+    assertThatThrownBy(() -> new Settings.Proxy("proxy.empresa.cr", 0))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
 }

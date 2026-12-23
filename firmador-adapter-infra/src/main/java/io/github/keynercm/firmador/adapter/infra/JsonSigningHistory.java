@@ -6,8 +6,10 @@ import io.github.keynercm.firmador.domain.SigningHistory;
 import io.github.keynercm.firmador.domain.SigningRecord;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
@@ -250,15 +252,67 @@ public final class JsonSigningHistory implements SigningHistory {
     Path temporary = Files.createTempFile(folder, ".historial-", ".tmp");
     try {
       Files.write(temporary, content);
-      try {
-        Files.move(
-            temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-      } catch (AtomicMoveNotSupportedException e) {
-        // Por ejemplo, en algunas carpetas de red: se reemplaza sin garantía de atomicidad.
-        Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
-      }
+      // Sin movimiento atómico (algunas carpetas de red) se reemplaza sin esa garantía.
+      replaceRetrying(temporary, file);
     } finally {
       Files.deleteIfExists(temporary);
+    }
+  }
+
+  /**
+   * Veces que se intenta reemplazar el archivo cuando Windows lo niega porque otro programa, por
+   * ejemplo el antivirus, lo tiene abierto un momento después de escribirlo.
+   */
+  static final int REPLACE_ATTEMPTS = 10;
+
+  /** Mueve reemplazando; si Windows niega el acceso, espera un poco más cada vez y reintenta. */
+  private static void replaceRetrying(Path temporary, Path target) throws IOException {
+    retryingWhileBusy(() -> {
+      try {
+        Files.move(
+            temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+      } catch (AtomicMoveNotSupportedException e) {
+        Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
+      }
+    });
+  }
+
+  /** Una operación de archivos que puede fallar porque otro programa tiene el archivo abierto. */
+  @FunctionalInterface
+  interface FileOperation {
+    /**
+     * La ejecuta.
+     *
+     * @throws IOException si falla
+     */
+    void run() throws IOException;
+  }
+
+  /**
+   * Ejecuta la operación y la repite, esperando un poco más cada vez, mientras falle por acceso
+   * denegado o por archivo en uso (un {@link FileSystemException} sin subclase), hasta {@link
+   * #REPLACE_ATTEMPTS} veces. Cualquier otro error sale de inmediato.
+   */
+  static void retryingWhileBusy(FileOperation operation) throws IOException {
+    for (int attempt = 1; ; attempt++) {
+      try {
+        operation.run();
+        return;
+      } catch (FileSystemException e) {
+        boolean busy =
+            e instanceof AccessDeniedException || e.getClass() == FileSystemException.class;
+        if (!busy || attempt >= REPLACE_ATTEMPTS) {
+          throw e;
+        }
+        try {
+          Thread.sleep(50L * attempt);
+        } catch (InterruptedException interrupted) {
+          Thread.currentThread().interrupt();
+          InterruptedIOException stop = new InterruptedIOException(e.getMessage());
+          stop.initCause(e);
+          throw stop;
+        }
+      }
     }
   }
 

@@ -5,11 +5,19 @@
 -->
 <FindBugsFilter>
   <!--
-    MVVM con JavaFX: los ViewModels publican sus propiedades observables para que las vistas se
-    enlacen a ellas (también en ambos sentidos). Exponerlas es el diseño, no una fuga de estado.
+    MVVM con JavaFX: los ViewModels publican sus propiedades y listas observables para que las
+    vistas se enlacen a ellas (también en ambos sentidos). Exponerlas es el diseño, no una fuga de
+    estado. Solo se excluyen los métodos de propiedades y enlaces (…Property, …Binding) y los que
+    devuelven una lista observable; cualquier otro getter de un ViewModel se sigue revisando.
   -->
   <Match>
     <Package name="io.github.keynercm.firmador.ui.viewmodel"/>
+    <Method name="~.*(Property|Binding)"/>
+    <Bug pattern="EI_EXPOSE_REP"/>
+  </Match>
+  <Match>
+    <Package name="io.github.keynercm.firmador.ui.viewmodel"/>
+    <Method returns="javafx.collections.ObservableList"/>
     <Bug pattern="EI_EXPOSE_REP"/>
   </Match>
   <!--

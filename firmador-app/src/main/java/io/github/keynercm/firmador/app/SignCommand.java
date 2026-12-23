@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.function.Supplier;
 import picocli.CommandLine.ArgGroup;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Option;
@@ -31,7 +32,8 @@ import picocli.CommandLine.Spec;
     })
 final class SignCommand implements Callable<Integer> {
 
-  private final Wiring wiring;
+  /** Servicios de producción; se arman al ejecutar el comando, no al mostrar la ayuda. */
+  private final Supplier<Wiring> wiring;
 
   @Spec picocli.CommandLine.Model.CommandSpec spec;
 
@@ -77,7 +79,7 @@ final class SignCommand implements Callable<Integer> {
   @Option(names = "--depurar", description = "Muestra la traza completa si hay un error.")
   boolean debug;
 
-  SignCommand(Wiring wiring) {
+  SignCommand(Supplier<Wiring> wiring) {
     this.wiring = wiring;
   }
 
@@ -89,14 +91,14 @@ final class SignCommand implements Callable<Integer> {
     OutputFiles.requireWritable(target, overwrite);
     // Se valida el sello antes de abrir la tarjeta, para no pedir el PIN si la plantilla falla.
     Optional<VisibleStamp> visibleStamp = stamp.toVisibleStamp();
-    warnAboutActiveContent(out, wiring.contentInspector().inspect(document));
+    warnAboutActiveContent(out, wiring.get().contentInspector().inspect(document));
 
     try (SignatureToken token =
         Wiring.openToken(
             Optional.ofNullable(pkcs11Library),
             pkcs11Slot == null ? OptionalInt.empty() : OptionalInt.of(pkcs11Slot))) {
       SigningKey key =
-          KeySelection.choose(wiring.listSigningKeys().usableKeys(token), certificateId);
+          KeySelection.choose(wiring.get().listSigningKeys().usableKeys(token), certificateId);
       out.println(tr("Firmando con: %s", key.subjectName()));
       out.println(tr("Obteniendo sello de tiempo y datos de validación..."));
       SignatureRequest request =
@@ -106,7 +108,7 @@ final class SignCommand implements Callable<Integer> {
               Optional.ofNullable(reason),
               Optional.ofNullable(location),
               visibleStamp);
-      PdfDocument signed = wiring.signDocument().sign(request, token);
+      PdfDocument signed = wiring.get().signDocument().sign(request, token);
       OutputFiles.writeAtomically(target, signed.content(), overwrite);
     }
     out.println(

@@ -4,12 +4,25 @@
   Cada exclusión debe justificarse. Las del código de producción están en main-exclude.xml.
 -->
 <FindBugsFilter>
-  <!-- Las pruebas abren almacenes PKCS#12 generados para pruebas, con contraseña fija y pública. -->
+  <!--
+    Almacenes PKCS#12 generados para las pruebas, con contraseña fija y pública: solo los dobles
+    de tarjeta que los abren.
+  -->
   <Match>
+    <Or>
+      <Class name="~io\.github\.keynercm\.firmador\.adapter\.dss\.TestTokens(\$.*)?"/>
+      <Class name="~io\.github\.keynercm\.firmador\.adapter\.token\.DssSignatureTokenTest(\$.*)?"/>
+    </Or>
     <Bug pattern="HARD_CODE_PASSWORD"/>
   </Match>
-  <!-- Los dobles de prueba lanzan excepciones a propósito para simular fallas de firma. -->
+  <!--
+    Dobles de prueba que lanzan excepciones a propósito para simular fallas de firma.
+  -->
   <Match>
+    <Or>
+      <Class name="~io\.github\.keynercm\.firmador\.application\.SignBatchUseCaseTest(\$.*)?"/>
+      <Class name="~io\.github\.keynercm\.firmador\.ui\.viewmodel\.FakeUi(\$.*)?"/>
+    </Or>
     <Bug pattern="THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"/>
   </Match>
   <!--
@@ -19,5 +32,13 @@
   <Match>
     <Class name="io.github.keynercm.firmador.adapter.token.Pkcs11LibraryTest"/>
     <Bug pattern="OVERLY_PERMISSIVE_FILE_PERMISSION"/>
+  </Match>
+  <!--
+    NetworkProxyTest levanta un proxy HTTP falso solo en 127.0.0.1 para ver por dónde sale cada
+    consulta: un proxy HTTP no cifra, como los reales.
+  -->
+  <Match>
+    <Class name="io.github.keynercm.firmador.adapter.dss.NetworkProxyTest$FakeProxy"/>
+    <Bug pattern="UNENCRYPTED_SERVER_SOCKET"/>
   </Match>
 </FindBugsFilter>

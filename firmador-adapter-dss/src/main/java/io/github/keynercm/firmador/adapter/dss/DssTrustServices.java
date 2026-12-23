@@ -6,7 +6,6 @@ import eu.europa.esig.dss.model.x509.revocation.ocsp.OCSP;
 import eu.europa.esig.dss.service.crl.OnlineCRLSource;
 import eu.europa.esig.dss.service.http.commons.CommonsDataLoader;
 import eu.europa.esig.dss.service.ocsp.OnlineOCSPSource;
-import eu.europa.esig.dss.spi.client.http.Protocol;
 import eu.europa.esig.dss.spi.x509.aia.AIASource;
 import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
 import eu.europa.esig.dss.spi.x509.revocation.RevocationSource;
@@ -44,6 +43,7 @@ public final class DssTrustServices {
   private final RevocationSource<CRL> crlSource;
   private final AIASource aiaSource;
   private final SwitchableTspSource switchableTimestamps;
+  private final NetworkProxy proxy;
 
   private DssTrustServices(Builder builder) {
     this.trustAnchors = List.copyOf(builder.trustAnchors);
@@ -53,6 +53,7 @@ public final class DssTrustServices {
     this.aiaSource = builder.aiaSource;
     this.switchableTimestamps =
         builder.timestampSource instanceof SwitchableTspSource switchable ? switchable : null;
+    this.proxy = builder.proxy;
     if (trustAnchors.isEmpty()) {
       throw new IllegalArgumentException("Se necesita al menos un ancla de confianza");
     }
@@ -92,17 +93,65 @@ public final class DssTrustServices {
   public static DssTrustServices costaRica(Duration timeout, URI timestampAuthority) {
     int millis = toMillis(timeout);
     // Conexiones endurecidas: solo HTTP y HTTPS públicos, sin redirecciones y con respuestas
-    // acotadas, porque las direcciones vienen de los certificados de documentos ajenos.
-    CommonsDataLoader crlLoader = SafeNetwork.documentLoader(millis);
-    DefaultAIASource aia = new DefaultAIASource(SafeNetwork.certificateLoader(millis));
-    aia.setAcceptedProtocols(List.of(Protocol.HTTP, Protocol.HTTPS));
-    return builder()
-        .trustAnchor(TrustAnchors.nationalRoot())
-        .timestampSource(new SwitchableTspSource(timestampAuthority, millis))
-        .ocspSource(new OnlineOCSPSource(SafeNetwork.ocspLoader(millis)))
-        .crlSource(new OnlineCRLSource(crlLoader))
-        .aiaSource(aia)
-        .build();
+    // acotadas, porque las direcciones vienen de los certificados de documentos ajenos. Todas
+    // comparten el proxy, apagado hasta que el usuario lo encienda.
+    NetworkProxy proxy = new NetworkProxy();
+    CommonsDataLoader crlLoader = SafeNetwork.documentLoader(millis, proxy);
+    DefaultAIASource aia = new DefaultAIASource(SafeNetwork.certificateLoader(millis, proxy));
+    Builder builder =
+        builder()
+            .trustAnchor(TrustAnchors.nationalRoot())
+            .timestampSource(new SwitchableTspSource(timestampAuthority, millis, proxy))
+            // Solo respuestas OCSP vigentes: una vieja reenviada por la red se descarta.
+            .ocspSource(
+                new CurrentOcspSource(new OnlineOCSPSource(SafeNetwork.ocspLoader(millis, proxy))))
+            .crlSource(new OnlineCRLSource(crlLoader))
+            .aiaSource(aia);
+    builder.proxy = proxy;
+    return builder.build();
+  }
+
+  /**
+   * Hace pasar todas las consultas de red (TSA, OCSP, CRL y AIA) por un proxy HTTP, desde la
+   * próxima.
+   *
+   * <p>Las direcciones que vienen de los documentos se siguen rechazando si no son públicas: se
+   * resuelven en este equipo antes de pedirlas al proxy.
+   *
+   * @param host nombre o dirección IP del proxy
+   * @param port puerto, de 1 a 65535
+   * @throws IllegalArgumentException si el servidor o el puerto no son válidos
+   * @throws IllegalStateException si estos servicios no se crearon con {@link #costaRica()}
+   */
+  public void useProxy(String host, int port) {
+    onlineProxy().use(new NetworkProxy.Address(host, port));
+  }
+
+  /**
+   * Vuelve a conectarse directamente, sin proxy, desde la próxima consulta.
+   *
+   * @throws IllegalStateException si estos servicios no se crearon con {@link #costaRica()}
+   */
+  public void useDirectConnection() {
+    onlineProxy().clear();
+  }
+
+  /**
+   * Proxy vigente, como {@code servidor:puerto}.
+   *
+   * @return el proxy, o vacío si las conexiones son directas o los servicios no usan la red
+   */
+  public Optional<String> proxy() {
+    return Optional.ofNullable(proxy)
+        .flatMap(NetworkProxy::current)
+        .map(address -> address.host() + ":" + address.port());
+  }
+
+  private NetworkProxy onlineProxy() {
+    if (proxy == null) {
+      throw new IllegalStateException("Estos servicios no usan la red");
+    }
+    return proxy;
   }
 
   /**
@@ -180,6 +229,7 @@ public final class DssTrustServices {
     private RevocationSource<OCSP> ocspSource;
     private RevocationSource<CRL> crlSource;
     private AIASource aiaSource;
+    private NetworkProxy proxy;
 
     private Builder() {}
 

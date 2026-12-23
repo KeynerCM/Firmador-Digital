@@ -19,6 +19,7 @@ import javafx.application.ColorScheme;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.WeakInvalidationListener;
+import javafx.beans.binding.BooleanBinding;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
@@ -36,6 +37,9 @@ import javafx.scene.layout.VBox;
 
 /** Ventana principal: encabezado con la identidad, navegación y estado de la tarjeta. */
 public final class MainView extends BorderPane {
+
+  /** Firma, lote o plantilla en curso: cerrar la ventana ahora los interrumpiría. */
+  private final BooleanBinding working;
 
   /** Clase de estilo de la raíz que activa los colores del tema oscuro. */
   static final String DARK_THEME = "tema-oscuro";
@@ -158,6 +162,7 @@ public final class MainView extends BorderPane {
                 .or(templateEditor.busyProperty())
                 .or(history.busyProperty()));
     nav.getStyleClass().add("segmented");
+    working = sign.busyProperty().or(batch.busyProperty()).or(templateEditor.busyProperty());
 
     setTop(header(sign, nav, widthProperty().greaterThan(COMPACT_HEADER_BELOW)));
     setCenter(content);
@@ -170,6 +175,11 @@ public final class MainView extends BorderPane {
     system.addListener(new WeakInvalidationListener(themeListener));
     sceneProperty().addListener(themeListener);
     themeListener.invalidated(saved);
+  }
+
+  /** {@return si hay una firma, un lote o una plantilla en curso} */
+  public boolean isWorking() {
+    return working.get();
   }
 
   /** Muestra la sección de ajustes, por ejemplo al volver a armar la ventana en otro idioma. */

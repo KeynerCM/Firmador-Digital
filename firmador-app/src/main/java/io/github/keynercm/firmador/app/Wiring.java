@@ -25,6 +25,7 @@ import io.github.keynercm.firmador.domain.ValidationReportExporter;
 import io.github.keynercm.firmador.domain.i18n.Language;
 import io.github.keynercm.firmador.domain.i18n.Translator;
 import io.github.keynercm.firmador.ui.PinPrompt;
+import io.github.keynercm.firmador.ui.Settings;
 import io.github.keynercm.firmador.ui.UiServices;
 import java.io.Console;
 import java.nio.file.Path;
@@ -92,11 +93,25 @@ record Wiring(
   }
 
   /**
+   * Hace pasar las consultas de red por el proxy de los ajustes, o las vuelve directas si no hay.
+   *
+   * @param trustServices servicios de red
+   * @param settings ajustes del usuario
+   */
+  static void applyProxy(DssTrustServices trustServices, Settings settings) {
+    settings
+        .proxy()
+        .ifPresentOrElse(
+            proxy -> trustServices.useProxy(proxy.host(), proxy.port()),
+            trustServices::useDirectConnection);
+  }
+
+  /**
    * Servicios para la interfaz gráfica. En Windows usa el almacén de certificados, donde el
    * middleware de la tarjeta pide el PIN en su propia ventana.
    *
-   * <p>Lee los ajustes del usuario y aplica la TSA y el idioma elegidos; la línea de comandos no
-   * los usa.
+   * <p>Lee los ajustes del usuario y aplica la TSA, el proxy y el idioma elegidos; la línea de
+   * comandos no los usa.
    */
   UiServices desktop() {
     SettingsFile settings =
@@ -104,6 +119,7 @@ record Wiring(
             DesktopAdapters.dataFolder().resolve("ajustes.properties"),
             applied -> {
               trustServices.useTimestampAuthority(applied.timestampAuthority());
+              applyProxy(trustServices, applied);
               Language language = applied.language().resolve(SYSTEM_LOCALE);
               Translator.setLanguage(language);
               // Los textos propios de JavaFX (por ejemplo, los nombres de colores) siguen la

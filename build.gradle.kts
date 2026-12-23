@@ -14,7 +14,7 @@ plugins { alias(libs.plugins.cyclonedx) }
 
 group = "io.github.keynercm.firmador"
 
-version = "0.8.0-SNAPSHOT"
+version = "0.8.0"
 
 allprojects {
   group = rootProject.group
