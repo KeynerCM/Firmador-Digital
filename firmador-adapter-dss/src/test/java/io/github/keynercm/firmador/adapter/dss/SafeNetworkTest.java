@@ -94,9 +94,7 @@ class SafeNetworkTest {
         .hasStackTraceContaining("no es una dirección pública");
     assertThatThrownBy(() -> loader.post("http://[::1]:9/ocsp", request))
         .hasStackTraceContaining("no es una dirección pública");
-    for (String other : new String[] {"file:///etc/passwd", "ldap://ldap/x", "ftp://ftp/x"}) {
-      assertThatThrownBy(() -> loader.get(other)).as(other).hasStackTraceContaining("http y https");
-    }
+    assertOnlyHttp(loader, request);
     assertThat(loader.isRedirectsEnabled()).isFalse();
   }
 
@@ -106,9 +104,7 @@ class SafeNetworkTest {
     // protocolos.
     var loader = SafeNetwork.timestampLoader(1_000);
 
-    for (String other : new String[] {"file:///etc/passwd", "ldap://ldap/x", "ftp://ftp/x"}) {
-      assertThatThrownBy(() -> loader.get(other)).as(other).hasStackTraceContaining("http y https");
-    }
+    assertOnlyHttp(loader, new byte[] {0x30, 0x00});
     assertThat(loader.isRedirectsEnabled()).isFalse();
   }
 
@@ -130,5 +126,42 @@ class SafeNetworkTest {
     assertThatThrownBy(
             () -> handler.getContent(new ByteArrayEntity(new byte[5], ContentType.DEFAULT_BINARY)))
         .isInstanceOf(IOException.class);
+  }
+
+  @Test
+  void theDownloadDeadlinesNeverKeepTheProgramRunning() {
+    // DSS 6.5.2 corta cada descarga que pasa de su tiempo total con un ejecutor propio por
+    // cargador, de hilos que no son daemon y que nunca se cierran: al cerrar la ventana, el
+    // proceso seguiría vivo. Los cuatro cargadores comparten uno de hilos daemon.
+    var proxy = new NetworkProxy();
+    var loaders =
+        java.util.List.of(
+            SafeNetwork.documentLoader(1_000, proxy),
+            SafeNetwork.certificateLoader(1_000, proxy),
+            SafeNetwork.ocspLoader(1_000, proxy),
+            SafeNetwork.timestampLoader(1_000, proxy));
+
+    for (var loader : loaders) {
+      var deadlines = loader.getRequestTimeoutExecutor();
+      assertThat(deadlines).isSameAs(loaders.getFirst().getRequestTimeoutExecutor());
+      assertThat(deadlines.getThreadFactory().newThread(() -> {}).isDaemon()).isTrue();
+      assertThat(deadlines.getRemoveOnCancelPolicy()).isTrue();
+      assertThat(loader.getTimeoutRequest()).isPositive();
+    }
+  }
+
+  /**
+   * Otros protocolos nunca salen. En {@code get}, DSS 6.5.2 ya los rechaza por su cuenta (y si no,
+   * lo hace {@link SafeNetwork}); en {@code post}, que usan OCSP y la TSA, Apache HttpClient solo
+   * sabe enviar HTTP y HTTPS.
+   */
+  private static void assertOnlyHttp(
+      eu.europa.esig.dss.service.http.commons.CommonsDataLoader loader, byte[] request) {
+    for (String other : new String[] {"file:///etc/passwd", "ldap://ldap/x", "ftp://ftp/x"}) {
+      assertThatThrownBy(() -> loader.get(other)).as(other).isInstanceOf(DSSException.class);
+      assertThatThrownBy(() -> loader.post(other, request))
+          .as(other)
+          .isInstanceOf(RuntimeException.class);
+    }
   }
 }
