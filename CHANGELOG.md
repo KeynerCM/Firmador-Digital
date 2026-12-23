@@ -6,6 +6,14 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Changed
+
+- Firmar es más rápido:
+  - las CRL, las respuestas OCSP y los certificados de los emisores se recuerdan cinco minutos, en vez de bajarse de nuevo al ampliar a LT, al agregar el sello de archivo y al validar el resultado;
+  - en Windows, la tarjeta leída queda abierta hasta firmar, así que la ventana del PIN aparece sin volver a recorrer el almacén de certificados.
+
+  El PIN se sigue pidiendo igual y una respuesta OCSP vencida se sigue descartando (`docs/seguridad.md`).
+
 ## [0.8.0] - 2026-12-22
 
 Fase 6, cuarta entrega: el bloque B de endurecimiento de las auditorías de seguridad y QA. Trae un proxy opcional, solo respuestas OCSP vigentes, un aviso al cerrar con trabajo en curso, accesibilidad por teclado y pantallas HiDPI, y nombres de certificados leídos según RFC 2253, además de más pruebas, cobertura y fuzzing. El autor probó el proxy y el aviso al cerrar con el instalador de Windows, y la firma con OCSP vigente con la tarjeta. La QA manual pendiente sigue anotada en `docs/qa`.

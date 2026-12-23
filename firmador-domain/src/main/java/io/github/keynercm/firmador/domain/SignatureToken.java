@@ -28,6 +28,18 @@ public interface SignatureToken extends AutoCloseable {
    */
   byte[] sign(SigningKey key, byte[] dataToSign, DigestAlgorithm digestAlgorithm);
 
+  /**
+   * Indica si el dispositivo puede quedar abierto entre leer las llaves y firmar, para no volver a
+   * leerlas antes de cada firma. Solo cuando conservarlo abierto no cambia cuándo se pide el PIN:
+   * en el almacén de Windows lo decide el sistema, igual que si se abriera de nuevo. Una sesión
+   * PKCS#11 iniciada, en cambio, firmaría sin volver a pedirlo, así que no se conserva.
+   *
+   * @return si se puede conservar abierto; por omisión, no
+   */
+  default boolean reusable() {
+    return false;
+  }
+
   /** Libera el dispositivo. */
   @Override
   void close();

@@ -138,6 +138,16 @@ public final class DssSignatureToken implements SignatureToken {
     }
   }
 
+  /**
+   * El almacén de Windows se puede conservar abierto: el minidriver de la tarjeta decide cuándo
+   * pedir el PIN, y abrirlo de nuevo no cambia eso. Lo que se ahorra es volver a recorrer el
+   * almacén, que con la tarjeta tarda varios segundos.
+   */
+  @Override
+  public boolean reusable() {
+    return connection instanceof MSCAPISignatureToken;
+  }
+
   @Override
   public void close() {
     // Cerrar dos veces (por ejemplo, al salir después de un error) no vuelve a tocar la librería.

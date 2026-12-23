@@ -6,6 +6,7 @@ import eu.europa.esig.dss.model.x509.revocation.ocsp.OCSP;
 import eu.europa.esig.dss.service.crl.OnlineCRLSource;
 import eu.europa.esig.dss.service.http.commons.CommonsDataLoader;
 import eu.europa.esig.dss.service.ocsp.OnlineOCSPSource;
+import eu.europa.esig.dss.spi.client.http.DataLoader;
 import eu.europa.esig.dss.spi.x509.aia.AIASource;
 import eu.europa.esig.dss.spi.x509.aia.DefaultAIASource;
 import eu.europa.esig.dss.spi.x509.revocation.RevocationSource;
@@ -96,15 +97,19 @@ public final class DssTrustServices {
     // acotadas, porque las direcciones vienen de los certificados de documentos ajenos. Todas
     // comparten el proxy, apagado hasta que el usuario lo encienda.
     NetworkProxy proxy = new NetworkProxy();
-    CommonsDataLoader crlLoader = SafeNetwork.documentLoader(millis, proxy);
-    DefaultAIASource aia = new DefaultAIASource(SafeNetwork.certificateLoader(millis, proxy));
+    // Las CRL, el OCSP y los certificados de los emisores se recuerdan unos minutos: una firma LTA
+    // consulta las mismas cadenas al ampliar, al sellar y al validar el resultado. Los sellos de
+    // tiempo no se recuerdan.
+    DataLoader crlLoader = new RecentResponses(SafeNetwork.documentLoader(millis, proxy));
+    DataLoader ocspLoader = new RecentResponses(SafeNetwork.ocspLoader(millis, proxy));
+    DefaultAIASource aia =
+        new DefaultAIASource(new RecentResponses(SafeNetwork.certificateLoader(millis, proxy)));
     Builder builder =
         builder()
             .trustAnchor(TrustAnchors.nationalRoot())
             .timestampSource(new SwitchableTspSource(timestampAuthority, millis, proxy))
             // Solo respuestas OCSP vigentes: una vieja reenviada por la red se descarta.
-            .ocspSource(
-                new CurrentOcspSource(new OnlineOCSPSource(SafeNetwork.ocspLoader(millis, proxy))))
+            .ocspSource(new CurrentOcspSource(new OnlineOCSPSource(ocspLoader)))
             .crlSource(new OnlineCRLSource(crlLoader))
             .aiaSource(aia);
     builder.proxy = proxy;

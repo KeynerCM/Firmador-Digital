@@ -35,4 +35,14 @@ public final class ListSigningKeysUseCase {
         .sorted(Comparator.comparing(SigningKey::notAfter).reversed())
         .toList();
   }
+
+  /**
+   * Indica si una llave ya leída sigue siendo apta para firmar ahora: vigente y con no repudio.
+   *
+   * @param key llave leída antes
+   * @return si se puede usar
+   */
+  public boolean isUsable(SigningKey key) {
+    return key.isUsableForSigningAt(clock.instant());
+  }
 }

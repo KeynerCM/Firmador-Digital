@@ -52,6 +52,15 @@ final class FakeUi {
   static final PageSize LETTER = new PageSize(612, 792);
 
   final List<SigningKey> keysOnCard = new ArrayList<>(List.of(key("firma-1", "ANA PÉREZ (FIRMA)")));
+
+  /** Si la tarjeta simula el almacén de Windows, que se puede conservar abierto. */
+  boolean reusableCard;
+
+  /** Veces que se abrió, se leyó y se cerró la tarjeta. */
+  int cardOpens;
+
+  int cardReads;
+  int cardCloses;
   final Map<Path, PdfDocument> written = new HashMap<>();
   final List<SignatureRequest> signRequests = new ArrayList<>();
   final List<StampValues> renderedValues = new ArrayList<>();
@@ -80,6 +89,18 @@ final class FakeUi {
         name,
         NOW.minusSeconds(3600),
         NOW.plusSeconds(3600),
+        true,
+        List.of(EncodedCertificate.ofDer(new byte[] {1})),
+        Optional.of("CPF-01-0234-0567"));
+  }
+
+  /** Llave que venció hace un minuto. */
+  static SigningKey expiredKey(String id, String name) {
+    return new SigningKey(
+        id,
+        name,
+        NOW.minusSeconds(7200),
+        NOW.minusSeconds(60),
         true,
         List.of(EncodedCertificate.ofDer(new byte[] {1})),
         Optional.of("CPF-01-0234-0567"));
@@ -279,7 +300,10 @@ final class FakeUi {
               stamp.placement(),
               stamp.placement().heightFor(stamp.template()));
         },
-        () -> new CardToken(keysOnCard),
+        () -> {
+          cardOpens++;
+          return new CardToken();
+        },
         files,
         templates,
         new SettingsStore() {
@@ -388,13 +412,14 @@ final class FakeUi {
   }
 
   /** Tarjeta en memoria. */
-  private record CardToken(List<SigningKey> keys) implements SignatureToken {
+  private final class CardToken implements SignatureToken {
     @Override
     public List<SigningKey> signingKeys() {
-      if (keys.isEmpty()) {
+      cardReads++;
+      if (keysOnCard.isEmpty()) {
         throw new SigningException("No hay tarjeta");
       }
-      return List.copyOf(keys);
+      return List.copyOf(keysOnCard);
     }
 
     @Override
@@ -403,8 +428,13 @@ final class FakeUi {
     }
 
     @Override
+    public boolean reusable() {
+      return reusableCard;
+    }
+
+    @Override
     public void close() {
-      // Nada que liberar.
+      cardCloses++;
     }
   }
 }
