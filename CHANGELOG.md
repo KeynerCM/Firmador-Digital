@@ -33,7 +33,7 @@ Fase 6, cuarta entrega: el bloque B de endurecimiento de las auditorías de segu
   - sin deprecaciones de Gradle 10, con *lockfiles* también en `build-logic`;
   - fuzzing del sello y del informe, con nueve objetivos;
   - prueba con una TSA revocada;
-  - Jackson 3.3.1 y acciones de GitHub actualizadas.
+  - Jackson 3.3.1, BouncyCastle 1.87 en todos los módulos y acciones de GitHub actualizadas (CodeQL, OSV-Scanner y la acción de SignPath).
 
 ### Fixed
 
@@ -52,6 +52,7 @@ Fase 6, cuarta entrega: el bloque B de endurecimiento de las auditorías de segu
 ### Security
 
 - Solo se aceptan respuestas OCSP vigentes: una respuesta vieja reenviada por la red, que podría ocultar una revocación, se descarta y se usa la CRL. El *nonce* de OCSP y de la TSA queda como riesgo aceptado (`docs/seguridad.md`).
+- La biblioteca de firma DSS pasa a 6.5.2, una versión de correcciones de seguridad. Entre otras cosas, una CRL manipulada ya no puede agotar la memoria al leerla, y una respuesta HTTP rechazada ya no deja trabada la descarga. Sus hilos nuevos, que cortan las descargas lentas, no impiden que el programa termine al cerrar la ventana.
 
 ## [0.7.0] - 2026-12-16
 
