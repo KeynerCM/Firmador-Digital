@@ -6,6 +6,7 @@ import io.github.keynercm.firmador.domain.i18n.Language;
 import io.github.keynercm.firmador.domain.i18n.Translator;
 import io.github.keynercm.firmador.ui.UiServices;
 import io.github.keynercm.firmador.ui.view.CloseConfirmation;
+import io.github.keynercm.firmador.ui.view.Fonts;
 import io.github.keynercm.firmador.ui.view.MainView;
 import io.github.keynercm.firmador.ui.viewmodel.BatchViewModel;
 import io.github.keynercm.firmador.ui.viewmodel.HistoryViewModel;
@@ -51,6 +52,8 @@ public final class FirmadorFxApp extends Application {
     UiServices services =
         Objects.requireNonNull(SERVICES.get(), tr("La interfaz no se inició con FirmadorDesktop"));
     executor = new FxExecutor();
+    // La tipografía tiene que estar cargada antes de que la hoja de estilos la pida.
+    Fonts.load();
     Scene scene = new Scene(new BorderPane(), 1180, 760);
     scene.setRoot(mainView(services, scene, false));
     scene

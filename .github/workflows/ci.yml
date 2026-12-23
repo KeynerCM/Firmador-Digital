@@ -65,6 +65,7 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
+            **/build/ui-snapshots/
           retention-days: 14
 
   pkcs11:

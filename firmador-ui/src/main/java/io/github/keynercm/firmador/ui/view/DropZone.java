@@ -41,12 +41,15 @@ final class DropZone extends StackPane {
   DropZone(String title, String subtitle, boolean multiple, Consumer<List<Path>> onFiles) {
     getStyleClass().add("drop-area");
 
-    StackPane icon = new StackPane(Icons.icon(Icons.UPLOAD, 34, "icon-on-accent"));
+    StackPane icon = new StackPane(Icons.icon(Icons.UPLOAD, 30, "icon"));
     icon.getStyleClass().add("drop-icon");
-    icon.setMinSize(76, 76);
-    icon.setMaxSize(76, 76);
+    icon.setMinSize(64, 64);
+    icon.setMaxSize(64, 64);
+    // En Inicio el título va en la banda de arriba y la tarjeta no lo repite.
     Label titleLabel = new Label(title);
     titleLabel.getStyleClass().add("drop-title");
+    titleLabel.setVisible(title != null);
+    titleLabel.setManaged(title != null);
     Label subtitleLabel = new Label(subtitle);
     subtitleLabel.getStyleClass().add("drop-subtitle");
     subtitleLabel.setWrapText(true);

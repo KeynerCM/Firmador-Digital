@@ -6,6 +6,15 @@ El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y e
 
 ## [Unreleased]
 
+### Changed
+
+- Nuevo diseño, primera parte:
+  - paleta índigo, con los temas claro y oscuro revisados para que todo texto, borde de control y anillo de foco cumpla el contraste WCAG AA (una prueba lo comprueba);
+  - tipografía Outfit incluida en la aplicación, con su licencia SIL Open Font License; si no carga, se usa la fuente del sistema;
+  - las secciones pasan a una barra lateral, que se reduce a íconos en ventanas angostas o mientras hay un documento abierto en Firmar; en ese modo cada sección muestra su nombre al pasar el puntero y lo sigue leyendo el lector de pantalla;
+  - Firmar empieza con una banda índigo con ondas y, debajo, la zona para soltar el PDF, el estado de la tarjeta y los firmados recientes;
+  - sin sombras de color ni brillos; tarjetas con radio de 16 px y botones y campos de 10 px.
+
 ## [0.8.0] - 2026-12-22
 
 Fase 6, cuarta entrega: el bloque B de endurecimiento de las auditorías de seguridad y QA. Trae un proxy opcional, solo respuestas OCSP vigentes, un aviso al cerrar con trabajo en curso, accesibilidad por teclado y pantallas HiDPI, y nombres de certificados leídos según RFC 2253, además de más pruebas, cobertura y fuzzing. El autor probó el proxy y el aviso al cerrar con el instalador de Windows, y la firma con OCSP vigente con la tarjeta. La QA manual pendiente sigue anotada en `docs/qa`.

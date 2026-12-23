@@ -17,6 +17,7 @@ import io.github.keynercm.firmador.domain.i18n.Language;
 import io.github.keynercm.firmador.domain.i18n.Translator;
 import io.github.keynercm.firmador.ui.UiExecutor;
 import io.github.keynercm.firmador.ui.UiServices;
+import io.github.keynercm.firmador.ui.view.Fonts;
 import io.github.keynercm.firmador.ui.view.MainView;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -37,6 +38,7 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.PixelReader;
@@ -71,9 +73,12 @@ class MainViewSnapshotTest {
   private Stage stage;
 
   @BeforeAll
-  static void startJavaFx() throws InterruptedException, IOException {
+  static void startJavaFx()
+      throws InterruptedException, IOException, ExecutionException, TimeoutException {
     FxTestSupport.start();
+    FxTestSupport.onFxThread(Fonts::load);
     Files.createDirectories(SNAPSHOTS.resolve("guia"));
+    Files.createDirectories(SNAPSHOTS.resolve("rediseno"));
   }
 
   @BeforeEach
@@ -327,6 +332,67 @@ class MainViewSnapshotTest {
   }
 
   /**
+   * Capturas del rediseño en los dos temas y con la barra lateral compacta, para revisar cada PR
+   * (artefacto de la CI, en {@code build/ui-snapshots/rediseno}).
+   */
+  @Test
+  void redesignScreensInBothThemes()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    for (io.github.keynercm.firmador.ui.Settings.Theme theme :
+        List.of(
+            io.github.keynercm.firmador.ui.Settings.Theme.LIGHT,
+            io.github.keynercm.firmador.ui.Settings.Theme.DARK)) {
+      String suffix =
+          theme == io.github.keynercm.firmador.ui.Settings.Theme.DARK ? "oscuro" : "claro";
+      run(() -> {
+        settings.themeProperty().set(theme);
+        settings.save();
+        toggle("Firmar").fire();
+      });
+      resizeWindow(1180);
+      javafx.scene.Node band = root().lookup(".home-band");
+      assertThat(band).isNotNull();
+      assertThat(band.isVisible()).isTrue();
+      snapshot("rediseno/inicio-" + suffix + ".png");
+      resizeWindow(900);
+      snapshot("rediseno/inicio-compacto-" + suffix + ".png");
+      resizeWindow(1180);
+      run(() -> {
+        sign.openDocument(FakeUi.INPUT);
+        sign.readCard();
+      });
+      snapshot("rediseno/documento-" + suffix + ".png");
+      run(() -> sign.closeDocument());
+    }
+  }
+
+  @Test
+  void aLongFileNameIsShortenedButTheChangeButtonIsNot()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    String longName =
+        "Firma este documento con un nombre muy largo que no cabe en el panel-firmado.pdf";
+    run(() -> {
+      sign.openDocument(Path.of("docs", longName));
+      sign.readCard();
+    });
+    Button change = button("Cambiar");
+    double shown = FxTestSupport.onFxThread(change::getWidth);
+    double needed = FxTestSupport.onFxThread(() -> change.prefWidth(-1));
+    Label name =
+        FxTestSupport.onFxThread(() ->
+            root().lookupAll(".strong").stream()
+                .filter(Label.class::isInstance)
+                .map(Label.class::cast)
+                .filter(label -> longName.equals(label.getText()))
+                .findFirst()
+                .orElseThrow());
+
+    assertThat(shown).isGreaterThanOrEqualTo(needed - 0.5);
+    assertThat(FxTestSupport.onFxThread(() -> name.getTooltip().getText())).isEqualTo(longName);
+    snapshot("rediseno/nombre-largo.png");
+  }
+
+  /**
    * Capturas de la guía de usuario ({@code docs/guia}), en tema claro y con los datos ficticios de
    * {@link FakeUi}. Para actualizarlas se copian de {@code build/ui-snapshots/guia}.
    */
@@ -498,14 +564,18 @@ class MainViewSnapshotTest {
     });
     snapshot("18-historial-desactivado.png");
 
-    // Con el ancho mínimo de la ventana, el encabezado se compacta y las seis secciones caben,
-    // también con las fuentes más anchas de Linux.
-    double header =
-        FxTestSupport.onFxThread(() -> {
-          ((javafx.scene.layout.Region) root()).resize(980, 760);
-          return root().lookup(".app-header").prefWidth(-1);
-        });
-    assertThat(header).isLessThanOrEqualTo(980);
+    // En ventanas angostas la barra lateral queda en íconos; cada sección conserva su texto para
+    // el lector de pantalla y lo muestra al pasar el puntero.
+    resizeWindow(900);
+    javafx.scene.layout.Region sidebar =
+        FxTestSupport.onFxThread(() -> (javafx.scene.layout.Region) root().lookup(".sidebar"));
+    assertThat(FxTestSupport.onFxThread(() -> List.copyOf(sidebar.getStyleClass())))
+        .contains("compact");
+    assertThat(FxTestSupport.onFxThread(sidebar::getWidth)).isLessThanOrEqualTo(64);
+    assertThat(toggle("Historial").getContentDisplay())
+        .isEqualTo(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+    assertThat(toggle("Historial").getAccessibleText()).isEqualTo("Historial");
+    assertThat(toggle("Historial").getTooltip()).isNotNull();
   }
 
   @Test
@@ -747,6 +817,24 @@ class MainViewSnapshotTest {
             button -> button.getText() != null && button.getText().replace("_", "").equals(text))
         .findFirst()
         .orElseThrow();
+  }
+
+  /**
+   * Cambia el ancho de la ventana y espera a que llegue a la escena: Windows lo aplica en un ciclo
+   * aparte, y hasta entonces la escena conserva el ancho anterior.
+   */
+  private void resizeWindow(double width)
+      throws InterruptedException, ExecutionException, TimeoutException {
+    double border = FxTestSupport.onFxThread(() -> stage.getWidth() - stage.getScene().getWidth());
+    run(() -> stage.setWidth(width));
+    for (int i = 0; i < 50; i++) {
+      double scene = FxTestSupport.onFxThread(() -> stage.getScene().getWidth());
+      if (Math.abs(scene - (width - border)) < 1) {
+        break;
+      }
+      Thread.sleep(40);
+    }
+    FxTestSupport.settle();
   }
 
   private static void run(Runnable action)

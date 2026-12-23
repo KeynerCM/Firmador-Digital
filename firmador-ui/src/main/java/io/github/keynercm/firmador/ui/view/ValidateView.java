@@ -143,10 +143,13 @@ final class ValidateView extends StackPane {
                 .orElse(""));
     Button open = new Button(tr("Abrir"));
     open.getStyleClass().add("link-button");
+    open.setMinWidth(Region.USE_PREF_SIZE);
     open.setOnAction(event -> Overlays.openPath(model.lastSavedProperty().get(), false, openUri));
     Button folder = new Button(tr("Mostrar carpeta"));
     folder.getStyleClass().add("link-button");
+    folder.setMinWidth(Region.USE_PREF_SIZE);
     folder.setOnAction(event -> Overlays.openPath(model.lastSavedProperty().get(), true, openUri));
+    saved.setMinWidth(0);
     HBox row = new HBox(6, Icons.icon(Icons.FOLDER, 16, "icon-muted"), saved, open, folder);
     row.setAlignment(Pos.CENTER_LEFT);
     row.visibleProperty().bind(model.lastSavedProperty().isNotNull());

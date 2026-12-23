@@ -19,15 +19,19 @@ import javafx.application.ColorScheme;
 import javafx.application.Platform;
 import javafx.beans.InvalidationListener;
 import javafx.beans.WeakInvalidationListener;
+import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.value.ObservableBooleanValue;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -35,7 +39,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-/** Ventana principal: encabezado con la identidad, navegación y estado de la tarjeta. */
+/** Ventana principal: barra lateral con la identidad, las secciones y el estado de la tarjeta. */
 public final class MainView extends BorderPane {
 
   /** Firma, lote o plantilla en curso: cerrar la ventana ahora los interrumpiría. */
@@ -44,8 +48,8 @@ public final class MainView extends BorderPane {
   /** Clase de estilo de la raíz que activa los colores del tema oscuro. */
   static final String DARK_THEME = "tema-oscuro";
 
-  /** Ancho de ventana por debajo del cual el encabezado muestra solo el logo. */
-  static final double COMPACT_HEADER_BELOW = 1100;
+  /** Ancho de ventana por debajo del cual la barra lateral muestra solo los íconos. */
+  static final double COMPACT_SIDEBAR_BELOW = 1000;
 
   private final InvalidationListener themeListener;
   private final ToggleButton settingsTab;
@@ -150,7 +154,7 @@ public final class MainView extends BorderPane {
             history.refresh();
           }
         });
-    HBox nav = new HBox(4, signTab, batchTab, validateTab, templatesTab, historyTab, settingsTab);
+    VBox nav = new VBox(4, signTab, batchTab, validateTab, templatesTab, historyTab, settingsTab);
     // Mientras se firma, se firma un lote, se valida, se guarda una plantilla o se revisa el
     // historial, no se cambia de sección: así no se pueden cambiar la TSA, la librería de la
     // tarjeta o el idioma a mitad del trabajo.
@@ -161,10 +165,15 @@ public final class MainView extends BorderPane {
                 .or(validation.busyProperty())
                 .or(templateEditor.busyProperty())
                 .or(history.busyProperty()));
-    nav.getStyleClass().add("segmented");
     working = sign.busyProperty().or(batch.busyProperty()).or(templateEditor.busyProperty());
 
-    setTop(header(sign, nav, widthProperty().greaterThan(COMPACT_HEADER_BELOW)));
+    // Con un documento abierto en Firmar el visor manda: la barra queda en íconos para dejarle el
+    // ancho. También en ventanas angostas.
+    BooleanBinding compact =
+        widthProperty()
+            .lessThan(COMPACT_SIDEBAR_BELOW)
+            .or(signTab.selectedProperty().and(sign.documentProperty().isNotNull()));
+    setLeft(sidebar(sign, nav, compact));
     setCenter(content);
 
     ObservableValue<Settings> saved = settings.savedProperty();
@@ -204,47 +213,94 @@ public final class MainView extends BorderPane {
     }
   }
 
-  private static Node header(SignViewModel sign, Node nav, ObservableBooleanValue wide) {
-    StackPane logo = new StackPane(Icons.icon(Icons.PEN, 22, "icon-on-accent"));
+  /**
+   * Barra lateral: identidad arriba, secciones y, al pie, la tarjeta leída. En ventanas angostas (o
+   * con fuentes más anchas, como en Linux) muestra solo los íconos; cada sección conserva su texto
+   * para los lectores de pantalla y lo muestra al pasar el puntero.
+   */
+  private static Node sidebar(SignViewModel sign, VBox nav, ObservableBooleanValue compact) {
+    StackPane logo = new StackPane(Icons.icon(Icons.PEN, 20, "icon"));
     logo.getStyleClass().add("logo");
-    logo.setMinSize(40, 40);
-    logo.setMaxSize(40, 40);
+    logo.setMinSize(38, 38);
+    logo.setMaxSize(38, 38);
     Label title = new Label(tr("Firmador Digital"));
     title.getStyleClass().add("app-title");
     Label subtitle = new Label(tr("Firma digital de Costa Rica"));
     subtitle.getStyleClass().add("app-subtitle");
+    subtitle.setWrapText(true);
     VBox brandText = new VBox(0, title, subtitle);
-    // En ventanas angostas (o con fuentes más anchas, como en Linux) queda solo el logo, para que
-    // las secciones quepan.
-    brandText.visibleProperty().bind(wide);
-    brandText.managedProperty().bind(wide);
+    showUnless(brandText, compact);
     HBox brand = new HBox(12, logo, brandText);
     brand.setAlignment(Pos.CENTER_LEFT);
+    brand.setPadding(new Insets(0, 4, 20, 4));
+
+    for (Node item : nav.getChildren()) {
+      ToggleButton section = (ToggleButton) item;
+      section.setMaxWidth(Double.MAX_VALUE);
+      compactable(section, compact);
+    }
 
     Label card = new Label();
-    card.getStyleClass().add("card-pill");
-    card.setGraphic(Icons.icon(Icons.CARD, 16, "icon-on-dark"));
-    card.textProperty()
-        .bind(
-            sign.selectedKeyProperty()
-                .map(key -> StampValues.displayName(key.subjectName()))
-                .orElse(tr("Tarjeta sin leer")));
+    card.getStyleClass().add("card-status");
+    card.setGraphic(Icons.icon(Icons.CARD, 18, "icon-on-dark"));
+    card.setWrapText(true);
+    card.setMaxWidth(Double.MAX_VALUE);
+    card.textProperty().bind(cardText(sign));
+    compactable(card, compact);
 
-    Region left = new Region();
-    Region right = new Region();
-    HBox.setHgrow(left, Priority.ALWAYS);
-    HBox.setHgrow(right, Priority.ALWAYS);
-    HBox header = new HBox(16, brand, left, nav, right, card);
-    header.setAlignment(Pos.CENTER_LEFT);
-    header.setPadding(new Insets(12, 22, 12, 22));
-    header.getStyleClass().add("app-header");
-    return header;
+    Region separator = new Region();
+    separator.getStyleClass().add("sidebar-separator");
+    Region push = new Region();
+    VBox.setVgrow(push, Priority.ALWAYS);
+    VBox sidebar = new VBox(0, brand, nav, push, separator, card);
+    sidebar.getStyleClass().add("sidebar");
+    sidebar.setFillWidth(true);
+    sidebar.prefWidthProperty().bind(Bindings.when(compact).then(64).otherwise(232));
+    sidebar.minWidthProperty().bind(sidebar.prefWidthProperty());
+    sidebar.maxWidthProperty().bind(sidebar.prefWidthProperty());
+    compact.addListener((observable, was, now) -> setCompact(sidebar, now));
+    setCompact(sidebar, compact.get());
+    return sidebar;
+  }
+
+  /** Texto de la tarjeta: el nombre del titular o «Tarjeta sin leer». */
+  static ObservableValue<String> cardText(SignViewModel sign) {
+    return sign.selectedKeyProperty()
+        .map(key -> StampValues.displayName(key.subjectName()))
+        .orElse(tr("Tarjeta sin leer"));
+  }
+
+  private static void setCompact(Node sidebar, boolean compact) {
+    sidebar.getStyleClass().remove("compact");
+    if (compact) {
+      sidebar.getStyleClass().add("compact");
+    }
+  }
+
+  private static void showUnless(Node node, ObservableBooleanValue hidden) {
+    node.visibleProperty().bind(Bindings.not(hidden));
+    node.managedProperty().bind(node.visibleProperty());
+  }
+
+  /** En la barra compacta queda el ícono; el texto sigue para el lector y como ayuda emergente. */
+  private static void compactable(Labeled labeled, ObservableBooleanValue compact) {
+    labeled
+        .contentDisplayProperty()
+        .bind(
+            Bindings.when(compact)
+                .then(ContentDisplay.GRAPHIC_ONLY)
+                .otherwise(ContentDisplay.LEFT));
+    Tooltip tooltip = new Tooltip();
+    tooltip.textProperty().bind(labeled.textProperty());
+    compact.addListener((observable, was, now) -> labeled.setTooltip(now ? tooltip : null));
+    labeled.setTooltip(compact.get() ? tooltip : null);
+    labeled.accessibleTextProperty().bind(labeled.textProperty());
   }
 
   private static ToggleButton section(String text, String icon, ToggleGroup group) {
-    ToggleButton button = new ToggleButton(text, Icons.icon(icon, 16, "icon-on-dark"));
+    ToggleButton button = new ToggleButton(text, Icons.icon(icon, 18, "icon-on-dark"));
     button.setToggleGroup(group);
-    button.getStyleClass().add("segment");
+    button.getStyleClass().add("nav-item");
     return button;
   }
 }
