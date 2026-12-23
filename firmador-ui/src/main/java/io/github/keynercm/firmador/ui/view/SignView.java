@@ -192,16 +192,18 @@ final class SignView extends StackPane {
                         ? tr("1 página")
                         : tr("%d páginas", model.pages().size()),
                 model.pages()));
+    // Un nombre largo se acorta con «…» y se ve completo al pasar el puntero; «Cambiar» no.
+    Tooltip fullName = new Tooltip();
+    fullName.textProperty().bind(name.textProperty());
+    name.setTooltip(fullName);
+    VBox text = new VBox(2, name, pages);
+    text.setMinWidth(0);
+    HBox.setHgrow(text, Priority.ALWAYS);
     Button change = new Button(tr("Cambiar"));
     change.getStyleClass().add("link-button");
+    change.setMinWidth(Region.USE_PREF_SIZE);
     change.setOnAction(event -> DropZone.choosePdf(getScene().getWindow(), model::openDocument));
-    HBox row =
-        new HBox(
-            10,
-            Icons.icon(Icons.DOCUMENT, 22, "icon-primary"),
-            new VBox(2, name, pages),
-            spacer(),
-            change);
+    HBox row = new HBox(10, Icons.icon(Icons.DOCUMENT, 22, "icon-primary"), text, change);
     row.setAlignment(Pos.CENTER_LEFT);
     return new StepCard(
         1, tr("Documento"), model.documentProperty().isNotNull(), row, activeContentWarning());

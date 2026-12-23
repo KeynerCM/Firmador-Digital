@@ -38,6 +38,7 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.PixelReader;
@@ -363,6 +364,32 @@ class MainViewSnapshotTest {
       snapshot("rediseno/documento-" + suffix + ".png");
       run(() -> sign.closeDocument());
     }
+  }
+
+  @Test
+  void aLongFileNameIsShortenedButTheChangeButtonIsNot()
+      throws InterruptedException, ExecutionException, TimeoutException {
+    String longName =
+        "Firma este documento con un nombre muy largo que no cabe en el panel-firmado.pdf";
+    run(() -> {
+      sign.openDocument(Path.of("docs", longName));
+      sign.readCard();
+    });
+    Button change = button("Cambiar");
+    double shown = FxTestSupport.onFxThread(change::getWidth);
+    double needed = FxTestSupport.onFxThread(() -> change.prefWidth(-1));
+    Label name =
+        FxTestSupport.onFxThread(() ->
+            root().lookupAll(".strong").stream()
+                .filter(Label.class::isInstance)
+                .map(Label.class::cast)
+                .filter(label -> longName.equals(label.getText()))
+                .findFirst()
+                .orElseThrow());
+
+    assertThat(shown).isGreaterThanOrEqualTo(needed - 0.5);
+    assertThat(FxTestSupport.onFxThread(() -> name.getTooltip().getText())).isEqualTo(longName);
+    snapshot("rediseno/nombre-largo.png");
   }
 
   /**

@@ -83,6 +83,7 @@ final class RecentDocuments extends VBox {
 
     Button open = new Button(tr("Abrir"));
     open.getStyleClass().add("link-button");
+    open.setMinWidth(Region.USE_PREF_SIZE);
     open.setAccessibleText(tr("Abrir el firmado de %s", record.documentName()));
     open.setOnAction(event -> openUri.accept(row.signedPath().toUri().toString()));
     Button folder = new Button();
