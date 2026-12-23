@@ -7,6 +7,7 @@ import eu.europa.esig.dss.service.http.commons.CommonsDataLoader;
 import eu.europa.esig.dss.service.http.commons.CommonsHttpClientResponseHandler;
 import eu.europa.esig.dss.service.http.commons.OCSPDataLoader;
 import eu.europa.esig.dss.service.http.commons.TimestampDataLoader;
+import eu.europa.esig.dss.spi.client.http.Protocol;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.Inet6Address;
@@ -15,7 +16,9 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.UnknownHostException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import org.apache.hc.client5.http.DnsResolver;
 import org.apache.hc.client5.http.SystemDefaultDnsResolver;
 import org.apache.hc.client5.http.config.ConnectionConfig;
@@ -148,8 +151,30 @@ final class SafeNetwork {
     return harden(new TimestampLoader(proxy), timeoutMillis, MAX_SMALL_RESPONSE);
   }
 
+  /**
+   * Hilos que cortan las descargas que pasan de su tiempo total. DSS crea por omisión un ejecutor
+   * por cargador, con hilos que no son daemon y que nunca cierra: impedirían que el programa
+   * termine al cerrar la ventana. Este lo comparten todos los cargadores y sus hilos son daemon.
+   */
+  private static final ScheduledThreadPoolExecutor DOWNLOAD_DEADLINES = downloadDeadlines();
+
+  private static ScheduledThreadPoolExecutor downloadDeadlines() {
+    ScheduledThreadPoolExecutor executor =
+        new ScheduledThreadPoolExecutor(
+            2,
+            task -> {
+              Thread thread = new Thread(task, "firmador-limite-de-descarga");
+              thread.setDaemon(true);
+              return thread;
+            });
+    executor.setRemoveOnCancelPolicy(true);
+    return executor;
+  }
+
   private static <T extends CommonsDataLoader> T harden(T loader, int timeoutMillis, int maxBytes) {
     DssTrustServices.withTimeouts(loader, timeoutMillis);
+    loader.setAcceptedProtocols(List.of(Protocol.HTTP, Protocol.HTTPS));
+    loader.setRequestTimeoutExecutor(DOWNLOAD_DEADLINES);
     loader.setRedirectsEnabled(false);
     loader.setHttpClientResponseHandler(new BoundedResponseHandler(maxBytes));
     return loader;

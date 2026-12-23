@@ -8,7 +8,7 @@ googleJavaFormat = "2.0.0"
 spotbugs = "4.10.5"
 findsecbugs = "1.14.0"
 jacoco = "0.8.16"
-dss = "6.5.1"
+dss = "6.5.2"
 picocli = "4.7.7"
 slf4j = "2.0.20"
 # Alineada con la versión que trae EU DSS 6.5.1
