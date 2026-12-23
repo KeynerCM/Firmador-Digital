@@ -58,14 +58,25 @@ final class SignView extends StackPane {
     this.canvas = new DocumentCanvas(model, preview, executor);
     getStyleClass().add("sign-view");
 
-    DropZone empty =
+    // Inicio: banda índigo con el título y, debajo, la zona para soltar, la tarjeta y los
+    // recientes.
+    WaveBand band = new WaveBand(tr("Firme un documento PDF"));
+    DropZone drop =
         new DropZone(
-            tr("Firme un documento PDF"),
+            null,
             tr(
                 "Arrastre el archivo aquí o elíjalo desde su equipo. Después lea su tarjeta,"
                     + " ubique el sello y firme."),
             model::openDocument);
-    empty.addBelow(recent);
+    Label card = new Label();
+    card.getStyleClass().add("home-card-status");
+    card.setGraphic(Icons.icon(Icons.CARD, 16, "icon-muted"));
+    card.textProperty().bind(MainView.cardText(model));
+    drop.addBelow(card);
+    drop.addBelow(recent);
+    VBox.setVgrow(drop, Priority.ALWAYS);
+    VBox empty = new VBox(band, drop);
+    empty.getStyleClass().add("home");
     empty.visibleProperty().bind(model.documentProperty().isNull());
 
     PageThumbnails thumbnails = new PageThumbnails(model, preview, executor, canvas::scrollToPage);
