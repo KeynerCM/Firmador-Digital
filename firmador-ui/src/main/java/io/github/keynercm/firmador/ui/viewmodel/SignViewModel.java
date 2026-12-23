@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
@@ -79,6 +80,12 @@ public final class SignViewModel {
 
   private final ObservableList<SigningKey> keys = FXCollections.observableArrayList();
   private final ObjectProperty<SigningKey> selectedKey = new SimpleObjectProperty<>();
+
+  /**
+   * Tarjeta de la última lectura, abierta, si el dispositivo lo permite ({@link
+   * SignatureToken#reusable()}): firmar con ella no vuelve a recorrer el almacén de certificados.
+   */
+  private final AtomicReference<SignatureToken> openCard = new AtomicReference<>();
 
   private final BooleanProperty visibleStamp = new SimpleBooleanProperty(true);
   private final ObjectProperty<StampTemplate> template = new SimpleObjectProperty<>();
@@ -195,8 +202,19 @@ public final class SignViewModel {
     startWork(tr("Leyendo la tarjeta…"));
     executor.run(
         () -> {
-          try (SignatureToken token = services.tokens().open()) {
-            return services.listSigningKeys().usableKeys(token);
+          SignatureToken token = services.tokens().open();
+          boolean kept = false;
+          try {
+            List<SigningKey> found = services.listSigningKeys().usableKeys(token);
+            if (token.reusable() && !found.isEmpty()) {
+              keepOpen(token);
+              kept = true;
+            }
+            return found;
+          } finally {
+            if (!kept) {
+              token.close();
+            }
           }
         },
         found -> {
@@ -260,9 +278,16 @@ public final class SignViewModel {
         () -> {
           PdfDocument signed;
           SigningKey key;
-          try (SignatureToken token = services.tokens().open()) {
-            key = sameKey(services.listSigningKeys().usableKeys(token), chosen);
-            signed = services.signDocument().sign(withKey(request, key), token);
+          SignatureToken card = openCard.get();
+          if (card != null && services.listSigningKeys().isUsable(chosen)) {
+            // La tarjeta leída sigue abierta: se firma con ella sin recorrer otra vez el almacén.
+            key = chosen;
+            signed = services.signDocument().sign(withKey(request, key), card);
+          } else {
+            try (SignatureToken token = services.tokens().open()) {
+              key = sameKey(services.listSigningKeys().usableKeys(token), chosen);
+              signed = services.signDocument().sign(withKey(request, key), token);
+            }
           }
           Path target =
               chosenTarget == null ? services.files().signedPathFor(source) : chosenTarget;
@@ -540,6 +565,22 @@ public final class SignViewModel {
   public void forgetKeys() {
     keys.clear();
     selectedKey.set(null);
+    releaseCard();
+  }
+
+  /** Cierra la tarjeta que quedó abierta en la última lectura, si la hay. */
+  public void releaseCard() {
+    SignatureToken card = openCard.getAndSet(null);
+    if (card != null) {
+      card.close();
+    }
+  }
+
+  private void keepOpen(SignatureToken token) {
+    SignatureToken previous = openCard.getAndSet(token);
+    if (previous != null) {
+      previous.close();
+    }
   }
 
   private static Optional<String> optional(String text) {

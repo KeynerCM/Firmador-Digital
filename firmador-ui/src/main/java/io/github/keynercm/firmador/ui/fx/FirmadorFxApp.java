@@ -41,6 +41,9 @@ public final class FirmadorFxApp extends Application {
 
   private FxExecutor executor;
 
+  /** Firma de la ventana vigente: al salir se cierra la tarjeta que haya quedado abierta. */
+  private SignViewModel currentSign;
+
   /** Constructor que usa JavaFX al iniciar la aplicación. */
   public FirmadorFxApp() {
     // JavaFX crea la instancia por reflexión.
@@ -98,6 +101,7 @@ public final class FirmadorFxApp extends Application {
   private MainView mainView(UiServices services, Scene scene, boolean showSettings) {
     Language language = Translator.language();
     SignViewModel sign = new SignViewModel(services, executor);
+    currentSign = sign;
     SettingsViewModel settings = new SettingsViewModel(services, executor);
     MainView main =
         new MainView(
@@ -118,7 +122,11 @@ public final class FirmadorFxApp extends Application {
         .savedProperty()
         .addListener((observable, previous, next) -> {
           if (Translator.language() != language) {
-            Platform.runLater(() -> scene.setRoot(mainView(services, scene, true)));
+            Platform.runLater(() -> {
+              scene.setRoot(mainView(services, scene, true));
+              // La ventana anterior no se vuelve a usar: su tarjeta abierta se cierra.
+              sign.releaseCard();
+            });
           }
         });
     return main;
@@ -139,6 +147,9 @@ public final class FirmadorFxApp extends Application {
   public void stop() {
     if (executor != null) {
       executor.close();
+    }
+    if (currentSign != null) {
+      currentSign.releaseCard();
     }
   }
 }

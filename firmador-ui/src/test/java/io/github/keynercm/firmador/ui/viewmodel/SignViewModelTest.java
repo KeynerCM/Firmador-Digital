@@ -219,6 +219,76 @@ class SignViewModelTest {
   }
 
   @Test
+  void withTheWindowsStoreTheReadCardSignsWithoutReadingItAgain() {
+    fake.reusableCard = true;
+    openAndReadCard();
+
+    viewModel.sign();
+    assertThat(viewModel.statusProperty().get().message()).contains("Documento firmado");
+    viewModel.sign();
+    assertThat(viewModel.statusProperty().get().message()).contains("Documento firmado");
+
+    assertThat(fake.written).isNotEmpty();
+    assertThat(fake.cardOpens).isEqualTo(1);
+    assertThat(fake.cardReads).isEqualTo(1);
+    assertThat(fake.cardCloses).isZero();
+
+    viewModel.releaseCard();
+    viewModel.releaseCard();
+    assertThat(fake.cardCloses).isEqualTo(1);
+  }
+
+  @Test
+  void readingTheCardAgainClosesTheOneKeptOpen() {
+    fake.reusableCard = true;
+    openAndReadCard();
+
+    viewModel.readCard();
+
+    assertThat(fake.cardOpens).isEqualTo(2);
+    assertThat(fake.cardCloses).isEqualTo(1);
+  }
+
+  @Test
+  void aCardErrorAlsoClosesTheCardKeptOpen() {
+    fake.reusableCard = true;
+    openAndReadCard();
+    fake.failingDocuments.put(
+        "constancia.pdf",
+        new io.github.keynercm.firmador.domain.TokenException(
+            "La tarjeta no pudo firmar.", new IllegalStateException("retirada")));
+
+    viewModel.sign();
+
+    assertThat(fake.cardCloses).isEqualTo(1);
+    assertThat(viewModel.keys()).isEmpty();
+  }
+
+  @Test
+  void aCardThatCannotStayOpenIsOpenedAgainToSign() {
+    openAndReadCard();
+
+    viewModel.sign();
+
+    assertThat(fake.written).hasSize(1);
+    assertThat(fake.cardOpens).isEqualTo(2);
+    assertThat(fake.cardCloses).isEqualTo(2);
+  }
+
+  @Test
+  void aKeptKeyThatExpiredIsNotUsedWithoutReadingTheCard() {
+    fake.reusableCard = true;
+    openAndReadCard();
+    fake.keysOnCard.set(0, FakeUi.key("otra", "OTRA PERSONA (FIRMA)"));
+    viewModel.selectedKeyProperty().set(FakeUi.expiredKey("firma-1", "ANA PÉREZ (FIRMA)"));
+
+    viewModel.sign();
+
+    assertThat(fake.written).isEmpty();
+    assertThat(viewModel.statusProperty().get().message()).contains("ya no está disponible");
+  }
+
+  @Test
   void changingTheTemplateResetsTheStampWidth() {
     viewModel.openDocument(FakeUi.INPUT);
 
